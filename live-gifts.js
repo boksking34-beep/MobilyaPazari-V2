@@ -181,9 +181,13 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'})
             .catch(error=>console.error('Voice gift delivery:',error.code || error.message));
         }
-        if (!voiceRoom) announcements.push({
-          id: event.id, gift: event.gift, sender: event.sender,
-          recipient: (host.name || 'Yayıncı').slice(0, 80), at: Date.now(),
+        const announceVoice = voiceRoom && await db.query(
+          'SELECT password_hash IS NOT NULL AS locked FROM voice_room_settings WHERE owner_id=$1',
+          [host.identity]
+        ).then(result=>!result.rows[0]?.locked).catch(()=>false);
+        if (!voiceRoom || announceVoice) announcements.push({
+          id:event.id, gift:event.gift, sender:event.sender, source:voiceRoom?'voice':'live',
+          recipient:voiceRoom?event.recipient:(host.name || 'Yayıncı').slice(0,80), at:Date.now(),
         });
         if (announcements.length > 64) announcements.shift();
         if (!admin) {

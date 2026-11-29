@@ -16,7 +16,8 @@
       return;
     }
     showing = true;
-    banner.textContent = '🎁 ' + item.sender + ', ' + item.recipient + ' adlı yayıncıya ' + names[item.gift] + ' gönderdi.';
+    const location = item.source==='voice' ? 'Sesli oda' : 'Canlı yayın';
+    banner.textContent = '🎁 ' + location + ' · ' + item.sender + ' → ' + item.recipient + ' · ' + names[item.gift];
     banner.hidden = false;
     setTimeout(() => { showing = false; showNext(); }, 6500);
   }
@@ -44,6 +45,6 @@
     }
   }
   poll();
-  setInterval(poll, 7000);
+  setInterval(poll, 3000);
   document.addEventListener('visibilitychange', poll);
 })();
