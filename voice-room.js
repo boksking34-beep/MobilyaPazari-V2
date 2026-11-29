@@ -11,6 +11,8 @@ let selectedMember = null;
 let rosterKey = '';
 let seatState = { seats:{}, lockedSeats:[] };
 let selectedSeat = null;
+let chairTap = null;
+const doubleTapDelay = 320;
 let adminEntryTimer;
 const recentAdminEntries = new Set();
 const avatars = new Map();
@@ -115,7 +117,7 @@ function render(room) {
   const host = seats.find(participant => participant.identity === hostId);
   const others = seats.filter(participant => participant !== host);
   if (selectedMember && !seats.some(participant => participant.identity === selectedMember)) selectedMember = null;
-  const key = JSON.stringify([owner, admin, canSpeak, requested, selectedMember, selectedSeat,
+  const key = JSON.stringify([owner, admin, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
     seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
       [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant)])]);
@@ -130,10 +132,10 @@ function render(room) {
     }));
     const lockTools = el('seatActions');
     lockTools.replaceChildren();
-    if (canManage && selectedSeat && !assigned.has(selectedSeat)) {
+    if (selectedSeat && !assigned.has(selectedSeat)) {
       const number = selectedSeat;
       const locked = seatState.lockedSeats.includes(number);
-      if (number > 1) lockTools.append(button(number + '. koltuk · ' + (locked?'Kilidi aç':'Kilitle'),
+      if (canManage && number > 1) lockTools.append(button(number + '. koltuk · ' + (locked?'Kilidi aç':'Kilitle'),
         () => updateRoom('seat-lock',{seat:number,locked:!locked})));
       if (owner || (number > 1 && !locked))
         lockTools.append(button('Bu koltuğa otur', () => updateRoom('move',{seat:number})));
@@ -162,11 +164,17 @@ function render(room) {
       el('memberName').textContent = displayName(selected);
       const controls = el('memberActions');
       controls.replaceChildren();
-      if (selected.identity !== hostId) controls.append(
-        button('Sustur', () => action('mute', selected.identity)),
-        button('Koltuğu boşalt', () => action('revoke', selected.identity))
-      );
-      if (!isAdminParticipant(selected)) controls.append(button('Çıkar', () => remove(selected)));
+      if (selected === local) {
+        controls.append(button(local.isMicrophoneEnabled ? 'Mikrofonu kapat' : 'Mikrofonu aç',
+          () => toggleMic(room)));
+        if (!owner) controls.append(button('Koltuğu bırak', () => action('release')));
+      } else if (canManage) {
+        if (selected.identity !== hostId) controls.append(
+          button('Mikrofonu kapat', () => action('mute', selected.identity)),
+          button('Koltuğu boşalt', () => action('revoke', selected.identity))
+        );
+        if (!isAdminParticipant(selected)) controls.append(button('Çıkar', () => remove(selected)));
+      }
       controls.append(button('Kapat', () => { selectedMember = null; render(room); }));
     }
   }
@@ -186,24 +194,16 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const name = participant ? displayName(participant) : number === 1 ? 'Sahibe ayrıldı' : locked ? 'Kilitli' : 'Boş';
   const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
   let chair;
-  if (participant && canManage && participant.identity !== String(user.id)) {
-    chair = button('', () => {
-      selectedSeat = null;
-      selectedMember = selectedMember === participant.identity ? null : participant.identity;
-      render(connection);
-    });
-    chair.setAttribute('aria-label', name + ' için koltuk seçenekleri');
-    chair.setAttribute('aria-pressed', String(selectedMember === participant.identity));
-    if (selectedMember === participant.identity) row.setAttribute('aria-current', 'true');
-  } else if (!participant && (canManage || (canUse && !locked))) {
-    chair = button('', () => {
-      if (!canManage) return updateRoom('move',{seat:number});
-      selectedMember = null;
-      selectedSeat = selectedSeat === number ? null : number;
-      render(connection);
-    });
+  const own = participant?.identity === String(user.id);
+  const maySit = !participant && (isOwner(connection) || (canUse && !locked));
+  if ((participant && (own || canManage)) || (!participant && (canManage || maySit))) {
+    chair = document.createElement('button');
+    chair.type = 'button';
     chair.setAttribute('aria-label', number + '. koltuk · ' + name);
-    if (canManage) chair.setAttribute('aria-pressed',String(selectedSeat === number));
+    const selected = participant ? selectedMember === participant.identity : number === selectedSeat;
+    chair.setAttribute('aria-expanded', String(selected));
+    if (selected) row.setAttribute('aria-current','true');
+    chair.onclick = event => tapChair(connection, number, participant, maySit, event.detail === 0);
   } else {
     chair = document.createElement('span');
     chair.setAttribute('aria-hidden', 'true');
@@ -226,6 +226,39 @@ function seatNode(participant, number, canManage, canUse, owner) {
     row.append(role);
   }
   return row;
+}
+
+function clearChairTap() {
+  if (chairTap) clearTimeout(chairTap.timer);
+  chairTap = null;
+}
+
+function tapChair(room, number, participant, maySit, keyboard) {
+  if (!room || room !== connection) return;
+  const show = () => {
+    clearChairTap();
+    if (room !== connection) return;
+    selectedSeat = participant || selectedSeat === number ? null : number;
+    selectedMember = participant && selectedMember !== participant.identity ? participant.identity : null;
+    render(room);
+    const panel = participant ? el('memberTools') : el('seatActions');
+    if (!panel.hidden && panel.textContent.trim()) panel.scrollIntoView({block:'nearest'});
+  };
+  if (!maySit || keyboard) {
+    show();
+    return;
+  }
+  if (chairTap?.room === room && chairTap.number === number) {
+    clearChairTap();
+    updateRoom('move',{seat:number}).then(() => {
+      if (connection !== room) return;
+      selectedSeat = selectedMember = null;
+      render(room);
+    }).catch(error=>status(error.message));
+    return;
+  }
+  clearChairTap();
+  chairTap = {room,number,timer:setTimeout(show,doubleTapDelay)};
 }
 
 function avatar(id, name) {
@@ -421,6 +454,7 @@ function disconnected(room, message) {
   avatars.clear();
   chatSeen.clear();
   giftSeen.clear();
+  clearChairTap();
   recentAdminEntries.clear();
   clearTimeout(adminEntryTimer);
   el('adminEntry').hidden = true;
@@ -599,14 +633,12 @@ el('adminClose').onclick = () => {
 el('release').onclick = async () => {
   try { await action('release'); } catch (error) { status(error.message); }
 };
-el('mic').onclick = async () => {
-  const room = connection;
-  if (!room) return;
-  try {
-    await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
-    render(room);
-  } catch (error) { status(error.message); }
-};
+async function toggleMic(room) {
+  if (!room || room !== connection) return;
+  await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
+  render(room);
+}
+el('mic').onclick = () => toggleMic(connection).catch(error=>status(error.message));
 el('audio').onclick = () => connection?.startAudio().catch(error => status(error.message));
 el('volume').oninput = musicVolume;
 el('play').onclick = playMusic;
