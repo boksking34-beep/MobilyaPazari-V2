@@ -28,3 +28,4 @@ CREATE TABLE IF NOT EXISTS gift_badges (
  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  badge text NOT NULL CHECK (badge IN ('emerald','violet','gold'))
 );
+ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS gift_key text;

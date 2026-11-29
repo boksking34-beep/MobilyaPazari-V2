@@ -34,7 +34,7 @@ async function spend(db,user,gift,deliver=async()=>{}){
  if(!r.rowCount)throw Error('Yetersiz bakiye');
  }
  const id=crypto.randomUUID();
- await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id) VALUES($1,$2,$3,$4,$2)',[id,user.id,-cost,admin?'admin_gift':'gift']);
+ await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id,gift_key) VALUES($1,$2,$3,$4,$2,$5)',[id,user.id,-cost,admin?'admin_gift':'gift',gift]);
  const result={id,gift,cost};
  await deliver(result,c);
  return result;

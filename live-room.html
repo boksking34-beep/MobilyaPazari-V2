@@ -57,6 +57,9 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 #giftVideoScene{position:relative;width:min(86vw,375px);aspect-ratio:2/3;border-radius:24px;overflow:hidden;box-shadow:0 0 42px #bd85fd70}
 body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .giftLevelBadge{display:inline-block;padding:1px 6px;border-radius:8px;background:#105744;color:#c9fff2;font-size:11px;white-space:nowrap}
+.giftLevelBadge.basic{background:#2c3b48;color:#e8f1f7}
+#sellerLevel{margin-inline-start:4px}
+#broadcastEffect{margin-inline-start:auto;padding:7px;border-radius:8px}
 .giftLevelBadge.violet{background:#512b83;color:#efe2ff}
 .giftLevelBadge.gold{background:#79531c;color:#fff0c6}
 #giftLevelEntry{position:fixed;z-index:4;top:56px;left:50%;translate:-50% 0;max-width:80vw;padding:8px 12px;border-radius:12px;background:#194639;color:#e5ffef;pointer-events:none;text-align:center;font-size:13px}
@@ -68,11 +71,16 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 <h2>Şu an yayında</h2>
 <div id="activeRooms"><p>Yayınlar kontrol ediliyor…</p></div>
 </main>
-<div id="stage"></div><div id="liveTop"><b>🔴 CANLI <span id="sellerName"></span></b><b>👁 <span id="topCount">0</span></b></div><div id="liveControls"><div id="social"><div id="pinCard" hidden></div><div id="chatLog" aria-live="polite"></div><input id="chatText" maxlength="180" placeholder="Yorum yaz…"><button id="sendChat">Gönder</button><button id="heart">❤️</button><button type="button" id="openGifts">🎁 Hediye</button><button id="pin" hidden>Ürün sabitle</button></div><div id="guestPanel" aria-label="Konuk işlemleri" hidden></div><p id="status">Hazır</p><p>Bağlı izleyici: <span id="count">0</span></p><details id="manualWatch"><summary>Yayın koduyla izle</summary><input id="room" aria-label="Yayın kodu" placeholder="Yayın kodu"><button id="watch">İzle</button></details><button id="stop">Ayrıl</button><button id="share" hidden>Yayın linkini kopyala</button><button id="mic" hidden>Mikrofon kapat</button><button id="cam" hidden>Kamera kapat</button><button id="flip" hidden>Kamera değiştir</button></div><dialog id="broadcastSetup" aria-labelledby="broadcastTitle">
+<div id="stage"></div><div id="liveTop"><b>🔴 CANLI <span id="sellerName"></span> <span id="sellerLevel" class="giftLevelBadge" hidden></span></b><b>👁 <span id="topCount">0</span></b></div><div id="liveControls"><div id="social"><div id="pinCard" hidden></div><div id="chatLog" aria-live="polite"></div><input id="chatText" maxlength="180" placeholder="Yorum yaz…"><button id="sendChat">Gönder</button><button id="heart">❤️</button><button type="button" id="openGifts">🎁 Hediye</button><button id="pin" hidden>Ürün sabitle</button></div><div id="guestPanel" aria-label="Konuk işlemleri" hidden></div><p id="status">Hazır</p><p>Bağlı izleyici: <span id="count">0</span></p><details id="manualWatch"><summary>Yayın koduyla izle</summary><input id="room" aria-label="Yayın kodu" placeholder="Yayın kodu"><button id="watch">İzle</button></details><button id="stop">Ayrıl</button><button id="share" hidden>Yayın linkini kopyala</button><button id="mic" hidden>Mikrofon kapat</button><button id="cam" hidden>Kamera kapat</button><button id="flip" hidden>Kamera değiştir</button></div><dialog id="broadcastSetup" aria-labelledby="broadcastTitle">
 <header><h2 id="broadcastTitle">Yayın hazırlığı</h2><form method="dialog"><button aria-label="Hazırlığı kapat">✕</button></form></header>
 <video id="broadcastPreview" muted playsinline autoplay aria-label="Kamera önizlemesi"></video>
 <p id="broadcastStatus" role="status"></p>
 <button type="button" id="previewFlip">Kamerayı çevir</button>
+<label>Kamera efekti <select id="broadcastEffect">
+<option value="natural">Doğal</option><option value="bright">Aydınlık</option>
+<option value="warm">Sıcak</option><option value="cool">Soğuk</option>
+<option value="mono">Siyah-beyaz</option>
+</select></label><p id="effectStatus" role="status" hidden></p>
 <label><input type="checkbox" id="startWithMic" checked> Mikrofon açık başla</label>
 <button type="button" id="startBroadcast" disabled>Canlı yayını başlat</button>
 </dialog>
@@ -98,13 +106,24 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 </dialog>
 <dialog id="giftConfirm" aria-labelledby="giftConfirmText"><p id="giftConfirmText"></p><form method="dialog">
 <button value="cancel" autofocus>Vazgeç</button><button value="send">Hediyeyi gönder</button></form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script src="/live-camera-effects.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
 const liveLevels = new Map();
 function earnedLevel(participant) {
   try {
     const data = JSON.parse(participant?.metadata || '{}');
     return liveLevels.get(data.member) || data.progress;
   } catch { return null; }
+}
+function updateHostName() {
+  if (!room || !code) return;
+  const identity = 'host-' + code.slice(7);
+  const local = room.localParticipant;
+  const host = local.identity === identity ? local : room.remoteParticipants.get(identity);
+  const badge = el('sellerLevel');
+  const progress = earnedLevel(host);
+  el('sellerName').textContent = host?.name || '';
+  badge.hidden = !progress;
+  badge.textContent = progress ? 'Lv. ' + progress.level : '';
 }
 function showLevelEntry(participant) {
   const progress = earnedLevel(participant);
@@ -119,11 +138,12 @@ function showLevelEntry(participant) {
     banner.animate([{opacity:0,transform:'translateY(-12px)'},{opacity:1,transform:'translateY(0)'}],{duration:260});
   setTimeout(() => banner.remove(),3600);
 }
-function chatAvatar(img,participant){try{const id=JSON.parse(participant?.metadata||'{}').member;if(!id)return;if(!avatarCache.has(id))avatarCache.set(id,fetch('/live-avatar?id='+encodeURIComponent(id)).then(r=>r.json()).then(x=>x.avatar).catch(()=>null));avatarCache.get(id).then(a=>{if(typeof a==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(a)){img.src=a;img.hidden=false}})}catch(e){}}function showEvent(d,host,participant){if(d.type==='pin'&&host){pinned=String(d.text||'').slice(0,180);el('pinCard').textContent=pinned;el('pinCard').hidden=!pinned}else if(d.type==='chat'){const n=document.createElement('div');n.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0';const img=document.createElement('img');img.hidden=true;img.alt='';img.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0';chatAvatar(img,participant);const label=document.createElement('b');label.textContent=(participant?.name||'Misafir')+(host?' · Yayıncı':'')+': ';let admin=false;try{admin=JSON.parse(participant?.metadata||'{}').admin===true}catch(e){}if(admin){label.style.color='#ffd34e';label.textContent=(participant?.name||'Yönetici')+' ';const badge=document.createElement('span');badge.textContent='♛ YÖNETİM';badge.style.cssText='display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 8px #ffc94d66;white-space:nowrap';label.append(badge);if(host)label.append(' · Yayıncı');}const progress=earnedLevel(participant);if(progress?.level>=10){
+function chatAvatar(img,participant){try{const id=JSON.parse(participant?.metadata||'{}').member;if(!id)return;if(!avatarCache.has(id))avatarCache.set(id,fetch('/live-avatar?id='+encodeURIComponent(id)).then(r=>r.json()).then(x=>x.avatar).catch(()=>null));avatarCache.get(id).then(a=>{if(typeof a==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(a)){img.src=a;img.hidden=false}})}catch(e){}}function showEvent(d,host,participant){if(d.type==='pin'&&host){pinned=String(d.text||'').slice(0,180);el('pinCard').textContent=pinned;el('pinCard').hidden=!pinned}else if(d.type==='chat'){const n=document.createElement('div');n.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0';const img=document.createElement('img');img.hidden=true;img.alt='';img.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0';chatAvatar(img,participant);const label=document.createElement('b');label.textContent=(participant?.name||'Misafir')+(host?' · Yayıncı':'')+': ';let admin=false;try{admin=JSON.parse(participant?.metadata||'{}').admin===true}catch(e){}if(admin){label.style.color='#ffd34e';label.textContent=(participant?.name||'Yönetici')+' ';const badge=document.createElement('span');badge.textContent='♛ YÖNETİM';badge.style.cssText='display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 8px #ffc94d66;white-space:nowrap';label.append(badge);if(host)label.append(' · Yayıncı');}const progress=earnedLevel(participant);if(progress?.level>=1){
 const badge=document.createElement('span');
 badge.className='giftLevelBadge';
+if(progress.level<10)badge.classList.add('basic');
 if(progress.level>=50&&['emerald','violet','gold'].includes(progress.badge))badge.classList.add(progress.badge);
-badge.textContent='Seviye '+progress.level;label.prepend(badge,' ');
+badge.textContent='Lv. '+progress.level;label.firstChild.after(' ',badge);
 }const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ffd34e';n.append(img,label,msg);el('chatLog').append(n);while(el('chatLog').children.length>30)el('chatLog').firstChild.remove();el('chatLog').scrollTop=el('chatLog').scrollHeight}else if(d.type==='heart'&&document.querySelectorAll('.floatHeart').length<12){const n=document.createElement('span');n.className='floatHeart';n.textContent='❤️';document.body.append(n);setTimeout(()=>n.remove(),1600)}}async function sendEvent(d){if(!room||Date.now()-lastSend<500)return;lastSend=Date.now();try{await room.localParticipant.publishData(enc.encode(JSON.stringify(d)),{reliable:true});showEvent(d,isHost,room.localParticipant)}catch(e){status('Mesaj gönderilemedi')}}el('sendChat').onclick=()=>{const t=el('chatText').value.trim();if(t){sendEvent({type:'chat',text:t});el('chatText').value=''}};el('heart').onclick=()=>sendEvent({type:'heart'});el('pin').onclick=()=>{if(!isHost)return;const t=prompt('Ürün adı ve fiyatı (boş bırakınca kaldırılır)',pinned);if(t!==null)sendEvent({type:'pin',text:t.slice(0,180)})};let member = null;
 let guestMode = '';
 let guestPublishing = false;
@@ -323,7 +343,7 @@ el('cam').hidden=el('flip').hidden=!(active&&(host||(guestPublishing&&guestMode=
 el('mic').textContent=room?.localParticipant.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç';
 el('cam').textContent=room?.localParticipant.isCameraEnabled?'Kamera kapat':'Kamera aç';
 if(!active)el('count').textContent='0';
-renderGuests();window.liveGiftEffects?.controls(active)}async function refreshRooms(){try{const r=await fetch('/live-active');if(!r.ok)return;const rows=await r.json();const box=el('activeRooms');box.replaceChildren();if(!rows.length){const empty=document.createElement('p');empty.textContent='Şu anda açık yayın yok.';box.append(empty)}for(const x of rows){const link=document.createElement('a');link.href='/canli?room='+encodeURIComponent(x.room);link.onclick=e=>{e.preventDefault();el('room').value=x.room;start('watch')};const details=document.createElement('span');details.textContent=x.name+' · '+x.viewers+' izleyici';const join=document.createElement('b');join.textContent='Yayına gir →';link.append(details,join);box.append(link);if(x.room===code)el('sellerName').textContent=x.name}}catch(e){}}refreshRooms();setInterval(refreshRooms,45000);const status=t=>el('status').textContent=t;el('room').value=new URLSearchParams(location.search).get('room')||'';fetch('/auth/me').then(r=>r.json()).then(d=>{member=d.user;if(member)el('host').hidden=false;el('giftManagement').hidden=member?.role!=='admin';renderGuests()}).catch(()=>{});const remoteMedia = new Map();
+renderGuests();window.liveGiftEffects?.controls(active)}async function refreshRooms(){try{const r=await fetch('/live-active');if(!r.ok)return;const rows=await r.json();const box=el('activeRooms');box.replaceChildren();if(!rows.length){const empty=document.createElement('p');empty.textContent='Şu anda açık yayın yok.';box.append(empty)}for(const x of rows){const link=document.createElement('a');link.href='/canli?room='+encodeURIComponent(x.room);link.onclick=e=>{e.preventDefault();el('room').value=x.room;start('watch')};const details=document.createElement('span');details.textContent=x.name+' · '+x.viewers+' izleyici';const join=document.createElement('b');join.textContent='Yayına gir →';link.append(details,join);box.append(link);}}catch(e){}}refreshRooms();setInterval(refreshRooms,45000);const status=t=>el('status').textContent=t;el('room').value=new URLSearchParams(location.search).get('room')||'';fetch('/auth/me').then(r=>r.json()).then(d=>{member=d.user;if(member)el('host').hidden=false;el('giftManagement').hidden=member?.role!=='admin';renderGuests()}).catch(()=>{});const remoteMedia = new Map();
 let cameraPreview = null;
 function updateStage() {
   el('stage').classList.toggle('split', el('stage').querySelectorAll('video').length > 1);
@@ -364,22 +384,22 @@ function showLocalCamera(clear = false) {
   updateStage();
 }
 function count(){if(room){const n=Array.from(room.remoteParticipants.values()).filter(p=>p.identity.startsWith('viewer-')).length+(isHost?0:1);el('count').textContent=n;el('topCount').textContent=n}}async function start(mode){if(busy){status('Bağlantı kuruluyor, lütfen bekleyin');return}if(room){status('Önce Ayrıl butonuna basın');return}busy=true;status('LiveKit bağlantısı kuruluyor…');try{if(!window.LivekitClient)throw Error('Yayın kütüphanesi yüklenemedi');const r=await fetch('/live-sfu-token',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({mode,room:el('room').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);status('Erişim anahtarı alındı; yayın sunucusuna bağlanılıyor');code=d.room;room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});room.on(LivekitClient.RoomEvent.DataReceived,(bytes,participant,_kind,topic)=>{try{if(bytes.length>1500)return;const event=JSON.parse(dec.decode(bytes));if(topic==='alsat360.gift'){if(!participant&&event.type==='gift'){
-if(event.progress&&typeof event.member==='string')liveLevels.set(event.member,event.progress);
+if(event.progress&&typeof event.member==='string'){liveLevels.set(event.member,event.progress);updateHostName()}
 window.liveGiftEffects?.render(event);
 }return}showEvent(event,Boolean(participant?.identity?.startsWith('host-')),participant)}catch(e){}}).on(LivekitClient.RoomEvent.ParticipantConnected,()=>{if(isHost&&pinned)room.localParticipant.publishData(enc.encode(JSON.stringify({type:'pin',text:pinned})),{reliable:true}).catch(()=>{})}).on(LivekitClient.RoomEvent.TrackSubscribed,attach).on(LivekitClient.RoomEvent.TrackUnsubscribed,detachRemoteTrack)
 .on(LivekitClient.RoomEvent.ParticipantPermissionsChanged,(_previous, participant)=>{
   if (participant === room?.localParticipant) guestPermissionChanged();
 })
-.on(LivekitClient.RoomEvent.ParticipantConnected,participant=>{showLevelEntry(participant);renderGuests()})
+.on(LivekitClient.RoomEvent.ParticipantConnected,participant=>{showLevelEntry(participant);updateHostName();renderGuests()})
 .on(LivekitClient.RoomEvent.ParticipantDisconnected,participant=>{
   if (participant.identity === 'host-' + code.slice(7) && guestMode && room) {
     clearGuest(room);
     status('Yayıncı ayrıldı. Konuk bağlantınız kapatıldı.');
   }
   renderGuests();
-}).on(LivekitClient.RoomEvent.ParticipantConnected,count).on(LivekitClient.RoomEvent.ParticipantDisconnected,count).on(LivekitClient.RoomEvent.Disconnected,()=>{room=null;showLocalCamera(true);remoteMedia.clear();controls(false);el('stage').replaceChildren();el('share').hidden=true;status('Bağlantı kapandı')});await room.connect(d.url,d.token,{websocketTimeout:10000,peerConnectionTimeout:15000,maxRetries:0});if(mode==='host'){status('Sunucu bağlantısı başarılı; kamera ve mikrofon bekleniyor');const local=room.localParticipant;await local.setCameraEnabled(true,{facingMode:front?'user':'environment'});
+}).on(LivekitClient.RoomEvent.ParticipantConnected,count).on(LivekitClient.RoomEvent.ParticipantDisconnected,count).on(LivekitClient.RoomEvent.Disconnected,()=>{room=null;showLocalCamera(true);remoteMedia.clear();controls(false);el('stage').replaceChildren();el('share').hidden=true;status('Bağlantı kapandı')});await room.connect(d.url,d.token,{websocketTimeout:10000,peerConnectionTimeout:15000,maxRetries:0});if(mode==='host'){status('Sunucu bağlantısı başarılı; kamera ve mikrofon bekleniyor');const local=room.localParticipant;await window.liveCameraEffects.publish(local,front?'user':'environment',el('broadcastEffect').value);
 if(el('startWithMic').checked)await local.setMicrophoneEnabled(true);
-showLocalCamera();el('share').hidden=false;status('Yayın açık · '+code)}else{await room.startAudio().catch(()=>{});status('Yayına bağlandınız')}controls(true,mode==='host');count();refreshRooms()}catch(e){status(e.message||'Bağlantı zaman aşımı');const failed=room;room=null;if(failed)failed.disconnect().catch(()=>{})}finally{busy=false}}el('mic').onclick=async()=>{try{const p=room.localParticipant;await p.setMicrophoneEnabled(!p.isMicrophoneEnabled);el('mic').textContent=p.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç'}catch(e){status(e.message)}};el('cam').onclick=async()=>{try{const p=room.localParticipant;await p.setCameraEnabled(!p.isCameraEnabled);el('cam').textContent=p.isCameraEnabled?'Kamera kapat':'Kamera aç';showLocalCamera()}catch(e){status(e.message)}};el('flip').onclick=async()=>{try{const t=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera)?.track;if(!t)throw Error('Önce kamerayı açın');await t.restartTrack({facingMode:front?'environment':'user'});front=!front}catch(e){status(e.message)}};const setup=el('broadcastSetup');
+showLocalCamera();el('share').hidden=false;status('Yayın açık · '+code)}else{await room.startAudio().catch(()=>{});status('Yayına bağlandınız')}controls(true,mode==='host');updateHostName();count();refreshRooms()}catch(e){status(e.message||'Bağlantı zaman aşımı');const failed=room;room=null;if(failed)failed.disconnect().catch(()=>{})}finally{busy=false}}el('mic').onclick=async()=>{try{const p=room.localParticipant;await p.setMicrophoneEnabled(!p.isMicrophoneEnabled);el('mic').textContent=p.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç'}catch(e){status(e.message)}};el('cam').onclick=async()=>{try{const p=room.localParticipant;await p.setCameraEnabled(!p.isCameraEnabled);el('cam').textContent=p.isCameraEnabled?'Kamera kapat':'Kamera aç';showLocalCamera()}catch(e){status(e.message)}};el('flip').onclick=async()=>{try{const t=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera)?.track;if(!t)throw Error('Önce kamerayı açın');await t.restartTrack({facingMode:front?'environment':'user'});front=!front}catch(e){status(e.message)}};const setup=el('broadcastSetup');
 let previewStream,previewGeneration=0;
 function releasePreview(){
   previewGeneration++;
@@ -406,8 +426,20 @@ async function loadPreview(){
 el('host').onclick=()=>{
   if(room||busy||setup.open)return;
   setup.showModal();
+  const effect = el('broadcastEffect');
+  if (!window.liveCameraEffects.supported()) {
+    effect.value = 'natural';
+    effect.disabled = true;
+    el('effectStatus').hidden = false;
+    el('effectStatus').textContent = 'Bu tarayıcı doğal kamera modunu destekliyor.';
+  }
+  updateEffectPreview();
   loadPreview();
 };
+function updateEffectPreview(){
+  el('broadcastPreview').style.filter = window.liveCameraEffects.filters[el('broadcastEffect').value];
+}
+el('broadcastEffect').onchange=updateEffectPreview;
 el('previewFlip').onclick=()=>{front=!front;loadPreview()};
 setup.addEventListener('close',()=>{if(!setup.open)releasePreview()});
 el('startBroadcast').onclick=()=>{

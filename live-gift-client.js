@@ -165,7 +165,8 @@ function renderGift(event) {
     el('giftBalance').textContent = 'Bakiye: ' + data.balance + ' jeton';
     el('giftLevelStatus').hidden = !data.progress;
     if (data.progress) el('giftLevelStatus').textContent = 'Seviye ' + data.progress.level + ' · ' +
-      data.progress.xp + ' XP · Sonraki seviye için ' + (100 - data.progress.xp % 100) + ' XP';
+      (data.progress.level >= data.progress.maxLevel ? 'En yüksek seviye' :
+        data.progress.xp + ' XP · Sonraki seviye için ' + (100 - data.progress.xp % 100) + ' XP');
     catalog.replaceChildren();
     for (const [id, name] of Object.entries(giftNames)) {
       const cost = data.admin || id === 'rose' ? 0 : data.gifts[id];

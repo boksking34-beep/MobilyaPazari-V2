@@ -40,8 +40,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       const id = new URL(req.url, origin).searchParams.get('id');
       if (!uuid.test(id || '')) return reply(400, {error:'Geçersiz profil'});
       const member = (await db.query('SELECT role FROM users WHERE id=$1 AND NOT blocked',[id])).rows[0];
-      if (!member || member.role === 'admin') return reply(404, {error:'Üye bulunamadı'});
-      return reply(200, {...await level(id,{showcase:true}),rewards,badges});
+      if (!member) return reply(404, {error:'Üye bulunamadı'});
+      return reply(200, {...await level(id,{showcase:true,admin:member.role==='admin'}),rewards,badges});
     }
     if (pathname === '/live-gifts/announcements') {
       if (req.method !== 'GET') return reply(405, { error: 'Geçersiz işlem' });
@@ -62,7 +62,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       const [wallet, orders, progress] = await Promise.all([
         db.query('SELECT balance FROM gift_wallets WHERE user_id=$1', [user.id]),
         db.query('SELECT id,coins,amount_kurus,status,created_at FROM gift_topups WHERE user_id=$1 ORDER BY created_at DESC LIMIT 8', [user.id]),
-        admin ? null : level(user.id),
+        level(user.id,{admin}),
       ]);
       return reply(200, {
         gifts, balance: wallet.rows[0]?.balance || '0', admin, payment, progress,
@@ -88,9 +88,9 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     if (req.method !== 'POST') return reply(405, { error: 'Geçersiz işlem' });
     const b = (await body(req)) || {};
     if (action === '/level') {
-      if (admin || typeof b.badge !== 'string' || !Object.hasOwn(badges,b.badge))
+      if (typeof b.badge !== 'string' || !Object.hasOwn(badges,b.badge))
         return reply(400,{error:'Geçersiz rozet'});
-      const updated = await setBadge(db,user.id,b.badge);
+      const updated = await setBadge(db,user.id,b.badge,admin);
       return updated ? reply(200,updated) : reply(403,{error:'Rozet seçimi 50. seviyede açılır'});
     }
     if (action === '/topup') {
@@ -140,7 +140,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
 
         let event;
         const result = await spend(db, user, b.gift, async ({ id }, transaction) => {
-          const progress = admin ? null : await readLevel(transaction,user.id);
+          const progress = await readLevel(transaction,user.id,{admin});
           event = { progress, id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
           await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
         });

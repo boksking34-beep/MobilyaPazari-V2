@@ -9,9 +9,8 @@
     if (text) node.textContent = text;
     return node;
   }
-  async function show(area, userId, own) {
+  async function show(area, userId, own, {avatar = area.lastElementChild,name} = {}) {
     if (!userId) return;
-    const avatar = area.lastElementChild;
     const section = element('section');
     section.className = 'giftProfileLevel';
     section.hidden = true;
@@ -21,13 +20,21 @@
       if (!response.ok || !section.isConnected) return;
       const data = await response.json();
       if (data.level >= 20) avatar?.classList.add('giftLevelFrame');
+      if (name) {
+        const badge = element('span','Lv. ' + data.level);
+        badge.className = 'profileNameLevel';
+        name.append(' ',badge);
+      }
       const heading = element('h3','Seviye ' + data.level);
-      const amount = element('p', data.xp + ' XP · Sonraki seviye için ' + (100 - data.xp % 100) + ' XP');
+      const maxed = data.level >= data.maxLevel;
+      const amount = element('p', maxed ? 'En yüksek seviye' :
+        data.xp + ' XP · Sonraki seviye için ' + (100 - data.xp % 100) + ' XP');
       const bar = element('progress');
       bar.max = 100;
       bar.value = data.xp % 100;
       bar.setAttribute('aria-label','Sonraki seviyeye ilerleme');
-      section.append(heading, amount, bar);
+      section.append(heading, amount);
+      if (!maxed) section.append(bar);
       if (data.next) section.append(element('p', data.next + '. seviyede ' + data.rewards[data.next] + ' açılır.'));
       if (data.showcase) {
         section.append(element('h4','Gönderilen hediyeler'));
