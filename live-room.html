@@ -203,20 +203,33 @@ el('cam').hidden=el('flip').hidden=!(active&&(host||(guestPublishing&&guestMode=
 el('mic').textContent=room?.localParticipant.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç';
 el('cam').textContent=room?.localParticipant.isCameraEnabled?'Kamera kapat':'Kamera aç';
 if(!active)el('count').textContent='0';
-renderGuests()}async function refreshRooms(){try{const r=await fetch('/live-active');if(!r.ok)return;const rows=await r.json();const box=el('activeRooms');box.replaceChildren();for(const x of rows){const link=document.createElement('a');link.href='/canli?room='+encodeURIComponent(x.room);link.onclick=e=>{e.preventDefault();el('room').value=x.room;start('watch')};link.textContent='🔴 '+x.name+' · '+x.viewers+' izleyici';box.append(link);if(x.room===code)el('sellerName').textContent=x.name}}catch(e){}}refreshRooms();setInterval(refreshRooms,45000);const status=t=>el('status').textContent=t;el('room').value=new URLSearchParams(location.search).get('room')||'';fetch('/auth/me').then(r=>r.json()).then(d=>{member=d.user;if(member)el('host').hidden=false;renderGuests()}).catch(()=>{});function updateStage() {
+renderGuests()}async function refreshRooms(){try{const r=await fetch('/live-active');if(!r.ok)return;const rows=await r.json();const box=el('activeRooms');box.replaceChildren();for(const x of rows){const link=document.createElement('a');link.href='/canli?room='+encodeURIComponent(x.room);link.onclick=e=>{e.preventDefault();el('room').value=x.room;start('watch')};link.textContent='🔴 '+x.name+' · '+x.viewers+' izleyici';box.append(link);if(x.room===code)el('sellerName').textContent=x.name}}catch(e){}}refreshRooms();setInterval(refreshRooms,45000);const status=t=>el('status').textContent=t;el('room').value=new URLSearchParams(location.search).get('room')||'';fetch('/auth/me').then(r=>r.json()).then(d=>{member=d.user;if(member)el('host').hidden=false;renderGuests()}).catch(()=>{});const remoteMedia = new Map();
+let cameraPreview = null;
+function updateStage() {
   el('stage').classList.toggle('split', el('stage').querySelectorAll('video').length > 1);
 }
 function attach(track, publication, participant) {
+  if (remoteMedia.has(track)) return;
   const node = track.attach();
   node.autoplay = true;
   node.playsInline = true;
-  node.dataset.participant = participant.identity;
+  remoteMedia.set(track, node);
   if (participant.identity.startsWith('host-') && track.kind === 'video') el('stage').prepend(node);
   else el('stage').append(node);
   updateStage();
 }
+function detachRemoteTrack(track) {
+  // LiveKit may detach a track before delivering TrackUnsubscribed.
+  remoteMedia.get(track)?.remove();
+  remoteMedia.delete(track);
+  updateStage();
+}
 function showLocalCamera(clear = false) {
-  el('stage').querySelector('video[data-local]')?.remove();
+  if (cameraPreview) {
+    cameraPreview.track.detach(cameraPreview.node);
+    cameraPreview.node.remove();
+    cameraPreview = null;
+  }
   const local = room?.localParticipant;
   const track = local?.getTrackPublication(LivekitClient.Track.Source.Camera)?.track;
   if (!clear && track && local.isCameraEnabled) {
@@ -224,13 +237,13 @@ function showLocalCamera(clear = false) {
     node.muted = true;
     node.autoplay = true;
     node.playsInline = true;
-    node.dataset.local = 'true';
+    cameraPreview = { track, node };
     if (local.identity.startsWith('host-')) el('stage').prepend(node);
     else el('stage').append(node);
   }
   updateStage();
 }
-function count(){if(room){const n=Array.from(room.remoteParticipants.values()).filter(p=>p.identity.startsWith('viewer-')).length+(isHost?0:1);el('count').textContent=n;el('topCount').textContent=n}}async function start(mode){if(busy){status('Bağlantı kuruluyor, lütfen bekleyin');return}if(room){status('Önce Ayrıl butonuna basın');return}busy=true;status('LiveKit bağlantısı kuruluyor…');try{if(!window.LivekitClient)throw Error('Yayın kütüphanesi yüklenemedi');const r=await fetch('/live-sfu-token',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({mode,room:el('room').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);status('Erişim anahtarı alındı; yayın sunucusuna bağlanılıyor');code=d.room;room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});room.on(LivekitClient.RoomEvent.DataReceived,(bytes,participant)=>{try{if(bytes.length>1500)return;showEvent(JSON.parse(dec.decode(bytes)),Boolean(participant?.identity?.startsWith('host-')),participant)}catch(e){}}).on(LivekitClient.RoomEvent.ParticipantConnected,()=>{if(isHost&&pinned)room.localParticipant.publishData(enc.encode(JSON.stringify({type:'pin',text:pinned})),{reliable:true}).catch(()=>{})}).on(LivekitClient.RoomEvent.TrackSubscribed,attach).on(LivekitClient.RoomEvent.TrackUnsubscribed,t=>{t.detach().forEach(n=>n.remove());updateStage()})
+function count(){if(room){const n=Array.from(room.remoteParticipants.values()).filter(p=>p.identity.startsWith('viewer-')).length+(isHost?0:1);el('count').textContent=n;el('topCount').textContent=n}}async function start(mode){if(busy){status('Bağlantı kuruluyor, lütfen bekleyin');return}if(room){status('Önce Ayrıl butonuna basın');return}busy=true;status('LiveKit bağlantısı kuruluyor…');try{if(!window.LivekitClient)throw Error('Yayın kütüphanesi yüklenemedi');const r=await fetch('/live-sfu-token',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({mode,room:el('room').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);status('Erişim anahtarı alındı; yayın sunucusuna bağlanılıyor');code=d.room;room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});room.on(LivekitClient.RoomEvent.DataReceived,(bytes,participant)=>{try{if(bytes.length>1500)return;showEvent(JSON.parse(dec.decode(bytes)),Boolean(participant?.identity?.startsWith('host-')),participant)}catch(e){}}).on(LivekitClient.RoomEvent.ParticipantConnected,()=>{if(isHost&&pinned)room.localParticipant.publishData(enc.encode(JSON.stringify({type:'pin',text:pinned})),{reliable:true}).catch(()=>{})}).on(LivekitClient.RoomEvent.TrackSubscribed,attach).on(LivekitClient.RoomEvent.TrackUnsubscribed,detachRemoteTrack)
 .on(LivekitClient.RoomEvent.ParticipantPermissionsChanged,(_previous, participant)=>{
   if (participant === room?.localParticipant) guestPermissionChanged();
 })
@@ -241,4 +254,4 @@ function count(){if(room){const n=Array.from(room.remoteParticipants.values()).f
     status('Yayıncı ayrıldı. Konuk bağlantınız kapatıldı.');
   }
   renderGuests();
-}).on(LivekitClient.RoomEvent.ParticipantConnected,count).on(LivekitClient.RoomEvent.ParticipantDisconnected,count).on(LivekitClient.RoomEvent.Disconnected,()=>{room=null;controls(false);el('stage').replaceChildren();el('share').hidden=true;status('Bağlantı kapandı')});await room.connect(d.url,d.token,{websocketTimeout:10000,peerConnectionTimeout:15000,maxRetries:0});if(mode==='host'){status('Sunucu bağlantısı başarılı; kamera ve mikrofon bekleniyor');await room.localParticipant.enableCameraAndMicrophone();showLocalCamera();el('share').hidden=false;status('Yayın açık · '+code)}else{await room.startAudio().catch(()=>{});status('Yayına bağlandınız')}controls(true,mode==='host');count();refreshRooms()}catch(e){status(e.message||'Bağlantı zaman aşımı');const failed=room;room=null;if(failed)failed.disconnect().catch(()=>{})}finally{busy=false}}el('mic').onclick=async()=>{try{const p=room.localParticipant;await p.setMicrophoneEnabled(!p.isMicrophoneEnabled);el('mic').textContent=p.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç'}catch(e){status(e.message)}};el('cam').onclick=async()=>{try{const p=room.localParticipant;await p.setCameraEnabled(!p.isCameraEnabled);el('cam').textContent=p.isCameraEnabled?'Kamera kapat':'Kamera aç';showLocalCamera()}catch(e){status(e.message)}};el('flip').onclick=async()=>{try{const t=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera)?.track;if(!t)throw Error('Önce kamerayı açın');await t.restartTrack({facingMode:front?'environment':'user'});front=!front}catch(e){status(e.message)}};el('host').onclick=()=>start('host');el('watch').onclick=async()=>{if(!el('room').value.trim()){try{const r=await fetch('/live-active');const rows=await r.json();if(!r.ok||!Array.isArray(rows)||!rows.length){status('Şu anda aktif yayın yok');return}if(rows.length>1){status('Listeden izlemek istediğiniz yayını seçin');return}el('room').value=rows[0].room}catch(e){status('Aktif yayınlar alınamadı');return}}start('watch')};if(el('room').value.trim())start('watch');el('stop').onclick=()=>{if(room)room.disconnect();else status('Bağlantı yok. Tekrar deneyin')};el('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+'/canli?room='+encodeURIComponent(code));status('Yayın bağlantısı kopyalandı')}catch(e){status('Yayın kodu: '+code)}};addEventListener('pagehide',()=>{if(room)room.disconnect()});</script></html>
+}).on(LivekitClient.RoomEvent.ParticipantConnected,count).on(LivekitClient.RoomEvent.ParticipantDisconnected,count).on(LivekitClient.RoomEvent.Disconnected,()=>{room=null;showLocalCamera(true);remoteMedia.clear();controls(false);el('stage').replaceChildren();el('share').hidden=true;status('Bağlantı kapandı')});await room.connect(d.url,d.token,{websocketTimeout:10000,peerConnectionTimeout:15000,maxRetries:0});if(mode==='host'){status('Sunucu bağlantısı başarılı; kamera ve mikrofon bekleniyor');await room.localParticipant.enableCameraAndMicrophone();showLocalCamera();el('share').hidden=false;status('Yayın açık · '+code)}else{await room.startAudio().catch(()=>{});status('Yayına bağlandınız')}controls(true,mode==='host');count();refreshRooms()}catch(e){status(e.message||'Bağlantı zaman aşımı');const failed=room;room=null;if(failed)failed.disconnect().catch(()=>{})}finally{busy=false}}el('mic').onclick=async()=>{try{const p=room.localParticipant;await p.setMicrophoneEnabled(!p.isMicrophoneEnabled);el('mic').textContent=p.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç'}catch(e){status(e.message)}};el('cam').onclick=async()=>{try{const p=room.localParticipant;await p.setCameraEnabled(!p.isCameraEnabled);el('cam').textContent=p.isCameraEnabled?'Kamera kapat':'Kamera aç';showLocalCamera()}catch(e){status(e.message)}};el('flip').onclick=async()=>{try{const t=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera)?.track;if(!t)throw Error('Önce kamerayı açın');await t.restartTrack({facingMode:front?'environment':'user'});front=!front}catch(e){status(e.message)}};el('host').onclick=()=>start('host');el('watch').onclick=async()=>{if(!el('room').value.trim()){try{const r=await fetch('/live-active');const rows=await r.json();if(!r.ok||!Array.isArray(rows)||!rows.length){status('Şu anda aktif yayın yok');return}if(rows.length>1){status('Listeden izlemek istediğiniz yayını seçin');return}el('room').value=rows[0].room}catch(e){status('Aktif yayınlar alınamadı');return}}start('watch')};if(el('room').value.trim())start('watch');el('stop').onclick=()=>{if(room)room.disconnect();else status('Bağlantı yok. Tekrar deneyin')};el('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+'/canli?room='+encodeURIComponent(code));status('Yayın bağlantısı kopyalandı')}catch(e){status('Yayın kodu: '+code)}};addEventListener('pagehide',()=>{if(room)room.disconnect()});</script></html>
