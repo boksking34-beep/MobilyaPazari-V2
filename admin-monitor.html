@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yayın izleme · AlSat360 Yönetim</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100e1b;color:#f4eefb;font:16px system-ui}
+main{max-width:1100px;margin:auto;padding:20px}a{color:#dcc5ff}h1{font-size:clamp(24px,5vw,36px)}
+section,article{background:#1c172b;border:1px solid #45365d;border-radius:14px;padding:16px;margin:16px 0}
+#players{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+#players article{margin:0}video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#08070b;border-radius:8px;margin:12px 0}
+button{font:inherit;color:inherit;background:#48336b;border:1px solid #8e71bc;border-radius:8px;padding:9px 12px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}li{margin:10px 0}li button,article button{margin:4px 8px 4px 0}
+p,small{color:#d4c9e2}.error{color:#ffc3c7}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
+</head>
+<body><main>
+<a href="/">← AlSat360 ana sayfa</a>
+<h1>Çevrimiçi üyeler ve yayın izleme</h1>
+<section>
+<h2>Açık yayınlar</h2>
+<p>Görünmez modda aynı anda en fazla 4 yayın izleyebilirsin. Yayınlar sessiz başlar.</p>
+<p id="liveStatus" role="status">Yayınlar yükleniyor…</p>
+<ul id="broadcasts"></ul>
+<div id="players"></div>
+</section>
+<section>
+<h2>Çevrimiçi üyeler <span id="memberCount"></span></h2>
+<p>Son 90 saniyede uygulaması açık olan üyeler.</p>
+<p id="memberStatus" role="status">Üyeler yükleniyor…</p>
+<ul id="members"></ul>
+</section>
+</main>
+<script>
+const get=id=>document.getElementById(id);
+const watching=new Map();
+let broadcasts=[], refreshing=false, authorizationLost=false;
+function element(tag,label){
+  const node=document.createElement(tag);
+  if(label)node.textContent=label;
+  return node;
+}
+async function api(path,options){
+  const response=await fetch(path,options);
+  const data=await response.json();
+  if(!response.ok){
+    if(response.status===401||response.status===403){
+      authorizationLost=true;
+      for(const name of watching.keys())stop(name);
+    }
+    throw Error(data.error||'İşlem tamamlanamadı');
+  }
+  return data;
+}
+function showBroadcasts(){
+  get('broadcasts').replaceChildren(...broadcasts.map(item=>{
+    const row=element('li');
+    row.append(element('strong',item.name+' · '+item.viewers+' izleyici'),document.createElement('br'));
+    const invisible=element('button',watching.has(item.room)?'İzleniyor':'Görünmez izle');
+    invisible.disabled=watching.has(item.room)||watching.size>=4||authorizationLost;
+    invisible.onclick=()=>watch(item);
+    const normal=element('a','Normal yayını aç');
+    normal.href='/canli?room='+encodeURIComponent(item.room);
+    row.append(invisible,normal);
+    return row;
+  }));
+}
+function stop(name){
+  const entry=watching.get(name);
+  if(!entry)return;
+  watching.delete(name);
+  entry.card.remove();
+  entry.room.disconnect().catch(()=>{});
+  showBroadcasts();
+}
+async function watch(item){
+  if(watching.has(item.room)||watching.size>=4||authorizationLost)return;
+  if(!window.LivekitClient){
+    get('liveStatus').textContent='Yayın oynatıcı yüklenemedi.';
+    return;
+  }
+  const {Room,RoomEvent}=window.LivekitClient;
+  const room=new Room({adaptiveStream:true});
+  const card=element('article');
+  const video=element('video');
+  video.playsInline=true;
+  video.autoplay=true;
+  video.muted=true;
+  const audio=element('audio');
+  audio.autoplay=true;
+  audio.muted=true;
+  const state=element('small','Bağlanıyor…');
+  const sound=element('button','Sesi aç');
+  sound.disabled=true;
+  sound.onclick=async()=>{
+    audio.muted=!audio.muted;
+    sound.textContent=audio.muted?'Sesi aç':'Sesi kapat';
+    if(!audio.muted)await room.startAudio().catch(()=>{});
+  };
+  const close=element('button','İzlemeyi durdur');
+  close.onclick=()=>stop(item.room);
+  card.append(element('strong',item.name),video,audio,sound,close,state);
+  get('players').append(card);
+  const entry={room,card};
+  watching.set(item.room,entry);
+  showBroadcasts();
+  const host='host-'+item.room.slice(7);
+  const media=track=>track.kind==='video'?video:audio;
+  room.on(RoomEvent.TrackSubscribed,(track,_publication,participant)=>{
+    if(participant.identity===host)track.attach(media(track));
+  });
+  room.on(RoomEvent.TrackUnsubscribed,(track,_publication,participant)=>{
+    if(participant.identity===host)track.detach(media(track));
+  });
+  room.on(RoomEvent.ParticipantDisconnected,participant=>{
+    if(participant.identity===host)stop(item.room);
+  });
+  room.on(RoomEvent.Disconnected,()=>{
+    if(watching.get(item.room)===entry)stop(item.room);
+  });
+  try{
+    const data=await api('/live-sfu-token',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode:'monitor',room:item.room})
+    });
+    if(watching.get(item.room)!==entry)return;
+    await room.connect(data.url,data.token,{websocketTimeout:10000,peerConnectionTimeout:15000,maxRetries:0});
+    if(watching.get(item.room)!==entry){await room.disconnect();return}
+    state.textContent='Görünmez mod';
+    sound.disabled=false;
+  }catch(error){
+    if(watching.get(item.room)===entry)stop(item.room);
+    get('liveStatus').textContent=error.message;
+  }
+}
+async function refresh(){
+  if(refreshing||authorizationLost||document.hidden)return;
+  refreshing=true;
+  const [live,online]=await Promise.allSettled([api('/live-active'),api('/manage/online')]);
+  if(live.status==='fulfilled'){
+    broadcasts=live.value;
+    for(const name of watching.keys())if(!broadcasts.some(item=>item.room===name))stop(name);
+    showBroadcasts();
+    get('liveStatus').textContent=broadcasts.length?'':'Şu anda açık yayın yok.';
+  }else get('liveStatus').textContent=live.reason.message;
+  if(online.status==='fulfilled'){
+    get('members').replaceChildren(...online.value.map(user=>
+      element('li',user.name+' · ID '+user.public_id+' · '+(user.member_type==='seller'?'Satıcı':'Üye'))));
+    get('memberCount').textContent='('+online.value.length+')';
+    get('memberStatus').textContent=online.value.length?'':'Şu anda çevrimiçi üye yok.';
+  }else{
+    get('members').replaceChildren();
+    get('memberCount').textContent='';
+    get('memberStatus').textContent=online.reason.message;
+  }
+  refreshing=false;
+}
+refresh();
+setInterval(refresh,15000);
+document.addEventListener('visibilitychange',refresh);
+addEventListener('pageshow',refresh);
+addEventListener('pagehide',()=>{for(const name of watching.keys())stop(name)});
+</script>
+</body></html>
