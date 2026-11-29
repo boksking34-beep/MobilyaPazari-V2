@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   media:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -15,12 +15,13 @@ jobs:
           node-version: 24
       - run: npm install --no-package-lock --no-save playwright@1.58.2
       - run: node --test test/live-guests.test.js
-      - run: npx playwright install --with-deps chromium
       - name: Start LiveKit and exercise the app in Chromium
         run: |
-          docker run -d --name livekit-test --network host livekit/livekit-server:v1.13.11 --dev --node-ip 127.0.0.1
+          curl -fsSL --retry 3 https://github.com/livekit/livekit/releases/download/v1.13.11/livekit_1.13.11_linux_amd64.tar.gz | tar -xz -C /tmp
+          printf 'rtc:\n  enable_loopback_candidate: true\n  use_external_ip: false\n' > /tmp/livekit.yml
+          /tmp/livekit-server --dev --bind 127.0.0.1 --node-ip 127.0.0.1 --config /tmp/livekit.yml > /tmp/livekit.log 2>&1 &
           curl -fsSL --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:7880/
           curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js -o /tmp/alsat-livekit.js
-          node test/live-media.cjs
+          CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node test/live-media.cjs
       - if: failure()
-        run: docker logs --tail 180 livekit-test || true
+        run: tail -n 180 /tmp/livekit.log || true
