@@ -182,6 +182,22 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .seat[data-member]{position:relative}
 .roomReaction.playful{font-size:31px}
 #chatLog .reactionTargetName{font-size:11px;color:#e7c7fb}
+#giftRecipient{width:100%;margin-top:4px;padding:8px;color:inherit;background:#39254b;border:1px solid var(--border);border-radius:8px}
+#giftChoices .giftTile{display:grid;justify-items:center;align-content:start;gap:3px;overflow:hidden;padding:4px 4px 6px;background:#3e2a4f;border-color:#dabcfa4a}
+.giftArt{display:block;width:100%;aspect-ratio:1;border-radius:8px;background:#26152e url('/voice-gift-art.webp') no-repeat;background-size:300% 300%}
+#giftChoices small{color:#ffe098;font-size:11px}
+.giftArt[data-gift="rose"]{background-position:0% 0%}
+.giftArt[data-gift="heart"]{background-position:50% 0%}
+.giftArt[data-gift="diamond"]{background-position:100% 0%}
+.giftArt[data-gift="money"]{background-position:0% 50%}
+.giftArt[data-gift="crown"]{background-position:50% 50%}
+.giftArt[data-gift="rocket"]{background-position:100% 50%}
+.giftArt[data-gift="lion"]{background-position:0% 100%}
+.giftArt[data-gift="car"]{background-position:50% 100%}
+.giftArt[data-gift="jet"]{background-position:100% 100%}
+.voiceGiftScene{pointer-events:none;position:fixed;z-index:12;inset:0;display:grid;place-items:center;background:#110a1b66;text-align:center}
+.voiceGiftScene>div{width:min(56vw,270px);padding:8px;border:1px solid #f0cf9988;border-radius:18px;background:#29162f;box-shadow:0 0 30px #e1a05755}
+.voiceGiftScene strong{display:block;padding:6px;color:#fff0ce}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -276,7 +292,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </dialog>
 <dialog id="giftDialog">
 <header><h2>Hediye gönder</h2><form method="dialog"><button aria-label="Hediye menüsünü kapat">✕</button></form></header>
-<p id="giftRecipient"></p><p id="giftBalance"></p><p id="giftError" role="status"></p>
+<label for="giftRecipient">Alıcı <select id="giftRecipient"></select></label><p id="giftBalance"></p><p id="giftError" role="status"></p>
 <div id="giftChoices"></div>
 </dialog>
 </main></body></html>

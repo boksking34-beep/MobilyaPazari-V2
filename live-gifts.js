@@ -59,6 +59,10 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     if (action.startsWith('/admin') && !admin) return reply(403, { error: 'Bu işlem yöneticiye özel' });
     await initialize();
 
+    if (req.method === 'GET' && action === '/voice-catalog') {
+      const wallet=await db.query('SELECT balance FROM gift_wallets WHERE user_id=$1',[user.id]);
+      return reply(200,{gifts,balance:wallet.rows[0]?.balance || '0'});
+    }
     if (req.method === 'GET' && !action) {
       const [wallet, orders, progress] = await Promise.all([
         db.query('SELECT balance FROM gift_wallets WHERE user_id=$1', [user.id]),
@@ -131,6 +135,12 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       if (typeof b.room !== 'string' || (!voiceRoom && !roomPattern.test(b.room)) ||
           typeof b.gift !== 'string' || !Object.hasOwn(gifts, b.gift))
         return reply(400, { error: 'Geçersiz hediye veya yayın' });
+      if (voiceRoom && (typeof b.recipient !== 'string' || !uuid.test(b.recipient))) {
+        return reply(400,{error:'Odadaki bir alıcıyı seç.'});
+      }
+      if (voiceRoom && b.price !== gifts[b.gift]) {
+        return reply(409,{error:'Hediye fiyatı değişti. Menüyü yeniden aç.'});
+      }
       const timestamp = Date.now();
       if (sending.has(user.id) || (cooldowns.get(user.id) || 0) > timestamp)
         return reply(429, { error: 'Yeni bir hediye göndermek için biraz bekleyin' });
@@ -146,18 +156,30 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           catch { return false; }
         });
         if (!host || !sender) return reply(409, { error: 'Hediye göndermek için aktif odaya veya yayına bağlanın' });
+        const recipient = voiceRoom ? participants.find(p=>p.identity===b.recipient) : host;
         if (voiceRoom) {
-          if (host.identity === sender.identity) return reply(409, { error: 'Kendi odana hediye gönderemezsin' });
-          const activeHost = await db.query('SELECT 1 FROM users WHERE id=$1 AND NOT blocked', [host.identity]);
-          if (!activeHost.rowCount) return reply(409, { error: 'Sesli oda artık açık değil' });
+          if (!recipient) return reply(409,{error:'Seçtiğin kişi artık odada değil.'});
+          const ids=[...new Set([host.identity,recipient.identity])];
+          const active=await db.query('SELECT id FROM users WHERE id=ANY($1::uuid[]) AND NOT blocked',[ids]);
+          if (active.rowCount!==ids.length) return reply(409,{error:'Oda veya seçtiğin kişi artık erişilebilir değil.'});
         }
 
         let event;
         const result = await spend(db, user, b.gift, async ({ id }, transaction) => {
           const progress = await readLevel(transaction,user.id,{admin});
           event = { progress, id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
-          await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
-        });
+          if (voiceRoom) {
+            event.recipient = (recipient.name || 'Üye').slice(0,80);
+            event.recipientId = recipient.identity;
+            await transaction.query('INSERT INTO voice_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,recipient.identity]);
+          } else {
+            await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
+          }
+        },{paid:voiceRoom});
+        if (voiceRoom) {
+          await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'})
+            .catch(error=>console.error('Voice gift delivery:',error.code || error.message));
+        }
         if (!voiceRoom) announcements.push({
           id: event.id, gift: event.gift, sender: event.sender,
           recipient: (host.name || 'Yayıncı').slice(0, 80), at: Date.now(),

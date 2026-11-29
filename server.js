@@ -95,6 +95,7 @@ const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'));
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));
 const voiceLounge=fs.readFileSync(path.join(__dirname,'voice-lounge.webp'));
+const voiceGiftArt=fs.readFileSync(path.join(__dirname,'voice-gift-art.webp'));
 const monitorPage = fs.readFileSync(path.join(__dirname,'admin-monitor.html'));
 const liveRoomPage = fs.readFileSync(path.join(__dirname, 'live-room.html'), 'utf8');
 setInterval(() => liveGuests.sweep().catch(() => {}), 5000).unref();
@@ -130,6 +131,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   return res.end(voiceRoomPage);
+}if(req.method==='GET'&&url==='/voice-gift-art.webp'){
+  res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'});
+  return res.end(voiceGiftArt);
 }if(req.method==='GET'&&url==='/voice-lounge.webp'){
   res.setHeader('Cache-Control','public, max-age=86400');
   res.writeHead(200,{'Content-Type':'image/webp'});

@@ -35,6 +35,7 @@ const giftNames = {
   crown: '👑 Taç', rocket: '🚀 Roket', lion: '🦁 Aslan', car: '🏎️ Araba', jet: '✈️ Jet',
 };
 let giftBusy = false;
+let voiceGiftScene;
 let giftNoticeTimer;
 
 async function api(path, data) {
@@ -196,6 +197,7 @@ function render(room) {
       [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant), participantLevel(participant)])]);
   if (key !== rosterKey) {
     rosterKey = key;
+    if(el('giftDialog').open)paintGiftRecipients(room);
     paintReactionTargets(host,others);
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
     if (host) assigned.set(seatState.hostSeat || 1, host);
@@ -560,48 +562,90 @@ function showGift(event) {
   giftSeen.add(event.id);
   if (giftSeen.size > 60) giftSeen.delete(giftSeen.keys().next().value);
   const notice = el('giftNotice');
-  notice.textContent = (event.sender || 'Üye') + ' gönderdi · ' + giftNames[event.gift];
+  const caption = (event.sender || 'Üye') + ' → ' + (event.recipient || 'Oda sahibi') + ' · ' + giftNames[event.gift];
+  notice.textContent = caption;
+  voiceGiftScene?.remove();
+  const scene=document.createElement('div');
+  scene.className='voiceGiftScene';
+  scene.setAttribute('aria-hidden','true');
+  const tile=document.createElement('div');
+  const label=document.createElement('strong');
+  label.textContent=caption;
+  tile.append(giftArtNode(event.gift),label);
+  scene.append(tile);
+  document.body.append(scene);
+  voiceGiftScene=scene;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    tile.animate?.([{opacity:0,transform:'scale(.7)'},{opacity:1,transform:'scale(1.05)',offset:.22},{opacity:1,transform:'scale(1)',offset:.85},{opacity:0,transform:'scale(.94)'}],2850);
+  setTimeout(()=>scene.remove(),2850);
   notice.hidden = false;
   notice.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 240);
   clearTimeout(giftNoticeTimer);
   giftNoticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
 }
 
+function giftArtNode(id) {
+  const art=document.createElement('span');
+  art.className='giftArt';
+  art.dataset.gift=id;
+  art.setAttribute('aria-hidden','true');
+  return art;
+}
+function paintGiftRecipients(room) {
+  const select=el('giftRecipient');
+  const selection=select.value;
+  const members=[room.localParticipant,...room.remoteParticipants.values()].filter(p=>/^[a-f0-9-]{36}$/i.test(p.identity));
+  select.replaceChildren(...members.map(person=>new Option(
+    person === room.localParticipant ? 'Kendime · '+displayName(person) : displayName(person),person.identity
+  )));
+  const owner=room.name.slice(6);
+  if(members.some(person=>person.identity===selection))select.value=selection;
+  else if(members.some(person=>person.identity===owner))select.value=owner;
+}
 async function openGifts() {
-  const room = connection;
-  if (!room) return;
-  const dialog = el('giftDialog');
-  const error = el('giftError');
-  const choices = el('giftChoices');
-  error.textContent = '';
+  const room=connection;
+  if(!room||giftBusy)return;
+  const dialog=el('giftDialog');
+  const error=el('giftError');
+  const choices=el('giftChoices');
+  error.textContent='';
   choices.replaceChildren();
-  el('giftBalance').textContent = 'Bakiye yükleniyor…';
-  const owner = room.remoteParticipants.get(room.name.slice(6));
-  el('giftRecipient').textContent = isOwner(room) ? 'Üyeler oda sahibine hediye gönderebilir.' : 'Alıcı · ' + displayName(owner || {});
-  if (!dialog.open) dialog.showModal();
+  paintGiftRecipients(room);
+  el('giftBalance').textContent='Bakiye yükleniyor…';
+  if(!dialog.open)dialog.showModal();
   try {
-    const data = await api('/live-gifts');
-    if (connection !== room || !dialog.open) return;
-    el('giftBalance').textContent = 'Bakiye · ' + data.balance + ' jeton';
-    if (isOwner(room)) return;
-    for (const [id, listedPrice] of Object.entries(data.gifts)) {
-      const price = data.admin || id === 'rose' ? 0 : listedPrice;
-      const label = giftNames[id] || id;
-      choices.append(button(label + ' · ' + (price ? price + ' jeton' : 'Ücretsiz'), async () => {
-        if (giftBusy || connection !== room) return;
-        if (price && !confirm(label + ' göndermek için ' + price + ' jeton harcansın mı?')) return;
-        giftBusy = true;
-        error.textContent = '';
+    const data=await api('/live-gifts/voice-catalog');
+    if(connection!==room||!dialog.open)return;
+    el('giftBalance').textContent='Bakiye · '+data.balance+' jeton';
+    for(const [id,price] of Object.entries(data.gifts)) {
+      if(!Object.hasOwn(giftNames,id))continue;
+      const label=giftNames[id];
+      const tile=button('',async()=>{
+        if(giftBusy||connection!==room||!dialog.open)return;
+        const select=el('giftRecipient');
+        const recipient=select.value;
+        const recipientName=select.selectedOptions[0]?.textContent;
+        if(!recipient){error.textContent='Bir alıcı seç.';return}
+        if(!confirm(recipientName+' için '+label+' · '+price+' jeton harcansın mı?'))return;
+        giftBusy=true;
+        error.textContent='';
         try {
-          const result = await api('/live-gifts/send', { room: room.name, gift: id });
-          if (connection !== room) return;
+          const result=await api('/live-gifts/send',{room:room.name,gift:id,recipient,price});
+          if(connection!==room)return;
           dialog.close();
           showGift(result.event);
-        } catch (failure) { error.textContent = failure.message; }
-        finally { giftBusy = false; }
-      }));
+        } catch(failure){error.textContent=failure.message}
+        finally{giftBusy=false}
+      });
+      tile.className='giftTile';
+      const title=document.createElement('strong');
+      title.textContent=label;
+      const cost=document.createElement('small');
+      cost.textContent=price+' jeton';
+      tile.append(giftArtNode(id),title,cost);
+      choices.append(tile);
     }
-  } catch (failure) { error.textContent = failure.message; }
+  } catch(failure){error.textContent=failure.message}
 }
 
 async function remove(participant) {
@@ -704,6 +748,7 @@ function disconnected(room, message) {
   avatars.clear();
   chatSeen.clear();
   giftSeen.clear();
+  voiceGiftScene?.remove();
   clearChairTap();
   recentAdminEntries.clear();
   clearTimeout(adminEntryTimer);

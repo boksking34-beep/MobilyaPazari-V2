@@ -31,3 +31,9 @@ CREATE TABLE IF NOT EXISTS gift_badges (
 ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS gift_key text;
 
 ALTER TABLE gift_badges DROP CONSTRAINT IF EXISTS gift_badges_badge_check;
+
+CREATE TABLE IF NOT EXISTS voice_gift_deliveries (
+ gift_id uuid PRIMARY KEY REFERENCES gift_ledger(id) ON DELETE CASCADE,
+ room text NOT NULL,
+ recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE
+);
