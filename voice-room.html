@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sesli Odalar · AlSat360</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100d1a;color:#f6f0ff;font:16px system-ui}main{max-width:920px;margin:auto;padding:20px}
+a{color:#dac5ff}section{background:#1d172b;border:1px solid #473759;border-radius:16px;padding:16px;margin:16px 0}
+button{font:inherit;background:#4d3476;color:white;border:1px solid #9e7ac6;border-radius:9px;padding:9px 12px;cursor:pointer}
+button:disabled{opacity:.55}button,input{max-width:100%}.actions,li{display:flex;gap:8px;flex-wrap:wrap;align-items:center}li{margin:8px 0}
+ul,ol{padding:0;list-style:none}.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
+.seats li{background:#2a213b;border-radius:9px;padding:8px;margin:0;overflow-wrap:anywhere;min-height:56px}
+.seats .speaking{outline:2px solid #8fdfb3}small{color:#dbcde7}label{display:block;margin:12px 0}
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
+<script defer src="/voice-room.js"></script>
+</head>
+<body><main>
+<a href="/">← AlSat360 ana sayfa</a>
+<h1>Sesli Odalar</h1>
+<p id="status" role="status">Oturum kontrol ediliyor…</p>
+<button type="button" id="open" hidden>Odamı aç</button>
+<section id="directory" hidden>
+<h2>Açık odalar</h2>
+<ul id="rooms"></ul>
+</section>
+<section id="room" hidden>
+<h2 id="roomName"></h2>
+<div class="actions">
+<button id="mic" hidden>Mikrofonu aç</button>
+<button id="request" hidden>Mikrofon iste</button>
+<button id="release" hidden>Koltuğu bırak</button>
+<button id="audio">Sesi etkinleştir</button>
+<button id="leave">Odadan ayrıl</button>
+</div>
+<h3 id="seatCount">Mikrofon koltukları</h3>
+<ol class="seats" id="seats"></ol>
+<h3 id="listenerCount">Dinleyiciler</h3>
+<ul id="listeners"></ul>
+<div id="requestsPanel" hidden>
+<h3>Mikrofon istekleri</h3>
+<ul id="requests"></ul>
+</div>
+<h3>Oda müziği</h3>
+<label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
+<div id="musicPanel" hidden>
+<label>Paylaşma hakkın olan bir ses dosyası seç <input id="musicFile" type="file" accept="audio/*"></label>
+<div class="actions"><button id="play">Müziği çal</button><button id="stopMusic" disabled>Müziği durdur</button></div>
+<small>En fazla 20 MB. Parçayı odadaki herkes dinleyebilir.</small>
+</div>
+<div id="tracks" hidden></div>
+</section>
+</main></body></html>

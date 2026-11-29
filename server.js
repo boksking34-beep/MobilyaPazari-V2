@@ -86,6 +86,10 @@ function sendGiftVideo(req,res,file) {
   fs.createReadStream(file,{start,end}).on('error',()=>res.destroy()).pipe(res);
 }
 const liveGuests = createGuestHandler({account, body, service:liveKitRoomService});
+const {createVoiceRooms}=require('./voice-rooms');
+const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService});
+const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'));
+const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const monitorPage = fs.readFileSync(path.join(__dirname,'admin-monitor.html'));
 const liveRoomPage = fs.readFileSync(path.join(__dirname, 'live-room.html'), 'utf8');
 setInterval(() => liveGuests.sweep().catch(() => {}), 5000).unref();
@@ -116,7 +120,18 @@ async function onlineMembers(){
   return rows;
 }
 
-http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='POST'&&url==='/presence'){
+http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='GET'&&url==='/sesli-odalar'){
+  res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  return res.end(voiceRoomPage);
+}if(req.method==='GET'&&url==='/voice-room.js'){
+  res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
+  return res.end(voiceRoomScript);
+}if(url==='/voice/rooms'||url==='/voice/control'){
+  try{return await voiceRooms.handle(req,url,reply)}
+  catch{return reply(503,{error:'Sesli oda işlemi tamamlanamadı. Tekrar dene.'})}
+}if(req.method==='POST'&&url==='/presence'){
   try{return await recordPresence(req,reply)}catch{return reply(503,{error:'Çevrimiçi durum kaydedilemedi'})}
 }if(req.method==='GET'&&(url==='/yonetim/izleme'||url==='/manage/online')){
   try{
