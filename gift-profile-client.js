@@ -17,59 +17,37 @@
       display: inline-flex;
       vertical-align: middle;
       flex: none;
-      padding: 5px;
-      margin: 6px 4px 9px;
+      margin: 27px 23px 17px;
       border-radius: 50%;
-      background: conic-gradient(from 25deg, #fff0ab, #aa6525 17%, #fbd77c 30%,
-        #fff5bc 43%, #ab6524 63%, #fccf6b 82%, #fff0ab);
-      box-shadow: 0 0 0 1px #b88741, 0 0 16px #dda54e70, inset 0 0 0 1px #fff2b7;
-      isolation: isolate;
-    }
-    .giftRewardFrame > span { box-shadow: 0 0 0 2px #123c31; }
-    .giftRewardFrame::before, .giftRewardFrame::after {
-      content: '';
-      position: absolute;
-      pointer-events: none;
-    }
-    .giftRewardFrame::before {
-      inset: 0;
-      z-index: -1;
-      border-radius: inherit;
-      background: conic-gradient(transparent 75%, #fffad1 84%, transparent 92%);
-      animation: giftRewardShine 7s linear infinite;
     }
     .giftRewardFrame::after {
-      width: 20%;
-      aspect-ratio: 1;
-      left: 50%;
-      bottom: -7%;
-      transform: translateX(-50%);
-      clip-path: polygon(50% 0, 100% 42%, 50% 100%, 0 42%);
-      background: conic-gradient(from 45deg, #087568, #38d9b0, #baffdf, #087568);
-      box-shadow: inset 0 0 0 2px #ffdf87;
+      content: '';
+      position: absolute;
+      inset: -44.74% -34.21% -23.68%;
+      pointer-events: none;
+      background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%0A%3Cdefs%3E%0A%20%20%3ClinearGradient%20id%3D%22gold%22%20x2%3D%220%25%22%20y2%3D%22100%25%22%3E%0A%20%20%20%20%3Cstop%20stop-color%3D%22%23fff3b2%22%2F%3E%3Cstop%20offset%3D%22.22%22%20stop-color%3D%22%23db9b39%22%2F%3E%0A%20%20%20%20%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23fff0a0%22%2F%3E%3Cstop%20offset%3D%22.69%22%20stop-color%3D%22%23a35a19%22%2F%3E%0A%20%20%20%20%3Cstop%20offset%3D%22.87%22%20stop-color%3D%22%23e8aa48%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffdf83%22%2F%3E%0A%20%20%3C%2FlinearGradient%3E%0A%20%20%3Cg%20id%3D%22scroll%22%20stroke-linejoin%3D%22round%22%3E%0A%20%20%20%20%3Cpath%20fill%3D%22url(%23gold)%22%20stroke%3D%22%2367390d%22%20d%3D%22M63%2015C46%2012%2027%2023%2020%2038c-4%208-7%2012-13%2013%205%205%2011%204%2016%200C12%2064%2010%2079%2020%2087c-4-9-1-15%203-18-4%2020%202%2034%2017%2040-6-6-5-12-3-16%203%2016%2014%2024%2027%2026l1-6c-23-5-33-25-33-42%200-21%2011-33%2028-40z%22%2F%3E%0A%20%20%20%20%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23fff1af%22%20stroke-width%3D%221.3%22%20stroke-linecap%3D%22round%22%20d%3D%22M47%2023C31%2027%2024%2039%2021%2047m17-12C25%2046%2019%2063%2018%2073m11-16c-5%2013-3%2028%202%2036m2-13c1%2012%205%2021%2013%2027%22%2F%3E%0A%20%20%20%20%3Cpath%20fill%3D%22url(%23gold)%22%20stroke%3D%22%23754114%22%20d%3D%22M30%2094c-9%200-14-6-12-12%202-5%209-4%209%201-4-2-6%202-4%205%202%203%207%202%209%200zm17%2015c-6%205-13%204-16%200%205%202%208-1%209-4z%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%3C%2Fdefs%3E%0A%3Cuse%20href%3D%22%23scroll%22%2F%3E%3Cuse%20href%3D%22%23scroll%22%20transform%3D%22translate(128%200)%20scale(-1%201)%22%2F%3E%0A%3Ccircle%20cx%3D%2264%22%20cy%3D%2272%22%20r%3D%2241%22%20fill%3D%22none%22%20stroke%3D%22%23693b12%22%20stroke-width%3D%226.5%22%2F%3E%0A%3Ccircle%20cx%3D%2264%22%20cy%3D%2272%22%20r%3D%2241%22%20fill%3D%22none%22%20stroke%3D%22url(%23gold)%22%20stroke-width%3D%225%22%2F%3E%0A%3Ccircle%20cx%3D%2264%22%20cy%3D%2272%22%20r%3D%2239%22%20fill%3D%22none%22%20stroke%3D%22%23ffe9a3%22%20stroke-width%3D%22.85%22%2F%3E%0A%3Cpath%20fill%3D%22url(%23gold)%22%20stroke%3D%22%23714012%22%20stroke-linejoin%3D%22round%22%20d%3D%22M64%205l6%204%208-1%204%206%207%201-3%208%202%205-7%201-6%206-6%201-5%204-5-4-6-1-6-6-7-1%202-5-3-8%207-1%204-6%208%201z%22%2F%3E%0A%3Cpath%20fill%3D%22%23744016%22%20d%3D%22M46%2017q-1-8%207-5l2%205zm36%200q1-8-7-5l-2%205z%22%2F%3E%0A%3Cpath%20fill%3D%22url(%23gold)%22%20stroke%3D%22%23814314%22%20stroke-width%3D%221.2%22%20d%3D%22M64%209c-4%203-11%202-15%208l1%208%206%204%202%205%206%203%206-3%202-5%206-4%201-8c-4-6-11-5-15-8z%22%2F%3E%0A%3Cpath%20fill%3D%22%23552c12%22%20d%3D%22M51%2019q5-2%2010%204-7%201-10-4zm26%200q-5-2-10%204%207%201%2010-4zm-17%207h8l-4%204z%22%2F%3E%0A%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23633310%22%20stroke-linecap%3D%22round%22%20d%3D%22M64%2029v3m-5-1q2%203%205%201%203%202%205-1%22%2F%3E%0A%3Cpath%20fill%3D%22url(%23gold)%22%20stroke%3D%22%23754114%22%20d%3D%22M64%20110l7%207-7%208-7-8z%22%2F%3E%0A%3C%2Fsvg%3E");
+      filter: drop-shadow(0 1px 2px #42200980);
     }
     .giftFrameReward {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       margin-top: 10px;
       color: #fff3cf;
-      background: linear-gradient(115deg, #113d35, #172921);
+      background: linear-gradient(115deg, #432b1c, #211914);
       border: 1px solid #967741;
       border-radius: 12px;
       padding: 8px 10px;
     }
     .giftFrameReward small { display: block; color: #eaddb9; }
+    .giftFrameReward .giftRewardFrame { margin: 12px 9px 9px; }
     .giftFrameRewardSample {
-      width: 24px;
-      height: 24px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 25%, #2c967c, #072b25 75%);
+      background: radial-gradient(circle at 35% 25%, #694927, #251609 75%);
     }
-    @keyframes giftRewardShine { to { transform: rotate(1turn); } }
-    @media (prefers-reduced-motion: reduce) {
-      .giftRewardFrame::before { animation: none; }
-    }
+
 `;
   document.head.append(styles);
 
@@ -92,7 +70,7 @@
     sample.append(center);
 
     const copy = element('div');
-    copy.append(element('strong', 'Zümrüt Taç'));
+    copy.append(element('strong', 'Altın Aslan'));
     copy.append(element('small', unlocked ? 'Profil çerçevesi kazanıldı' : '20. seviyede açılan profil çerçevesi'));
     card.append(sample, copy);
     return card;
