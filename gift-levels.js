@@ -28,9 +28,9 @@ const roomRewards = {
   ...Object.fromEntries(chatLimits.slice(1).map(([level,limit])=>[level,'Oda sohbetinde '+limit+' karakter'])),
   180:'İmparator emoji paketi ve Altın taç efekti',
 };
-function voicePerks(level) {
+function voicePerks(level, vip = 0) {
   return {
-    reactions: [...reactionPacks.filter(([required])=>level>=required).flatMap(([, ,emoji])=>emoji), ...vipEmojis.slice(0,vipRank(level)).flat()],
+    reactions: [...reactionPacks.filter(([required])=>level>=required).flatMap(([, ,emoji])=>emoji), ...vipEmojis.slice(0,vip).flat()],
     effects: reactionEffects.filter(([required])=>level>=required).map(([,key,name])=>({key,name})),
     chatLimit: chatLimits.filter(([required])=>level>=required).at(-1)?.[1] ?? 300,
   };
@@ -59,9 +59,6 @@ const vipRewards=[
   '200 kişilik ziyaretçi listesi · 90 günlük geçmiş',
 ];
 const vipEmojis=[['✨','🤗'],['🥳','😎'],['💎','🌟'],['🦋','🎈'],['🐅','🦁'],['⚡','🔱'],['🌠','🛸'],['🦅','🏅']];
-function vipRank(level) {
-  return vipThresholds.filter(required=>level>=required).length;
-}
 
 function progress(giftCount) {
   const xp = 10 * Number(giftCount || 0);
@@ -106,4 +103,4 @@ async function setBadge(db, userId, badge, admin = false) {
   return { ...before, badge };
 }
 
-module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels, voicePerks, vipRank, vipThresholds, vipRewards, vipEmojis };
+module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels, voicePerks, vipThresholds, vipRewards, vipEmojis };

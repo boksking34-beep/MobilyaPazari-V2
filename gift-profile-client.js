@@ -178,7 +178,7 @@
     panel.append(element('summary','Profil ziyaretçileri ve VIP'));
     const content=element('div');
     panel.append(content);
-    panel.ontoggle=async()=>{
+    const refresh=async()=>{
       if(!panel.open)return;
       content.textContent='Ziyaretçiler yükleniyor…';
       try {
@@ -198,13 +198,38 @@
         if(data.rank&&!data.visitors.length)content.append(element('p','Bu dönemde ziyaretçi yok.'));
         if(visitors.children.length)content.append(visitors);
         const tiers=element('details');
-        tiers.append(element('summary','VIP seviyeleri'));
+        tiers.open = true;
+        tiers.append(element('summary','VIP satın al'));
+        tiers.append(element('p','Bakiye · '+data.balance+' jeton. Kademeler kalıcıdır ve sırayla açılır.'));
         const rewards=element('ul');
-        for(const tier of data.tiers)rewards.append(element('li','VIP '+tier.vip+' · Lv. '+tier.level+' · '+tier.reward));
+        for(const tier of data.tiers) {
+          const item=element('li','VIP '+tier.vip+' · '+tier.price+' jeton · '+tier.reward);
+          if(tier.vip<=data.rank)item.append(' · Açık');
+          if(tier.vip===data.rank+1) {
+            const buy=element('button','VIP '+tier.vip+' satın al');
+            buy.type='button';
+            const feedback=element('span');
+            feedback.setAttribute('role','status');
+            buy.onclick=async()=>{
+              if(buy.disabled||!confirm('Kalıcı VIP '+tier.vip+' için '+tier.price+' jeton harcansın mı?'))return;
+              buy.disabled=true;
+              try {
+                const response=await fetch('/member-social/vip-buy',{method:'POST',headers:{'Content-Type':'application/json'},
+                  body:JSON.stringify({rank:tier.vip,price:tier.price})});
+                const result=await response.json();
+                if(!response.ok)throw Error(result.error);
+                await refresh();
+              } catch(error) {feedback.textContent=error.message;buy.disabled=false;}
+            };
+            item.append(' ',buy,' ',feedback);
+          }
+          rewards.append(item);
+        }
         tiers.append(rewards);
         content.append(tiers);
       }catch(error){content.textContent=error.message||'Ziyaretçiler alınamadı.'}
     };
+    panel.ontoggle=refresh;
     section.append(panel);
   }
   window.giftProfile = { show, frameAvatar, recordVisit };

@@ -88,8 +88,9 @@ function sendGiftVideo(req,res,file) {
 const liveGuests = createGuestHandler({account, body, service:liveKitRoomService});
 const {createVoiceRooms}=require('./voice-rooms');
 const {createMemberSocial}=require('./member-social');
-const memberSocial=createMemberSocial({db,account,body,level:liveGifts.level});
-const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService,level:liveGifts.level});
+const memberSocial=createMemberSocial({db,account,body,initializeWallet:liveGifts.initialize});
+memberSocial.prepareVip().catch(error=>console.error('VIP migration:',error.code||error.message));
+const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService,level:liveGifts.level,vipFor:memberSocial.vipFor});
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'));
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));

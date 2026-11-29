@@ -9,7 +9,7 @@ const seatLimit = 20;
 const { voicePerks } = require('./gift-levels');
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level }) {
+function createVoiceRooms({ account, body, db, service, level, vipFor }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
@@ -193,7 +193,8 @@ function createVoiceRooms({ account, body, db, service, level }) {
       if (!admin && Number.isInteger(metadata.level) && metadata.level >= 0) memberLevel=metadata.level;
       badge=metadata.badge;
     } catch {}
-    const perks=voicePerks(memberLevel);
+    const perks=['state','chat','reaction'].includes(action)
+      ? voicePerks(memberLevel,await vipFor(user).catch(()=>0)) : null;
     if (action === 'state') {
       const requests = canManage ? [...state.requests].flatMap(([id, request]) => {
         const participant = participants.find(item => item.identity === id && item.sid === request.sid);

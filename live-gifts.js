@@ -177,6 +177,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     return reply(404, { error: 'Hediye işlemi bulunamadı' });
   }
   liveGifts.level = level;
+  liveGifts.initialize = initialize;
   return liveGifts;
 }
 module.exports = { createLiveGifts, paymentDetails };

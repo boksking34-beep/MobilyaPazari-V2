@@ -1,11 +1,13 @@
-const {vipRank,vipThresholds,vipRewards,vipEmojis}=require('./gift-levels');
+const {vipThresholds,vipRewards,vipEmojis}=require('./gift-levels');
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const origin='https://mobilya-pazari-v2.onrender.com';
+const vipPrices=[100,150,200,300,450,650,900,1250];
 const visitorLimits=[0,10,25,40,60,75,100,150,200];
 const visitorDays=[0,1,3,7,14,21,30,60,90];
 
-function createMemberSocial({db,account,body,level}) {
+function createMemberSocial({db,account,body,initializeWallet}) {
   let ready;
+  let vipReady;
   function init() {
     return ready ||= db.query(`
       CREATE TABLE IF NOT EXISTS member_blocks (
@@ -21,6 +23,86 @@ function createMemberSocial({db,account,body,level}) {
       );
     `).catch(error=>{ready=null;throw error});
   }
+  async function migrateVip() {
+    await initializeWallet();
+    const connection=await db.connect();
+    try {
+      await connection.query('BEGIN');
+      await connection.query("SELECT pg_advisory_xact_lock(hashtext('alsat360-vip-purchases-v1'))");
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS vip_entitlements (
+          user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          rank integer NOT NULL CHECK(rank BETWEEN 1 AND 8)
+        );
+        CREATE TABLE IF NOT EXISTS vip_purchases (
+          user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+          rank integer CHECK(rank BETWEEN 1 AND 8),
+          coins integer NOT NULL CHECK(coins>0),
+          purchased_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY(user_id,rank)
+        );
+        CREATE TABLE IF NOT EXISTS vip_migrations (name text PRIMARY KEY);
+      `);
+      const marker=await connection.query("INSERT INTO vip_migrations(name) VALUES('level-vip-snapshot') ON CONFLICT DO NOTHING RETURNING name");
+      if(marker.rowCount)await connection.query(`
+        WITH daily AS (
+          SELECT user_id,delta,(created_at AT TIME ZONE 'Europe/Istanbul')::date AS day,count(*) AS quantity
+          FROM gift_ledger WHERE reason='gift' GROUP BY user_id,delta,day
+        ), previous_levels AS (
+          SELECT user_id,1+floor(sum(CASE WHEN delta=0 THEN least(quantity,3) ELSE quantity END)/10) AS level
+          FROM daily GROUP BY user_id
+        ), ranks AS (
+          SELECT user_id, (SELECT count(*) FROM unnest($1::int[]) AS thresholds(required) WHERE required<=level) AS rank
+          FROM previous_levels
+        )
+        INSERT INTO vip_entitlements(user_id,rank)
+        SELECT user_id,rank FROM ranks WHERE rank>0 ON CONFLICT DO NOTHING
+      `,[vipThresholds]);
+      await connection.query('COMMIT');
+    } catch(error) {
+      await connection.query('ROLLBACK');
+      throw error;
+    } finally { connection.release(); }
+  }
+  function prepareVip() {
+    return vipReady ||= migrateVip().catch(error=>{vipReady=null;throw error});
+  }
+  async function vipFor(user) {
+    if(user.role==='admin')return vipPrices.length;
+    await prepareVip();
+    return (await db.query('SELECT rank FROM vip_entitlements WHERE user_id=$1',[user.id])).rows[0]?.rank || 0;
+  }
+  async function purchaseVip(user,rank,quotedPrice,reply) {
+    if(user.role==='admin'||!Number.isInteger(rank)||rank<1||rank>vipPrices.length)
+      return reply(400,{error:'Geçersiz VIP kademesi.'});
+    const price=vipPrices[rank-1];
+    if(quotedPrice!==price)return reply(409,{error:'Fiyat değişti. VIP menüsünü yeniden aç.'});
+    await prepareVip();
+    const connection=await db.connect();
+    try {
+      await connection.query('BEGIN');
+      await connection.query('SELECT pg_advisory_xact_lock(hashtext($1))',['vip:'+user.id]);
+      const current=(await connection.query('SELECT rank FROM vip_entitlements WHERE user_id=$1',[user.id])).rows[0]?.rank || 0;
+      if(rank!==current+1) {
+        await connection.query('ROLLBACK');
+        return reply(409,{error:'Yalnızca sıradaki VIP kademesini satın alabilirsin.'});
+      }
+      const wallet=await connection.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2 RETURNING balance',[user.id,price]);
+      if(!wallet.rowCount) {
+        await connection.query('ROLLBACK');
+        return reply(409,{error:'Yetersiz jeton bakiyesi.'});
+      }
+      await connection.query('INSERT INTO vip_purchases(user_id,rank,coins) VALUES($1,$2,$3)',[user.id,rank,price]);
+      await connection.query(`INSERT INTO vip_entitlements(user_id,rank) VALUES($1,$2)
+        ON CONFLICT(user_id) DO UPDATE SET rank=EXCLUDED.rank`,[user.id,rank]);
+      await connection.query('COMMIT');
+      return reply(200,{rank,balance:wallet.rows[0].balance});
+    } catch(error) {
+      await connection.query('ROLLBACK');
+      throw error;
+    } finally { connection.release(); }
+  }
+
   async function blocked(a,b) {
     await init();
     return (await db.query(`SELECT EXISTS(SELECT 1 FROM member_blocks
@@ -31,8 +113,9 @@ function createMemberSocial({db,account,body,level}) {
     if (!user) return reply(401,{error:'Üye girişi gerekli.'});
     await init();
     if (req.method==='GET'&&url==='/member-social/visitors') {
-      const progress=await level(user.id,{admin:user.role==='admin'});
-      const rank=vipRank(progress.level);
+      await prepareVip();
+      const rank=await vipFor(user);
+      const balance=(await db.query('SELECT balance FROM gift_wallets WHERE user_id=$1',[user.id])).rows[0]?.balance || '0';
       const filter=`FROM profile_visits v JOIN users u ON u.id=v.visitor
         WHERE v.owner=$1 AND NOT u.blocked AND NOT EXISTS(
           SELECT 1 FROM member_blocks b WHERE (b.actor=v.owner AND b.target=v.visitor)
@@ -42,11 +125,12 @@ function createMemberSocial({db,account,body,level}) {
         CASE WHEN u.role='admin' THEN 'ARAS' ELSE COALESCE(u.username,'uye'||u.public_id::text) END AS name, v.last_seen
         ${filter} AND v.last_seen>now()-make_interval(days=>$2::int)
         ORDER BY v.last_seen DESC LIMIT $3`,[user.id,visitorDays[rank],visitorLimits[rank]])).rows : [];
-      return reply(200,{rank,total:totals.rows[0].total,visitors,days:visitorDays[rank],
-        tiers:vipThresholds.map((level,index)=>({vip:index+1,level,reward:vipRewards[index]+' · Özel oda emojileri '+vipEmojis[index].join(' ')}))});
+      return reply(200,{rank,balance,total:totals.rows[0].total,visitors,days:visitorDays[rank],
+        tiers:vipPrices.map((price,index)=>({vip:index+1,price,reward:vipRewards[index]+' · Özel oda emojileri '+vipEmojis[index].join(' ')}))});
     }
     if (req.method!=='POST'||req.headers.origin!==origin) return reply(403,{error:'Bu işleme izin verilmiyor.'});
-    const {target,active}=await body(req)||{};
+    const {target,active,rank,price}=await body(req)||{};
+    if(url==='/member-social/vip-buy')return purchaseVip(user,rank,price,reply);
     if (!uuid.test(target||'')||target===String(user.id)) return reply(400,{error:'Üye geçersiz.'});
     if (url==='/member-social/visit') {
       if (!await blocked(user.id,target)) await db.query(`INSERT INTO profile_visits(owner,visitor)
@@ -67,6 +151,6 @@ function createMemberSocial({db,account,body,level}) {
     }
     return reply(404,{error:'İşlem bulunamadı.'});
   }
-  return {handle,init,blocked};
+  return {handle,init,blocked,prepareVip,vipFor};
 }
 module.exports={createMemberSocial};
