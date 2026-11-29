@@ -51,8 +51,8 @@
 `;
   document.head.append(styles);
 
-  function frameAvatar(avatar) {
-    if (!avatar?.parentElement || avatar.parentElement.classList.contains('giftRewardFrame')) return;
+  function frameAvatar(avatar, level) {
+    if (!(level >= frameLevel) || !avatar?.parentElement || avatar.parentElement.classList.contains('giftRewardFrame')) return;
     const frame = element('span');
     frame.className = 'giftRewardFrame';
     avatar.before(frame);
@@ -87,7 +87,7 @@
       if (!response.ok || !section.isConnected) return;
       const data = await response.json();
       const frameUnlocked = data.level >= frameLevel;
-      if (frameUnlocked) frameAvatar(avatar);
+      frameAvatar(avatar, data.level);
       if (name) {
         const badge = element('span','Lv. ' + data.level);
         badge.className = 'profileNameLevel';
@@ -142,5 +142,5 @@
       section.hidden = false;
     } catch {}
   }
-  window.giftProfile = { show };
+  window.giftProfile = { show, frameAvatar };
 })();
