@@ -75,7 +75,7 @@ function button(label, run) {
 }
 
 const isOwner = room => room.name === 'voice-' + user.id;
-const displayName = participant => participant.name || 'Üye';
+const displayName = participant => isAdminParticipant(participant) ? 'ARAS' : (participant.name || 'Üye');
 
 function artUrl(room,kind,version) {
   return '/voice/art?' + new URLSearchParams({room,kind,v:version || ''});
@@ -402,7 +402,7 @@ function showChat(messages, forceScroll = false) {
     if (chatSeen.has(event.id)) continue;
     const row = item('');
     const name = document.createElement('strong');
-    name.textContent = event.name;
+    name.textContent = event.admin ? 'ARAS' : event.name;
     nameBadges(name,event.level,event.admin);
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
