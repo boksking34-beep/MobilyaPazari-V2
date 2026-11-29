@@ -106,10 +106,10 @@
       const heading = element('h3','Seviye ' + data.level);
       const maxed = data.level >= data.maxLevel;
       const amount = element('p', maxed ? 'En yüksek seviye' :
-        data.xp + ' XP · Sonraki seviye için ' + (100 - data.xp % 100) + ' XP');
+        data.xp + ' XP · Sonraki seviye için ' + data.xpRemaining + ' XP');
       const bar = element('progress');
-      bar.max = 100;
-      bar.value = data.xp % 100;
+      bar.max = data.xpRequired || 1;
+      bar.value = data.xpInLevel || 0;
       bar.setAttribute('aria-label','Sonraki seviyeye ilerleme');
       section.append(heading, amount);
       if (!maxed) section.append(bar);

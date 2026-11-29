@@ -39,3 +39,5 @@ CREATE TABLE IF NOT EXISTS voice_gift_deliveries (
 );
 
 ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS gift_xp integer CHECK (gift_xp >= 0);
+
+ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS uses_level_curve boolean NOT NULL DEFAULT false;

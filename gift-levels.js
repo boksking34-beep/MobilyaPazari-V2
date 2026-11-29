@@ -60,13 +60,29 @@ const vipRewards=[
 ];
 const vipEmojis=[['✨','🤗'],['🥳','😎'],['💎','🌟'],['🦋','🎈'],['🐅','🦁'],['⚡','🔱'],['🌠','🛸'],['🦅','🏅']];
 
-function progress(giftCount) {
-  return progressFromXp(10 * Number(giftCount || 0));
+const xpBands = [[30,100],[50,180],[80,320],[120,550],[180,900]];
+
+function xpForNext(level) {
+  return xpBands.find(([until])=>level<until)?.[1] || 0;
 }
 
-function progressFromXp(xp) {
-  const level = Math.min(maxLevel, 1 + Math.floor(xp / 100));
-  return { xp, level, maxLevel, next: Object.keys(rewards).map(Number).find(required => required > level) || null };
+function progress(giftCount) {
+  return progressFromXp(10 * Number(giftCount || 0),0);
+}
+
+function progressFromXp(previousXp, gainedXp) {
+  // Keep the level and at least the same percentage toward the next level at cutover.
+  let level = Math.min(maxLevel,1+Math.floor(previousXp/100));
+  let xpInLevel = Math.ceil((previousXp%100)*xpForNext(level)/100) + gainedXp;
+  while (level < maxLevel && xpInLevel >= xpForNext(level)) {
+    xpInLevel -= xpForNext(level);
+    level++;
+  }
+  const xpRequired=xpForNext(level);
+  return {
+    xp:previousXp+gainedXp,level,maxLevel,next:Object.keys(rewards).map(Number).find(required=>required>level)||null,
+    xpInLevel:xpRequired ? xpInLevel : 0,xpRequired,xpRemaining:xpRequired ? xpRequired-xpInLevel : 0,
+  };
 }
 
 async function readLevel(db, userId, { showcase = false, admin = false } = {}) {
@@ -77,13 +93,14 @@ async function readLevel(db, userId, { showcase = false, admin = false } = {}) {
       GROUP BY delta, sent_day
     )
     SELECT COALESCE(sum(CASE WHEN delta=0 THEN least(quantity,3) ELSE quantity END),0) * 10
-      + COALESCE((SELECT sum(gift_xp) FROM gift_ledger WHERE user_id=$1 AND reason='gift'),0) AS earned_xp,
+      + COALESCE((SELECT sum(gift_xp) FROM gift_ledger WHERE user_id=$1 AND reason='gift' AND NOT uses_level_curve),0) AS previous_xp,
+      COALESCE((SELECT sum(gift_xp) FROM gift_ledger WHERE user_id=$1 AND reason='gift' AND uses_level_curve),0) AS gained_xp,
       (SELECT badge FROM gift_badges WHERE user_id=$1) AS badge
     FROM gifts_by_day
   `, [userId]);
   const row = result.rows[0] || {};
   const data = admin ? {xp:null,level:maxLevel,maxLevel,next:null,badge:row.badge||'imperial'} :
-    { ...progressFromXp(Number(row.earned_xp || 0)), badge: row.badge || null };
+    { ...progressFromXp(Number(row.previous_xp || 0),Number(row.gained_xp || 0)), badge: row.badge || null };
   if (showcase && data.level >= 40) {
     const history = await db.query(`SELECT gift_key,delta,count(*) AS quantity FROM gift_ledger
       WHERE user_id=$1 AND (reason='gift' OR ($2 AND reason='admin_gift' AND gift_key IS NOT NULL))
