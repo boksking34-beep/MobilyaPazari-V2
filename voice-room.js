@@ -147,7 +147,9 @@ function render(room) {
   el('request').disabled = requested;
   el('request').textContent = requested ? 'İstek gönderildi' : 'Mikrofon iste';
   el('release').hidden = owner || !canSpeak;
-  el('leave').textContent = owner ? 'Odayı kapat' : 'Odadan ayrıl';
+  const leaveLabel = owner ? 'Odayı kapat' : 'Odadan ayrıl';
+  el('leave').setAttribute('aria-label',leaveLabel);
+  el('leave').title = leaveLabel;
   el('musicPanel').hidden = !owner;
   el('requestsPanel').hidden = !canManage;
   el('roomSettings').hidden = !owner;
