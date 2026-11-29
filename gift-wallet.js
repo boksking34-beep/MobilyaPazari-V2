@@ -36,7 +36,7 @@ async function spend(db,user,gift,deliver=async()=>{}){
  const id=crypto.randomUUID();
  await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id) VALUES($1,$2,$3,$4,$2)',[id,user.id,-cost,admin?'admin_gift':'gift']);
  const result={id,gift,cost};
- await deliver(result);
+ await deliver(result,c);
  return result;
  });
 }

@@ -163,6 +163,9 @@ function renderGift(event) {
   async function loadPanel() {
     const data = await api();
     el('giftBalance').textContent = 'Bakiye: ' + data.balance + ' jeton';
+    el('giftLevelStatus').hidden = !data.progress;
+    if (data.progress) el('giftLevelStatus').textContent = 'Seviye ' + data.progress.level + ' · ' +
+      data.progress.xp + ' XP · Sonraki seviye için ' + (100 - data.progress.xp % 100) + ' XP';
     catalog.replaceChildren();
     for (const [id, name] of Object.entries(giftNames)) {
       const cost = data.admin || id === 'rose' ? 0 : data.gifts[id];
@@ -182,7 +185,10 @@ function renderGift(event) {
         const result = await api('/send', { room: code, gift: id });
         dialog.close();
         renderGift(result.event);
-        status('Hediye gönderildi');
+        if (result.event.progress && typeof result.event.member === 'string')
+          liveLevels.set(result.event.member,result.event.progress);
+        const reached = result.event.progress?.level > data.progress?.level;
+        status(reached ? 'Seviye ' + result.event.progress.level + ' açıldı!' : 'Hediye gönderildi');
         });
       };
       catalog.append(button);

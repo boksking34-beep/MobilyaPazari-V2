@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DataPacket_Kind } = require('livekit-server-sdk');
 const { spend, submit, review, gifts, packages } = require('./gift-wallet');
+const { readLevel, setBadge, rewards, badges } = require('./gift-levels');
 const { liveKitRoomService } = require('./live-guests');
 
 const origin = 'https://mobilya-pazari-v2.onrender.com';
@@ -29,7 +30,19 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     return initialized;
   }
 
-  return async function liveGifts(req, pathname, reply) {
+  async function level(userId, options) {
+    await initialize();
+    return readLevel(db,userId,options);
+  }
+
+  async function liveGifts(req, pathname, reply) {
+    if (pathname === '/live-gifts/level' && req.method === 'GET') {
+      const id = new URL(req.url, origin).searchParams.get('id');
+      if (!uuid.test(id || '')) return reply(400, {error:'Geçersiz profil'});
+      const member = (await db.query('SELECT role FROM users WHERE id=$1 AND NOT blocked',[id])).rows[0];
+      if (!member || member.role === 'admin') return reply(404, {error:'Üye bulunamadı'});
+      return reply(200, {...await level(id,{showcase:true}),rewards,badges});
+    }
     if (pathname === '/live-gifts/announcements') {
       if (req.method !== 'GET') return reply(405, { error: 'Geçersiz işlem' });
       const cutoff = Date.now() - 60_000;
@@ -46,12 +59,13 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     await initialize();
 
     if (req.method === 'GET' && !action) {
-      const [wallet, orders] = await Promise.all([
+      const [wallet, orders, progress] = await Promise.all([
         db.query('SELECT balance FROM gift_wallets WHERE user_id=$1', [user.id]),
         db.query('SELECT id,coins,amount_kurus,status,created_at FROM gift_topups WHERE user_id=$1 ORDER BY created_at DESC LIMIT 8', [user.id]),
+        admin ? null : level(user.id),
       ]);
       return reply(200, {
-        gifts, balance: wallet.rows[0]?.balance || '0', admin, payment,
+        gifts, balance: wallet.rows[0]?.balance || '0', admin, payment, progress,
         packages: [...packages].map(coins => ({ coins, amountKurus: coins * 50 })),
         orders: orders.rows,
       });
@@ -73,6 +87,12 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
 
     if (req.method !== 'POST') return reply(405, { error: 'Geçersiz işlem' });
     const b = (await body(req)) || {};
+    if (action === '/level') {
+      if (admin || typeof b.badge !== 'string' || !Object.hasOwn(badges,b.badge))
+        return reply(400,{error:'Geçersiz rozet'});
+      const updated = await setBadge(db,user.id,b.badge);
+      return updated ? reply(200,updated) : reply(403,{error:'Rozet seçimi 50. seviyede açılır'});
+    }
     if (action === '/topup') {
       if (!payment) return reply(503, { error: 'Havale bilgileri henüz tanımlı değil' });
       if (typeof b.reference !== 'string' || !packages.has(b.coins) ||
@@ -119,8 +139,9 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         if (!host || !sender) return reply(409, { error: 'Hediye göndermek için aktif yayına bağlanın' });
 
         let event;
-        const result = await spend(db, user, b.gift, async ({ id }) => {
-          event = { id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
+        const result = await spend(db, user, b.gift, async ({ id }, transaction) => {
+          const progress = admin ? null : await readLevel(transaction,user.id);
+          event = { progress, id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
           await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
         });
         announcements.push({
@@ -140,6 +161,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       }
     }
     return reply(404, { error: 'Hediye işlemi bulunamadı' });
-  };
+  }
+  liveGifts.level = level;
+  return liveGifts;
 }
 module.exports = { createLiveGifts, paymentDetails };

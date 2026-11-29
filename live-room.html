@@ -56,6 +56,10 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 #startBroadcast{width:calc(100% - 10px)}
 #giftVideoScene{position:relative;width:min(86vw,375px);aspect-ratio:2/3;border-radius:24px;overflow:hidden;box-shadow:0 0 42px #bd85fd70}
 body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.giftLevelBadge{display:inline-block;padding:1px 6px;border-radius:8px;background:#105744;color:#c9fff2;font-size:11px;white-space:nowrap}
+.giftLevelBadge.violet{background:#512b83;color:#efe2ff}
+.giftLevelBadge.gold{background:#79531c;color:#fff0c6}
+#giftLevelEntry{position:fixed;z-index:4;top:56px;left:50%;translate:-50% 0;max-width:80vw;padding:8px 12px;border-radius:12px;background:#194639;color:#e5ffef;pointer-events:none;text-align:center;font-size:13px}
 </style>
 <main id="lobby">
 <a href="/">← AlSat360</a>
@@ -74,7 +78,7 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 </dialog>
 <dialog id="giftDialog" aria-labelledby="giftTitle">
 <header><h2 id="giftTitle">Canlı hediyeler</h2><form method="dialog"><button aria-label="Hediye panelini kapat">✕</button></form></header>
-<p id="giftMessage" role="status"></p><p id="giftBalance"></p><div id="giftCatalog"></div>
+<p id="giftMessage" role="status"></p><p id="giftBalance"></p><p id="giftLevelStatus" hidden></p><div id="giftCatalog"></div>
 <section id="giftTopup" hidden>
 <h3>Bakiye yükle</h3><div id="giftPaymentInfo">
 <p id="giftBank"></p><dl>
@@ -94,7 +98,33 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 </dialog>
 <dialog id="giftConfirm" aria-labelledby="giftConfirmText"><p id="giftConfirmText"></p><form method="dialog">
 <button value="cancel" autofocus>Vazgeç</button><button value="send">Hediyeyi gönder</button></form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();function chatAvatar(img,participant){try{const id=JSON.parse(participant?.metadata||'{}').member;if(!id)return;if(!avatarCache.has(id))avatarCache.set(id,fetch('/live-avatar?id='+encodeURIComponent(id)).then(r=>r.json()).then(x=>x.avatar).catch(()=>null));avatarCache.get(id).then(a=>{if(typeof a==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(a)){img.src=a;img.hidden=false}})}catch(e){}}function showEvent(d,host,participant){if(d.type==='pin'&&host){pinned=String(d.text||'').slice(0,180);el('pinCard').textContent=pinned;el('pinCard').hidden=!pinned}else if(d.type==='chat'){const n=document.createElement('div');n.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0';const img=document.createElement('img');img.hidden=true;img.alt='';img.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0';chatAvatar(img,participant);const label=document.createElement('b');label.textContent=(participant?.name||'Misafir')+(host?' · Yayıncı':'')+': ';let admin=false;try{admin=JSON.parse(participant?.metadata||'{}').admin===true}catch(e){}if(admin){label.style.color='#ffd34e';label.textContent=(participant?.name||'Yönetici')+' ';const badge=document.createElement('span');badge.textContent='♛ YÖNETİM';badge.style.cssText='display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 8px #ffc94d66;white-space:nowrap';label.append(badge);if(host)label.append(' · Yayıncı');}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ffd34e';n.append(img,label,msg);el('chatLog').append(n);while(el('chatLog').children.length>30)el('chatLog').firstChild.remove();el('chatLog').scrollTop=el('chatLog').scrollHeight}else if(d.type==='heart'&&document.querySelectorAll('.floatHeart').length<12){const n=document.createElement('span');n.className='floatHeart';n.textContent='❤️';document.body.append(n);setTimeout(()=>n.remove(),1600)}}async function sendEvent(d){if(!room||Date.now()-lastSend<500)return;lastSend=Date.now();try{await room.localParticipant.publishData(enc.encode(JSON.stringify(d)),{reliable:true});showEvent(d,isHost,room.localParticipant)}catch(e){status('Mesaj gönderilemedi')}}el('sendChat').onclick=()=>{const t=el('chatText').value.trim();if(t){sendEvent({type:'chat',text:t});el('chatText').value=''}};el('heart').onclick=()=>sendEvent({type:'heart'});el('pin').onclick=()=>{if(!isHost)return;const t=prompt('Ürün adı ve fiyatı (boş bırakınca kaldırılır)',pinned);if(t!==null)sendEvent({type:'pin',text:t.slice(0,180)})};let member = null;
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
+const liveLevels = new Map();
+function earnedLevel(participant) {
+  try {
+    const data = JSON.parse(participant?.metadata || '{}');
+    return liveLevels.get(data.member) || data.progress;
+  } catch { return null; }
+}
+function showLevelEntry(participant) {
+  const progress = earnedLevel(participant);
+  if (!participant.identity.startsWith('viewer-') || progress?.level < 30 || !progress) return;
+  el('giftLevelEntry')?.remove();
+  const banner = document.createElement('div');
+  banner.id = 'giftLevelEntry';
+  banner.setAttribute('role','status');
+  banner.textContent = '✦ ' + (participant.name || 'Üye') + ' · Seviye ' + progress.level + ' yayına katıldı';
+  document.body.append(banner);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    banner.animate([{opacity:0,transform:'translateY(-12px)'},{opacity:1,transform:'translateY(0)'}],{duration:260});
+  setTimeout(() => banner.remove(),3600);
+}
+function chatAvatar(img,participant){try{const id=JSON.parse(participant?.metadata||'{}').member;if(!id)return;if(!avatarCache.has(id))avatarCache.set(id,fetch('/live-avatar?id='+encodeURIComponent(id)).then(r=>r.json()).then(x=>x.avatar).catch(()=>null));avatarCache.get(id).then(a=>{if(typeof a==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(a)){img.src=a;img.hidden=false}})}catch(e){}}function showEvent(d,host,participant){if(d.type==='pin'&&host){pinned=String(d.text||'').slice(0,180);el('pinCard').textContent=pinned;el('pinCard').hidden=!pinned}else if(d.type==='chat'){const n=document.createElement('div');n.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0';const img=document.createElement('img');img.hidden=true;img.alt='';img.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0';chatAvatar(img,participant);const label=document.createElement('b');label.textContent=(participant?.name||'Misafir')+(host?' · Yayıncı':'')+': ';let admin=false;try{admin=JSON.parse(participant?.metadata||'{}').admin===true}catch(e){}if(admin){label.style.color='#ffd34e';label.textContent=(participant?.name||'Yönetici')+' ';const badge=document.createElement('span');badge.textContent='♛ YÖNETİM';badge.style.cssText='display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 8px #ffc94d66;white-space:nowrap';label.append(badge);if(host)label.append(' · Yayıncı');}const progress=earnedLevel(participant);if(progress?.level>=10){
+const badge=document.createElement('span');
+badge.className='giftLevelBadge';
+if(progress.level>=50&&['emerald','violet','gold'].includes(progress.badge))badge.classList.add(progress.badge);
+badge.textContent='Seviye '+progress.level;label.prepend(badge,' ');
+}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ffd34e';n.append(img,label,msg);el('chatLog').append(n);while(el('chatLog').children.length>30)el('chatLog').firstChild.remove();el('chatLog').scrollTop=el('chatLog').scrollHeight}else if(d.type==='heart'&&document.querySelectorAll('.floatHeart').length<12){const n=document.createElement('span');n.className='floatHeart';n.textContent='❤️';document.body.append(n);setTimeout(()=>n.remove(),1600)}}async function sendEvent(d){if(!room||Date.now()-lastSend<500)return;lastSend=Date.now();try{await room.localParticipant.publishData(enc.encode(JSON.stringify(d)),{reliable:true});showEvent(d,isHost,room.localParticipant)}catch(e){status('Mesaj gönderilemedi')}}el('sendChat').onclick=()=>{const t=el('chatText').value.trim();if(t){sendEvent({type:'chat',text:t});el('chatText').value=''}};el('heart').onclick=()=>sendEvent({type:'heart'});el('pin').onclick=()=>{if(!isHost)return;const t=prompt('Ürün adı ve fiyatı (boş bırakınca kaldırılır)',pinned);if(t!==null)sendEvent({type:'pin',text:t.slice(0,180)})};let member = null;
 let guestMode = '';
 let guestPublishing = false;
 let guestPendingUntil = 0;
@@ -288,7 +318,7 @@ setInterval(() => {
   }
 }, 3000);
 
-function controls(active,host=false){document.body.classList.toggle('onair',active);isHost=active&&host;el('pin').hidden=!isHost;if(!active){guestMode='';guestPublishing=false;guestPendingUntil=0;guestList={requests:[],guest:null};el('stage').classList.remove('split');pinned='';el('pinCard').hidden=true;el('chatLog').replaceChildren();el('topCount').textContent='0'}for(const id of ['mic','cam','flip'])el(id).hidden=!(active&&(host||guestPublishing));
+function controls(active,host=false){document.body.classList.toggle('onair',active);isHost=active&&host;el('pin').hidden=!isHost;if(!active){liveLevels.clear();el('giftLevelEntry')?.remove();guestMode='';guestPublishing=false;guestPendingUntil=0;guestList={requests:[],guest:null};el('stage').classList.remove('split');pinned='';el('pinCard').hidden=true;el('chatLog').replaceChildren();el('topCount').textContent='0'}for(const id of ['mic','cam','flip'])el(id).hidden=!(active&&(host||guestPublishing));
 el('cam').hidden=el('flip').hidden=!(active&&(host||(guestPublishing&&guestMode==='video')));
 el('mic').textContent=room?.localParticipant.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç';
 el('cam').textContent=room?.localParticipant.isCameraEnabled?'Kamera kapat':'Kamera aç';
@@ -333,11 +363,14 @@ function showLocalCamera(clear = false) {
   }
   updateStage();
 }
-function count(){if(room){const n=Array.from(room.remoteParticipants.values()).filter(p=>p.identity.startsWith('viewer-')).length+(isHost?0:1);el('count').textContent=n;el('topCount').textContent=n}}async function start(mode){if(busy){status('Bağlantı kuruluyor, lütfen bekleyin');return}if(room){status('Önce Ayrıl butonuna basın');return}busy=true;status('LiveKit bağlantısı kuruluyor…');try{if(!window.LivekitClient)throw Error('Yayın kütüphanesi yüklenemedi');const r=await fetch('/live-sfu-token',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({mode,room:el('room').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);status('Erişim anahtarı alındı; yayın sunucusuna bağlanılıyor');code=d.room;room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});room.on(LivekitClient.RoomEvent.DataReceived,(bytes,participant,_kind,topic)=>{try{if(bytes.length>1500)return;const event=JSON.parse(dec.decode(bytes));if(topic==='alsat360.gift'){if(!participant&&event.type==='gift')window.liveGiftEffects?.render(event);return}showEvent(event,Boolean(participant?.identity?.startsWith('host-')),participant)}catch(e){}}).on(LivekitClient.RoomEvent.ParticipantConnected,()=>{if(isHost&&pinned)room.localParticipant.publishData(enc.encode(JSON.stringify({type:'pin',text:pinned})),{reliable:true}).catch(()=>{})}).on(LivekitClient.RoomEvent.TrackSubscribed,attach).on(LivekitClient.RoomEvent.TrackUnsubscribed,detachRemoteTrack)
+function count(){if(room){const n=Array.from(room.remoteParticipants.values()).filter(p=>p.identity.startsWith('viewer-')).length+(isHost?0:1);el('count').textContent=n;el('topCount').textContent=n}}async function start(mode){if(busy){status('Bağlantı kuruluyor, lütfen bekleyin');return}if(room){status('Önce Ayrıl butonuna basın');return}busy=true;status('LiveKit bağlantısı kuruluyor…');try{if(!window.LivekitClient)throw Error('Yayın kütüphanesi yüklenemedi');const r=await fetch('/live-sfu-token',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({mode,room:el('room').value.trim()})});const d=await r.json();if(!r.ok)throw Error(d.error);status('Erişim anahtarı alındı; yayın sunucusuna bağlanılıyor');code=d.room;room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});room.on(LivekitClient.RoomEvent.DataReceived,(bytes,participant,_kind,topic)=>{try{if(bytes.length>1500)return;const event=JSON.parse(dec.decode(bytes));if(topic==='alsat360.gift'){if(!participant&&event.type==='gift'){
+if(event.progress&&typeof event.member==='string')liveLevels.set(event.member,event.progress);
+window.liveGiftEffects?.render(event);
+}return}showEvent(event,Boolean(participant?.identity?.startsWith('host-')),participant)}catch(e){}}).on(LivekitClient.RoomEvent.ParticipantConnected,()=>{if(isHost&&pinned)room.localParticipant.publishData(enc.encode(JSON.stringify({type:'pin',text:pinned})),{reliable:true}).catch(()=>{})}).on(LivekitClient.RoomEvent.TrackSubscribed,attach).on(LivekitClient.RoomEvent.TrackUnsubscribed,detachRemoteTrack)
 .on(LivekitClient.RoomEvent.ParticipantPermissionsChanged,(_previous, participant)=>{
   if (participant === room?.localParticipant) guestPermissionChanged();
 })
-.on(LivekitClient.RoomEvent.ParticipantConnected,renderGuests)
+.on(LivekitClient.RoomEvent.ParticipantConnected,participant=>{showLevelEntry(participant);renderGuests()})
 .on(LivekitClient.RoomEvent.ParticipantDisconnected,participant=>{
   if (participant.identity === 'host-' + code.slice(7) && guestMode && room) {
     clearGuest(room);

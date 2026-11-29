@@ -23,3 +23,8 @@ CREATE TABLE IF NOT EXISTS gift_ledger (
  topup_id uuid UNIQUE REFERENCES gift_topups(id),
  created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS gift_ledger_member_history ON gift_ledger(user_id, created_at) WHERE reason = 'gift';
+CREATE TABLE IF NOT EXISTS gift_badges (
+ user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ badge text NOT NULL CHECK (badge IN ('emerald','violet','gold'))
+);
