@@ -1,0 +1,84 @@
+'use strict';
+(() => {
+  const gifts=['rose','heart','diamond','money','crown','rocket','lion','car','jet'];
+  const colors=['#ff5c85','#ff5677','#64caff','#82e99c','#ffc557','#ff7d49','#ffa95b','#ff5461','#a8d9ff'];
+  const moves=[
+    ['translateY(56px) rotate(-16deg) scale(.64)','translateY(-8px) rotate(6deg) scale(1.06)','translateY(-19px) rotate(-3deg)'],
+    ['scale(.46)','scale(1.16)','translateY(-17px) scale(1.04)'],
+    ['translateY(-32px) rotate(-24deg) scale(.66)','rotate(10deg) scale(1.08)','translateY(-14px) rotate(-4deg)'],
+    ['translateY(-65px) rotate(-14deg) scale(.62)','rotate(4deg) scale(1.08)','translateY(12px) rotate(-2deg)'],
+    ['translateY(-58px) scale(.78)','translateY(4px) scale(1.09)','translateY(-10px) scale(1.04)'],
+    ['translate(-50px,115px) rotate(14deg) scale(.56)','translate(4px,-10px) rotate(2deg) scale(1.05)','translate(65px,-70px) rotate(10deg) scale(.84)'],
+    ['translateY(30px) scale(.58)','translateY(-4px) scale(1.13)','translateY(-9px) scale(1.08)'],
+    ['translate(-95vw,32px) scale(.68)','translate(4px,0) scale(1.06)','translate(28px,-4px) scale(1.05)'],
+    ['translate(-88vw,66px) rotate(-11deg) scale(.55)','translate(0,0) rotate(-4deg) scale(1.03)','translate(60px,-45px) rotate(-9deg) scale(.84)'],
+  ];
+  const styles=document.createElement('style');
+  styles.textContent=`
+    .alsatGiftScene{position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-items:center;
+      isolation:isolate;overflow:hidden;text-align:center;background:#08061145}
+    .alsatGiftScene::before{content:'';position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--fx-light) 31%,transparent),transparent 55%)}
+    .alsatGiftStage{position:relative;width:min(88vw,420px);height:min(88vw,420px);display:grid;place-items:center;isolation:isolate}
+    .alsatGiftStage::before{content:'';position:absolute;z-index:-1;bottom:16%;left:12%;width:76%;height:12%;border-radius:50%;
+      background:radial-gradient(ellipse,var(--fx-light),transparent 68%);opacity:.52;filter:blur(10px);transform:scaleY(.6)}
+    .alsatGiftObject{height:100%;width:100%;display:block;background:url('/gift-effect-art.webp') no-repeat;
+      background-size:300% 300%;filter:drop-shadow(0 13px 11px #000a) drop-shadow(0 0 16px color-mix(in srgb,var(--fx-light) 48%,transparent))}
+    .alsatGiftCaption{position:absolute;top:88%;max-width:98%;padding:7px 14px;border:1px solid #fff2d25c;border-radius:100px;
+      background:#100b19c4;backdrop-filter:blur(12px);color:#fff0d0;font:700 clamp(13px,3.5vw,18px) system-ui;overflow-wrap:anywhere}
+    .alsatGiftSpark{position:absolute;left:50%;top:48%;z-index:-1;width:4px;height:4px;border-radius:50%;background:var(--fx-light);
+      box-shadow:0 0 8px 2px var(--fx-light);opacity:0}
+    .alsatGiftScene[data-gift="car"] .alsatGiftStage::after,.alsatGiftScene[data-gift="jet"] .alsatGiftStage::after{
+      content:'';position:absolute;z-index:-1;top:47%;inset-inline:-17%;height:24%;opacity:.35;
+      background:linear-gradient(90deg,transparent,var(--fx-light),transparent) center 90%/100% 2px no-repeat;
+    }`;
+  document.head.append(styles);
+  const preload=new Image();
+  preload.src='/gift-effect-art.webp';
+
+  function play(gift,caption) {
+    const index=gifts.indexOf(gift);
+    if(index<0)return null;
+    const scene=document.createElement('div');
+    scene.className='alsatGiftScene';
+    scene.dataset.gift=gift;
+    scene.setAttribute('aria-hidden','true');
+    scene.style.setProperty('--fx-light',colors[index]);
+    const stage=document.createElement('div');
+    stage.className='alsatGiftStage';
+    const art=document.createElement('span');
+    art.className='alsatGiftObject';
+    art.style.backgroundPosition=(index%3*50)+'% '+Math.floor(index/3)*50+'%';
+    const label=document.createElement('strong');
+    label.className='alsatGiftCaption';
+    label.textContent=caption;
+    stage.append(art,label);
+    scene.append(stage);
+    document.body.append(scene);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduced) {
+      const [entry,settle,exit]=moves[index];
+      art.animate?.([
+        {opacity:0,transform:entry},{opacity:1,transform:settle,offset:.28},
+        {opacity:1,transform:settle,offset:.42},{opacity:1,transform:exit,offset:.82},
+        {opacity:0,transform:exit},
+      ],{duration:3200,easing:'cubic-bezier(.2,.7,.25,1)',fill:'both'});
+      label.animate?.([{opacity:0},{opacity:1,offset:.24},{opacity:1,offset:.84},{opacity:0}],3200);
+      for(let i=0;i<18;i++){
+        const spark=document.createElement('i');
+        spark.className='alsatGiftSpark';
+        const angle=i*Math.PI*2/18;
+        const distance=75+(i%5)*16;
+        stage.prepend(spark);
+        spark.animate?.([
+          {opacity:0,transform:'translate(0,0) scale(.15)'},
+          {opacity:.92,offset:.28},
+          {opacity:0,transform:'translate('+Math.cos(angle)*distance+'px,'+Math.sin(angle)*distance+'px) scale(.45)'},
+        ],{duration:1250+(i%5)*190,delay:280+(i%3)*120});
+      }
+    }
+    setTimeout(()=>scene.remove(),reduced?2200:3250);
+    return scene;
+  }
+
+  window.alsatGiftEffects={play};
+})();

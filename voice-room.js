@@ -565,19 +565,7 @@ function showGift(event) {
   const caption = (event.sender || 'Üye') + ' → ' + (event.recipient || 'Oda sahibi') + ' · ' + giftNames[event.gift];
   notice.textContent = caption;
   voiceGiftScene?.remove();
-  const scene=document.createElement('div');
-  scene.className='voiceGiftScene';
-  scene.setAttribute('aria-hidden','true');
-  const tile=document.createElement('div');
-  const label=document.createElement('strong');
-  label.textContent=caption;
-  tile.append(giftArtNode(event.gift),label);
-  scene.append(tile);
-  document.body.append(scene);
-  voiceGiftScene=scene;
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-    tile.animate?.([{opacity:0,transform:'scale(.7)'},{opacity:1,transform:'scale(1.05)',offset:.22},{opacity:1,transform:'scale(1)',offset:.85},{opacity:0,transform:'scale(.94)'}],2850);
-  setTimeout(()=>scene.remove(),2850);
+  voiceGiftScene=window.alsatGiftEffects?.play(event.gift,caption);
   notice.hidden = false;
   notice.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 240);
   clearTimeout(giftNoticeTimer);

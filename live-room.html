@@ -54,8 +54,6 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 #broadcastSetup label{display:flex;align-items:center;gap:8px;padding:5px 0}
 #broadcastSetup button:not(#startBroadcast){background:#314956}
 #startBroadcast{width:calc(100% - 10px)}
-#giftVideoScene{position:relative;width:min(86vw,375px);aspect-ratio:2/3;border-radius:24px;overflow:hidden;box-shadow:0 0 42px #bd85fd70}
-body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .giftLevelBadge{display:inline-block;padding:1px 6px;border-radius:8px;background:#105744;color:#c9fff2;font-size:11px;white-space:nowrap}
 .giftLevelBadge.basic{background:#2c3b48;color:#e8f1f7}
 #sellerLevel{margin-inline-start:4px}
@@ -93,8 +91,6 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 :is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="violet"]{--selected-badge:#512b83}:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="gold"]{--selected-badge:#79531c}
 .liveGiftPicture{display:block;width:100%;aspect-ratio:1;border-radius:9px;background:#29162f url('/voice-gift-art.webp') no-repeat;background-size:300% 300%}
 #giftCatalog .liveGiftPicture{width:min(100%,80px);margin:0 auto 4px}
-#giftVideoScene:not(.hasGiftVideo){width:min(65vw,300px);aspect-ratio:1}
-#giftVideoScene .liveGiftPicture{width:100%;height:100%;aspect-ratio:auto}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <main id="lobby">
 <a href="/">← AlSat360</a>
@@ -492,7 +488,7 @@ el('startBroadcast').onclick=()=>{
   setup.close();
   start('host');
 };
-addEventListener('pagehide',releasePreview);el('watch').onclick=async()=>{if(!el('room').value.trim()){try{const r=await fetch('/live-active');const rows=await r.json();if(!r.ok||!Array.isArray(rows)||!rows.length){status('Şu anda aktif yayın yok');return}if(rows.length>1){status('Listeden izlemek istediğiniz yayını seçin');return}el('room').value=rows[0].room}catch(e){status('Aktif yayınlar alınamadı');return}}start('watch')};if(el('room').value.trim())start('watch');el('stop').onclick=()=>{if(room)room.disconnect();else status('Bağlantı yok. Tekrar deneyin')};el('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+'/canli?room='+encodeURIComponent(code));status('Yayın bağlantısı kopyalandı')}catch(e){status('Yayın kodu: '+code)}};addEventListener('pagehide',()=>{if(room)room.disconnect()});</script><script src="/live-gift-client.js"></script><script>
+addEventListener('pagehide',releasePreview);el('watch').onclick=async()=>{if(!el('room').value.trim()){try{const r=await fetch('/live-active');const rows=await r.json();if(!r.ok||!Array.isArray(rows)||!rows.length){status('Şu anda aktif yayın yok');return}if(rows.length>1){status('Listeden izlemek istediğiniz yayını seçin');return}el('room').value=rows[0].room}catch(e){status('Aktif yayınlar alınamadı');return}}start('watch')};if(el('room').value.trim())start('watch');el('stop').onclick=()=>{if(room)room.disconnect();else status('Bağlantı yok. Tekrar deneyin')};el('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+'/canli?room='+encodeURIComponent(code));status('Yayın bağlantısı kopyalandı')}catch(e){status('Yayın kodu: '+code)}};addEventListener('pagehide',()=>{if(room)room.disconnect()});</script><script src="/gift-effects.js"></script><script src="/live-gift-client.js"></script><script>
 async function livePresence(){
   if(document.visibilityState!=='visible')return;
   try{

@@ -14,51 +14,14 @@ function giftPicture(gift) {
 const giftSeen = new Set();
 let giftOverlay;
 function renderGift(event) {
-  const { gift, id, sender, member } = event;
+  const { gift, id, sender } = event;
   if (!Object.hasOwn(giftNames, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
   giftSeen.add(id);
   if (giftSeen.size > 100) giftSeen.delete(giftSeen.values().next().value);
   playGift(gift);
   giftOverlay?.remove();
-  const overlay = document.createElement('div');
-  giftOverlay = overlay;
-  overlay.id = 'liveGiftEffect';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;background:#0008;color:#ffe7a2';
-  const stage = document.createElement('div');
-  stage.id = 'giftVideoScene';
-  stage.append(giftPicture(gift));
-  const avatar = document.createElement('img');
-  avatar.hidden = true;
-  avatar.alt = '';
-  avatar.style.cssText = 'width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffe7a2';
-  if (typeof member === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(member))
-    chatAvatar(avatar, { metadata: JSON.stringify({ member }) });
-  const label = document.createElement('b');
-  label.textContent = String(sender || 'Üye').slice(0, 80) + ' · ' + giftNames[gift];
-  overlay.append(stage, avatar, label);
-  document.body.append(overlay);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    setTimeout(()=>overlay.remove(),2850);
-    return;
-  }
-  const video=document.createElement('video');
-  video.muted=true;
-  video.playsInline=true;
-  video.setAttribute('aria-hidden','true');
-  video.src='/gift-videos/'+gift+'.mp4';
-  stage.append(video);
-  video.hidden=true;
-  video.addEventListener('playing',()=>{
-    video.hidden=false;
-    stage.classList.add('hasGiftVideo');
-  },{once:true});
-  video.addEventListener('ended',()=>overlay.remove(),{once:true});
-  video.play().catch(()=>{
-    video.remove();
-    stage.animate?.([{opacity:0,transform:'scale(.7)'},{opacity:1,transform:'scale(1.05)',offset:.22},{opacity:1,transform:'scale(1)',offset:.85},{opacity:0,transform:'scale(.94)'}],2850);
-    setTimeout(()=>overlay.remove(),2850);
-  });
-  setTimeout(()=>overlay.remove(),6500);
+  const caption=String(sender || 'Üye').slice(0,80)+' · '+giftNames[gift];
+  giftOverlay=window.alsatGiftEffects?.play(gift,caption);
 }
 
   const dialog = el('giftDialog');

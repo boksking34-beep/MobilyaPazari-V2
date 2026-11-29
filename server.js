@@ -60,7 +60,7 @@ async function liveSignal(req,url,reply){const u=await account(req);if(u?.role!=
 const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { createLiveGifts } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
-const liveGiftScripts = Object.fromEntries(['live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
+const liveGiftScripts = Object.fromEntries(['gift-effects.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
 const paymentAdminPage = fs.readFileSync(path.join(__dirname,'payment-admin.html'));
 const giftVideoPaths = new Map(Object.keys(require('./gift-wallet').gifts)
@@ -96,6 +96,7 @@ const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));
 const voiceLounge=fs.readFileSync(path.join(__dirname,'voice-lounge.webp'));
 const voiceGiftArt=fs.readFileSync(path.join(__dirname,'voice-gift-art.webp'));
+const giftEffectArt=fs.readFileSync(path.join(__dirname,'gift-effect-art.webp'));
 const monitorPage = fs.readFileSync(path.join(__dirname,'admin-monitor.html'));
 const liveRoomPage = fs.readFileSync(path.join(__dirname, 'live-room.html'), 'utf8');
 setInterval(() => liveGuests.sweep().catch(() => {}), 5000).unref();
@@ -131,6 +132,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   return res.end(voiceRoomPage);
+}if(req.method==='GET'&&url==='/gift-effect-art.webp'){
+  res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'});
+  return res.end(giftEffectArt);
 }if(req.method==='GET'&&url==='/voice-gift-art.webp'){
   res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'});
   return res.end(voiceGiftArt);
