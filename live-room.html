@@ -63,6 +63,20 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 .giftLevelBadge.violet{background:#512b83;color:#efe2ff}
 .giftLevelBadge.gold{background:#79531c;color:#fff0c6}
 #giftLevelEntry{position:fixed;z-index:4;top:56px;left:50%;translate:-50% 0;max-width:80vw;padding:8px 12px;border-radius:12px;background:#194639;color:#e5ffef;pointer-events:none;text-align:center;font-size:13px}
+
+#chatLog .giftRewardFrame { margin: 6px 6px 3px; }
+.liveChatFramedAvatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #352315;
+  font-size: 14px;
+}
+.liveChatFramedAvatar img { position: absolute; inset: 0; }
 </style>
 <main id="lobby">
 <a href="/">← AlSat360</a>
@@ -106,7 +120,7 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 </dialog>
 <dialog id="giftConfirm" aria-labelledby="giftConfirmText"><p id="giftConfirmText"></p><form method="dialog">
 <button value="cancel" autofocus>Vazgeç</button><button value="send">Hediyeyi gönder</button></form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script src="/live-camera-effects.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script src="/live-camera-effects.js"></script><script src="/gift-profile-client.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
 const liveLevels = new Map();
 function earnedLevel(participant) {
   try {
@@ -144,7 +158,17 @@ badge.className='giftLevelBadge';
 if(progress.level<10)badge.classList.add('basic');
 if(progress.level>=50&&['emerald','violet','gold'].includes(progress.badge))badge.classList.add(progress.badge);
 badge.textContent='Lv. '+progress.level;label.firstChild.after(' ',badge);
-}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ffd34e';n.append(img,label,msg);el('chatLog').append(n);while(el('chatLog').children.length>30)el('chatLog').firstChild.remove();el('chatLog').scrollTop=el('chatLog').scrollHeight}else if(d.type==='heart'&&document.querySelectorAll('.floatHeart').length<12){const n=document.createElement('span');n.className='floatHeart';n.textContent='❤️';document.body.append(n);setTimeout(()=>n.remove(),1600)}}async function sendEvent(d){if(!room||Date.now()-lastSend<500)return;lastSend=Date.now();try{await room.localParticipant.publishData(enc.encode(JSON.stringify(d)),{reliable:true});showEvent(d,isHost,room.localParticipant)}catch(e){status('Mesaj gönderilemedi')}}el('sendChat').onclick=()=>{const t=el('chatText').value.trim();if(t){sendEvent({type:'chat',text:t});el('chatText').value=''}};el('heart').onclick=()=>sendEvent({type:'heart'});el('pin').onclick=()=>{if(!isHost)return;const t=prompt('Ürün adı ve fiyatı (boş bırakınca kaldırılır)',pinned);if(t!==null)sendEvent({type:'pin',text:t.slice(0,180)})};let member = null;
+}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ffd34e';n.append(img,label,msg);
+window.giftProfile?.frameAvatar?.(img, progress?.level);
+if (img.parentElement !== n) {
+  const portrait = document.createElement('span');
+  portrait.className = 'liveChatFramedAvatar';
+  portrait.setAttribute('aria-hidden', 'true');
+  portrait.textContent = '👤';
+  img.before(portrait);
+  portrait.append(img);
+}
+el('chatLog').append(n);while(el('chatLog').children.length>30)el('chatLog').firstChild.remove();el('chatLog').scrollTop=el('chatLog').scrollHeight}else if(d.type==='heart'&&document.querySelectorAll('.floatHeart').length<12){const n=document.createElement('span');n.className='floatHeart';n.textContent='❤️';document.body.append(n);setTimeout(()=>n.remove(),1600)}}async function sendEvent(d){if(!room||Date.now()-lastSend<500)return;lastSend=Date.now();try{await room.localParticipant.publishData(enc.encode(JSON.stringify(d)),{reliable:true});showEvent(d,isHost,room.localParticipant)}catch(e){status('Mesaj gönderilemedi')}}el('sendChat').onclick=()=>{const t=el('chatText').value.trim();if(t){sendEvent({type:'chat',text:t});el('chatText').value=''}};el('heart').onclick=()=>sendEvent({type:'heart'});el('pin').onclick=()=>{if(!isHost)return;const t=prompt('Ürün adı ve fiyatı (boş bırakınca kaldırılır)',pinned);if(t!==null)sendEvent({type:'pin',text:t.slice(0,180)})};let member = null;
 let guestMode = '';
 let guestPublishing = false;
 let guestPendingUntil = 0;
