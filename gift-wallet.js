@@ -28,7 +28,7 @@ const gifts=Object.freeze({rose:5,heart:10,diamond:50,money:100,crown:250,rocket
 async function spend(db,user,gift,deliver=async()=>{},options={}){
  if(!user||!Object.hasOwn(gifts,gift))throw Error('Geçersiz hediye');
  return transaction(db,async c=>{
- const admin=user.role==='admin',cost=!options.paid&&(admin||gift==='rose')?0:gifts[gift];
+ const admin=user.role==='admin',cost=admin||(!options.paid&&gift==='rose')?0:gifts[gift];
  if(cost){
  const r=await c.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2 RETURNING balance',[user.id,cost]);
  if(!r.rowCount)throw Error('Yetersiz bakiye');

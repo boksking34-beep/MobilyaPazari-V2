@@ -1,17 +1,21 @@
 'use strict';
 (() => {
-const giftArt={"diamond":"<path d=\"M50 100 100 40 200 40 250 100 150 245Z\" fill=\"url(#gem)\"/><path d=\"M50 100H250M100 40 150 245 200 40M100 40 150 100 200 40\" fill=\"none\" stroke=\"#e5ffff\" stroke-width=\"4\"/>","crown":"<path d=\"M45 80 100 135 150 45 200 135 255 80 230 220H70Z\" fill=\"url(#gold)\" stroke=\"#fff0a0\" stroke-width=\"5\"/><ellipse cx=\"150\" cy=\"175\" rx=\"18\" ry=\"25\" fill=\"#b52fff\"/>","rocket":"<path d=\"M150 20Q225 100 185 205H115Q75 100 150 20Z\" fill=\"url(#metal)\"/><path d=\"M115 155 65 230 115 210M185 155 235 230 185 210\" fill=\"#e84262\"/><circle cx=\"150\" cy=\"110\" r=\"29\" fill=\"url(#gem)\"/><path d=\"M125 210 150 290 175 210\" fill=\"url(#gold)\"/>","car":"<path d=\"M25 165 55 140 95 85H195L245 140 280 165V215H25Z\" fill=\"url(#red)\"/><path d=\"M75 140 110 100H185L225 140Z\" fill=\"#94d8f4\"/><circle cx=\"80\" cy=\"215\" r=\"32\" fill=\"#171923\" stroke=\"#aaa\" stroke-width=\"8\"/><circle cx=\"225\" cy=\"215\" r=\"32\" fill=\"#171923\" stroke=\"#aaa\" stroke-width=\"8\"/>","jet":"<path d=\"M150 15Q170 25 170 115L280 205 275 225 170 185 165 245 200 270 195 280 150 265 105 280 100 270 135 245 130 185 25 225 20 205 130 115Q130 25 150 15Z\" fill=\"url(#metal)\" stroke=\"#b9d6ff\" stroke-width=\"3\"/>","rose":"<path d=\"M150 130Q170 210 135 280\" stroke=\"#37b96e\" stroke-width=\"12\" fill=\"none\"/><path d=\"M150 220Q60 145 85 225Q115 245 150 220M150 190Q240 120 215 195Z\" fill=\"#279c62\"/><g fill=\"url(#red)\" stroke=\"#ff809a\" stroke-width=\"2\"><ellipse cx=\"120\" cy=\"90\" rx=\"55\" ry=\"65\"/><ellipse cx=\"180\" cy=\"90\" rx=\"55\" ry=\"65\"/><ellipse cx=\"150\" cy=\"65\" rx=\"48\" ry=\"52\"/><ellipse cx=\"150\" cy=\"120\" rx=\"65\" ry=\"45\"/><ellipse cx=\"150\" cy=\"85\" rx=\"30\" ry=\"35\"/></g>","lion":"<path d=\"M150 15 185 38 225 30 235 70 275 95 255 140 275 185 235 205 215 250 175 240 150 280 125 240 85 250 65 205 25 185 45 140 25 95 65 70 75 30 115 38Z\" fill=\"url(#gold)\"/><ellipse cx=\"150\" cy=\"145\" rx=\"83\" ry=\"95\" fill=\"#e7aa55\"/><circle cx=\"95\" cy=\"80\" r=\"24\" fill=\"#e7aa55\"/><circle cx=\"205\" cy=\"80\" r=\"24\" fill=\"#e7aa55\"/><path d=\"M90 125 130 135M170 135 210 125\" stroke=\"#43251b\" stroke-width=\"10\"/><ellipse cx=\"150\" cy=\"190\" rx=\"50\" ry=\"38\" fill=\"#ffe0a0\"/><path d=\"M130 170H170L150 190Z\" fill=\"#43251b\"/><path d=\"M150 190V205M125 210Q150 230 175 210\" stroke=\"#43251b\" fill=\"none\" stroke-width=\"5\"/>","money":"<g transform=\"rotate(-15 150 150)\"><rect x=\"45\" y=\"75\" width=\"210\" height=\"135\" rx=\"12\" fill=\"#267b4d\" stroke=\"#c5ffc5\" stroke-width=\"6\"/><rect x=\"60\" y=\"90\" width=\"180\" height=\"105\" rx=\"8\" fill=\"none\" stroke=\"#9ee8a8\" stroke-width=\"4\"/><circle cx=\"150\" cy=\"142\" r=\"40\" fill=\"url(#gold)\"/><text x=\"150\" y=\"158\" text-anchor=\"middle\" font-size=\"48\" fill=\"#725014\">₺</text></g>","heart":"<path d=\"M150 255 45 145Q-5 45 80 40Q130 40 150 90Q170 40 220 40Q305 45 255 145Z\" fill=\"url(#red)\"/>"},giftDefs="<defs><linearGradient id=\"gold\" x2=\"1\" y2=\"1\"><stop stop-color=\"#fff6b0\"/><stop offset=\".5\" stop-color=\"#e8a32a\"/><stop offset=\"1\" stop-color=\"#75400a\"/></linearGradient><linearGradient id=\"gem\" x2=\"1\" y2=\"1\"><stop stop-color=\"#eaffff\"/><stop offset=\".5\" stop-color=\"#39bfff\"/><stop offset=\"1\" stop-color=\"#3635bd\"/></linearGradient><linearGradient id=\"metal\" x2=\"1\" y2=\"1\"><stop stop-color=\"#fff\"/><stop offset=\".5\" stop-color=\"#aabbd0\"/><stop offset=\"1\" stop-color=\"#47516d\"/></linearGradient><linearGradient id=\"red\" x2=\"1\" y2=\"1\"><stop stop-color=\"#ff9caa\"/><stop offset=\".45\" stop-color=\"#ef234d\"/><stop offset=\"1\" stop-color=\"#650d32\"/></linearGradient></defs>";const giftNames={rose:'Gül',heart:'Kalp',diamond:'Elmas',money:'Para yağmuru',crown:'Taç',rocket:'Roket',lion:'Aslan',car:'Spor araba',jet:'Jet'};
+const giftNames={rose:'Gül',heart:'Kalp',diamond:'Elmas',money:'Para yağmuru',crown:'Taç',rocket:'Roket',lion:'Aslan',car:'Spor araba',jet:'Jet'};
 let audio;const mute=document.createElement('button');mute.textContent='Ses: Açık';mute.setAttribute('aria-pressed','false');let muted=true;mute.textContent='Hediye sesi: Kapalı';mute.setAttribute('aria-pressed','true');mute.onclick=()=>{muted=!muted;mute.textContent=muted?'Hediye sesi: Kapalı':'Hediye sesi: Açık';mute.setAttribute('aria-pressed',String(muted));if(muted&&audio)audio.suspend();if(!muted){const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio=audio||new AC();audio.resume().catch(()=>{})}}};mute.hidden=true;function playGift(id){if(muted)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audio=audio||new AC();audio.resume().catch(()=>{});const notes={rose:[523,659,784],heart:[440,554,659],diamond:[784,1047,1319],money:[660,880,660,1047],crown:[392,523,659,784],rocket:[220,330,660,880],lion:[110,165,220,330],car:[130,195,260,390],jet:[180,270,405,810]}[id]||[440];notes.forEach((hz,i)=>{const t=audio.currentTime+i*.14,o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.setValueAtTime(hz,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.07,t+.035);g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.3)})}catch(e){}}
-let modelsPromise;
-function giftModels() {
-  if (!modelsPromise) modelsPromise = import('/live-gift-models.js').catch(() => null);
-  return modelsPromise;
+const giftOrder=['rose','heart','diamond','money','crown','rocket','lion','car','jet'];
+function giftPicture(gift) {
+  const index=giftOrder.indexOf(gift);
+  const art=document.createElement('span');
+  art.className='liveGiftPicture';
+  art.style.backgroundPosition=(index%3*50)+'% '+(Math.floor(index/3)*50)+'%';
+  art.setAttribute('aria-hidden','true');
+  return art;
 }
 const giftSeen = new Set();
 let giftOverlay;
 function renderGift(event) {
   const { gift, id, sender, member } = event;
-  if (!Object.hasOwn(giftArt, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
+  if (!Object.hasOwn(giftNames, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
   giftSeen.add(id);
   if (giftSeen.size > 100) giftSeen.delete(giftSeen.values().next().value);
   playGift(gift);
@@ -22,11 +26,7 @@ function renderGift(event) {
   overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;background:#0008;color:#ffe7a2';
   const stage = document.createElement('div');
   stage.id = 'giftVideoScene';
-  const poster = document.createElement('div');
-  poster.style.cssText = 'width:100%;height:100%;display:grid;place-items:center;background:#101322';
-  // Gift art is defined in the fixed local catalog.
-  poster.innerHTML = '<svg viewBox="0 0 300 300" style="width:90%">' + giftDefs + giftArt[gift] + '</svg>';
-  stage.append(poster);
+  stage.append(giftPicture(gift));
   const avatar = document.createElement('img');
   avatar.hidden = true;
   avatar.alt = '';
@@ -38,28 +38,29 @@ function renderGift(event) {
   overlay.append(stage, avatar, label);
   document.body.append(overlay);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    setTimeout(() => overlay.remove(), 2800);
+    setTimeout(()=>overlay.remove(),2850);
     return;
   }
-  const video = document.createElement('video');
-  video.muted = true;
-  video.playsInline = true;
-  video.preload = 'auto';
-  video.src = '/gift-videos/' + gift + '.mp4';
-  video.setAttribute('aria-hidden', 'true');
+  const video=document.createElement('video');
+  video.muted=true;
+  video.playsInline=true;
+  video.setAttribute('aria-hidden','true');
+  video.src='/gift-videos/'+gift+'.mp4';
   stage.append(video);
-  video.addEventListener('playing', () => { poster.hidden = true; }, { once: true });
-  video.addEventListener('ended', () => overlay.remove(), { once: true });
-  const fallback = () => {
+  video.hidden=true;
+  video.addEventListener('playing',()=>{
+    video.hidden=false;
+    stage.classList.add('hasGiftVideo');
+  },{once:true});
+  video.addEventListener('ended',()=>overlay.remove(),{once:true});
+  video.play().catch(()=>{
     video.remove();
-    giftModels().then(models => {
-      if (!models || !overlay.isConnected) return;
-      try { models.play(gift, poster, 3000, false); } catch {}
-    });
-  };
-  video.play().catch(fallback);
-  setTimeout(() => overlay.remove(), 6500);
+    stage.animate?.([{opacity:0,transform:'scale(.7)'},{opacity:1,transform:'scale(1.05)',offset:.22},{opacity:1,transform:'scale(1)',offset:.85},{opacity:0,transform:'scale(.94)'}],2850);
+    setTimeout(()=>overlay.remove(),2850);
+  });
+  setTimeout(()=>overlay.remove(),6500);
 }
+
   const dialog = el('giftDialog');
   const message = el('giftMessage');
   const catalog = el('giftCatalog');
@@ -162,7 +163,7 @@ function renderGift(event) {
 
   async function loadPanel() {
     const data = await api();
-    el('giftBalance').textContent = 'Bakiye: ' + data.balance + ' jeton';
+    el('giftBalance').textContent = data.admin ? 'Yönetim · Sınırsız hediye' : 'Bakiye: ' + data.balance + ' jeton';
     el('giftLevelStatus').hidden = !data.progress;
     if (data.progress) el('giftLevelStatus').textContent = 'Seviye ' + data.progress.level + ' · ' +
       (data.progress.level >= data.progress.maxLevel ? 'En yüksek seviye' :
@@ -171,11 +172,7 @@ function renderGift(event) {
     for (const [id, name] of Object.entries(giftNames)) {
       const cost = data.admin || id === 'rose' ? 0 : data.gifts[id];
       const button = node('button');
-      // The SVG fragments come from the fixed, local gift catalog.
-      button.innerHTML = '<svg viewBox="0 0 300 300" aria-hidden="true">' +
-        giftDefs.replaceAll('id="', 'id="' + id + '-') +
-        giftArt[id].replaceAll('url(#', 'url(#' + id + '-') + '</svg>';
-      button.append(document.createTextNode(name + ' · ' + (cost ? cost + ' jeton' : 'Ücretsiz')));
+      button.append(giftPicture(id),document.createTextNode(name + ' · ' + (cost ? cost + ' jeton' : 'Ücretsiz')));
       button.onclick = event => {
         if (event.detail && touch?.moved) return;
         operation(async () => {
@@ -193,15 +190,7 @@ function renderGift(event) {
         });
       };
       catalog.append(button);
-      giftModels().then(models => {
-        if (!models || !button.isConnected) return;
-        try {
-          const image = node('img');
-          image.alt = '';
-          image.src = models.thumbnail(id);
-          button.querySelector('svg')?.replaceWith(image);
-        } catch {}
-      });
+
     }
     el('giftTopup').hidden = !data.payment;
     el('giftAdmin').hidden = !data.admin;

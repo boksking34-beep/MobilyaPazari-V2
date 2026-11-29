@@ -61,7 +61,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
 
     if (req.method === 'GET' && action === '/voice-catalog') {
       const wallet=await db.query('SELECT balance FROM gift_wallets WHERE user_id=$1',[user.id]);
-      return reply(200,{gifts,balance:wallet.rows[0]?.balance || '0'});
+      return reply(200,{gifts,balance:wallet.rows[0]?.balance || '0',admin});
     }
     if (req.method === 'GET' && !action) {
       const [wallet, orders, progress] = await Promise.all([
@@ -142,7 +142,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         return reply(409,{error:'Hediye fiyatı değişti. Menüyü yeniden aç.'});
       }
       const timestamp = Date.now();
-      if (sending.has(user.id) || (cooldowns.get(user.id) || 0) > timestamp)
+      if (sending.has(user.id) || (!admin && (cooldowns.get(user.id) || 0) > timestamp))
         return reply(429, { error: 'Yeni bir hediye göndermek için biraz bekleyin' });
       sending.add(user.id);
       try {
@@ -185,9 +185,11 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           recipient: (host.name || 'Yayıncı').slice(0, 80), at: Date.now(),
         });
         if (announcements.length > 64) announcements.shift();
-        const until = Date.now() + (result.cost === 0 ? 10_000 : 1500);
-        cooldowns.set(user.id, until);
-        setTimeout(() => { if (cooldowns.get(user.id) === until) cooldowns.delete(user.id); }, until - Date.now()).unref();
+        if (!admin) {
+          const until = Date.now() + (result.cost === 0 ? 10_000 : 1500);
+          cooldowns.set(user.id, until);
+          setTimeout(() => { if (cooldowns.get(user.id) === until) cooldowns.delete(user.id); }, until - Date.now()).unref();
+        }
         return reply(200, { event, cost: result.cost });
       } catch (error) {
         if (error.message === 'Yetersiz bakiye') return reply(409, { error: error.message });

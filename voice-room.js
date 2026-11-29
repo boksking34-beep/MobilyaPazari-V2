@@ -616,7 +616,7 @@ async function openGifts() {
   try {
     const data=await api('/live-gifts/voice-catalog');
     if(connection!==room||!dialog.open)return;
-    el('giftBalance').textContent='Bakiye · '+data.balance+' jeton';
+    el('giftBalance').textContent=data.admin?'Yönetim · Sınırsız hediye':'Bakiye · '+data.balance+' jeton';
     for(const [id,price] of Object.entries(data.gifts)) {
       if(!Object.hasOwn(giftNames,id))continue;
       const label=giftNames[id];
@@ -626,7 +626,7 @@ async function openGifts() {
         const recipient=select.value;
         const recipientName=select.selectedOptions[0]?.textContent;
         if(!recipient){error.textContent='Bir alıcı seç.';return}
-        if(!confirm(recipientName+' için '+label+' · '+price+' jeton harcansın mı?'))return;
+        if(!data.admin&&!confirm(recipientName+' için '+label+' · '+price+' jeton harcansın mı?'))return;
         giftBusy=true;
         error.textContent='';
         try {
@@ -641,7 +641,7 @@ async function openGifts() {
       const title=document.createElement('strong');
       title.textContent=label;
       const cost=document.createElement('small');
-      cost.textContent=price+' jeton';
+      cost.textContent=data.admin?'Ücretsiz':price+' jeton';
       tile.append(giftArtNode(id),title,cost);
       choices.append(tile);
     }
