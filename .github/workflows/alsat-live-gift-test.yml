@@ -1,0 +1,44 @@
+name: Live gifts and wallet integration
+on:
+  push:
+    branches: [feature/alsat360-video-live]
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: gifts
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:testpass@127.0.0.1:5432/gifts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-package-lock --no-save playwright@1.58.2
+      - run: node --test test/*.test.js
+      - name: Start LiveKit and exercise the app in Chromium
+        run: |
+          curl -fsSL --retry 3 https://github.com/livekit/livekit/releases/download/v1.13.11/livekit_1.13.11_linux_amd64.tar.gz | tar -xz -C /tmp
+          printf 'rtc:\n  enable_loopback_candidate: true\n  use_external_ip: false\n' > /tmp/livekit.yml
+          /tmp/livekit-server --dev --bind 127.0.0.1 --node-ip 127.0.0.1 --config /tmp/livekit.yml > /tmp/livekit.log 2>&1 &
+          curl -fsSL --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:7880/
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js -o /tmp/alsat-livekit.js
+          curl -fsSL --retry 3 https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js -o /tmp/alsat-three-module.js
+          CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node test/live-gifts.integration.cjs
+      - if: failure()
+        run: tail -n 180 /tmp/livekit.log || true
