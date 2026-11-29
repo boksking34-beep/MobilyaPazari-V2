@@ -22,7 +22,14 @@
 #giftPaymentInfo dt{font-size:12px;color:#ddd}
 #giftPaymentInfo dd{grid-column:1;margin:0;user-select:all}
 #giftPaymentInfo button{grid-column:2;grid-row:1 / 3;margin:0;padding:8px;font-size:12px;background:#41415a}
-#giftCatalog img{display:block;width:46px;height:46px;margin:auto}
+#giftCatalog :is(img,svg){display:block;width:46px;height:46px;margin:auto}
+#giftDialog{overscroll-behavior:contain;overflow-anchor:none}
+#giftCatalog button{touch-action:pan-y;user-select:none;min-height:82px;margin:0}
+#giftCatalog button:active{background:#484863}
+#giftMessage{min-height:1.3em}
+#giftConfirm{position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));width:min(88vw,400px);box-sizing:border-box;margin:auto;padding:14px;background:#222839;color:white;border:1px solid #757591;border-radius:16px}
+#giftConfirm::backdrop{background:#0007}
+#giftConfirm p{margin:0 0 8px}
 body{color-scheme:dark;background:#10141b}
 body:not(.onair){padding:0}
 body:not(.onair) #stage,body:not(.onair) #stop,body:not(.onair) #liveControls #status+ p{display:none}
@@ -85,6 +92,8 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
 </section>
 <section id="giftAdmin" hidden><h3>Bekleyen ödemeler</h3><div id="giftAdminOrders"></div></section>
 </dialog>
+<dialog id="giftConfirm" aria-labelledby="giftConfirmText"><p id="giftConfirmText"></p><form method="dialog">
+<button value="cancel" autofocus>Vazgeç</button><button value="send">Hediyeyi gönder</button></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();function chatAvatar(img,participant){try{const id=JSON.parse(participant?.metadata||'{}').member;if(!id)return;if(!avatarCache.has(id))avatarCache.set(id,fetch('/live-avatar?id='+encodeURIComponent(id)).then(r=>r.json()).then(x=>x.avatar).catch(()=>null));avatarCache.get(id).then(a=>{if(typeof a==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(a)){img.src=a;img.hidden=false}})}catch(e){}}function showEvent(d,host,participant){if(d.type==='pin'&&host){pinned=String(d.text||'').slice(0,180);el('pinCard').textContent=pinned;el('pinCard').hidden=!pinned}else if(d.type==='chat'){const n=document.createElement('div');n.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0';const img=document.createElement('img');img.hidden=true;img.alt='';img.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0';chatAvatar(img,participant);const label=document.createElement('b');label.textContent=(participant?.name||'Misafir')+(host?' · Yayıncı':'')+': ';let admin=false;try{admin=JSON.parse(participant?.metadata||'{}').admin===true}catch(e){}if(admin){label.style.color='#ffd34e';label.textContent=(participant?.name||'Yönetici')+' ';const badge=document.createElement('span');badge.textContent='♛ YÖNETİM';badge.style.cssText='display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 8px #ffc94d66;white-space:nowrap';label.append(badge);if(host)label.append(' · Yayıncı');}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ffd34e';n.append(img,label,msg);el('chatLog').append(n);while(el('chatLog').children.length>30)el('chatLog').firstChild.remove();el('chatLog').scrollTop=el('chatLog').scrollHeight}else if(d.type==='heart'&&document.querySelectorAll('.floatHeart').length<12){const n=document.createElement('span');n.className='floatHeart';n.textContent='❤️';document.body.append(n);setTimeout(()=>n.remove(),1600)}}async function sendEvent(d){if(!room||Date.now()-lastSend<500)return;lastSend=Date.now();try{await room.localParticipant.publishData(enc.encode(JSON.stringify(d)),{reliable:true});showEvent(d,isHost,room.localParticipant)}catch(e){status('Mesaj gönderilemedi')}}el('sendChat').onclick=()=>{const t=el('chatText').value.trim();if(t){sendEvent({type:'chat',text:t});el('chatText').value=''}};el('heart').onclick=()=>sendEvent({type:'heart'});el('pin').onclick=()=>{if(!isHost)return;const t=prompt('Ürün adı ve fiyatı (boş bırakınca kaldırılır)',pinned);if(t!==null)sendEvent({type:'pin',text:t.slice(0,180)})};let member = null;
 let guestMode = '';
 let guestPublishing = false;

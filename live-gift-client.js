@@ -63,7 +63,38 @@ function renderGift(event) {
   const dialog = el('giftDialog');
   const message = el('giftMessage');
   const catalog = el('giftCatalog');
+  const giftConfirm = el('giftConfirm');
   let busy = false;
+  let opener;
+  let pageScroll = 0;
+  let touch = null;
+
+  catalog.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') touch = { id:event.pointerId, x:event.clientX, y:event.clientY, moved:false };
+    else touch = null;
+  });
+  catalog.addEventListener('pointermove', event => {
+    if (touch?.id === event.pointerId && Math.hypot(event.clientX-touch.x,event.clientY-touch.y) > 10)
+      touch.moved = true;
+  });
+  catalog.addEventListener('pointercancel', event => {
+    if (touch?.id === event.pointerId) touch.moved = true;
+  });
+  dialog.addEventListener('close', () => {
+    if (giftConfirm.open) giftConfirm.close('cancel');
+    opener?.focus({preventScroll:true});
+    if (window.scrollY !== pageScroll) window.scrollTo(0,pageScroll);
+  });
+
+  function confirmGift(text) {
+    el('giftConfirmText').textContent = text;
+    giftConfirm.returnValue = 'cancel';
+    const accepted = new Promise(resolve => {
+      giftConfirm.addEventListener('close', () => resolve(giftConfirm.returnValue === 'send'), {once:true});
+    });
+    giftConfirm.showModal();
+    return accepted;
+  }
   const formatMoney = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
   const orderStatus = { pending: 'İnceleniyor', approved: 'Onaylandı', rejected: 'Reddedildi' };
 
@@ -141,15 +172,19 @@ function renderGift(event) {
         giftDefs.replaceAll('id="', 'id="' + id + '-') +
         giftArt[id].replaceAll('url(#', 'url(#' + id + '-') + '</svg>';
       button.append(document.createTextNode(name + ' · ' + (cost ? cost + ' jeton' : 'Ücretsiz')));
-      button.onclick = () => operation(async () => {
+      button.onclick = event => {
+        if (event.detail && touch?.moved) return;
+        operation(async () => {
         if (!room) throw Error('Önce canlı yayına bağlanın');
         if (cost && BigInt(data.balance) < BigInt(cost)) throw Error('Yetersiz bakiye. Aşağıdan jeton yükleyebilirsiniz.');
-        if (cost && !confirm(name + ' hediyesi ' + cost + ' jeton karşılığında gönderilsin mi?')) return;
+        if (cost && !await confirmGift(name + ' · ' + cost + ' jeton')) return;
+        if (!room || !dialog.open) return;
         const result = await api('/send', { room: code, gift: id });
         dialog.close();
         renderGift(result.event);
         status('Hediye gönderildi');
-      });
+        });
+      };
       catalog.append(button);
       giftModels().then(models => {
         if (!models || !button.isConnected) return;
@@ -181,8 +216,13 @@ function renderGift(event) {
     if (data.admin) await adminOrders();
   }
 
-  el('openGifts').onclick = el('giftManagement').onclick = () => {
-    if (!dialog.open) dialog.showModal();
+  el('openGifts').onclick = el('giftManagement').onclick = event => {
+    if (!dialog.open) {
+      opener = event.currentTarget;
+      pageScroll = window.scrollY;
+      touch = null;
+      dialog.showModal();
+    }
     if (!member) {
       message.textContent = 'Hediye göndermek için AlSat360 hesabınıza giriş yapın.';
       return;
