@@ -66,6 +66,15 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 .seat-locked .chair{opacity:.65}.seat-number{color:#e0cde9;font-size:10px}
 .seat-actions{padding:8px 12px}.seat-actions:empty{display:none}
 #roomSettings select,#roomPassword{font:inherit;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px;padding:7px;max-width:100%}
+.stageMenus{position:relative;display:flex;justify-content:flex-end;gap:6px;margin:0 4px 8px;flex-wrap:wrap}
+.stageMenus details>summary{list-style:none;background:#352246df;border:1px solid var(--border);border-radius:10px;padding:7px 9px;font-size:12px}
+.stageMenus summary::-webkit-details-marker{display:none}
+.stageMenus details[open]>summary{background:#593669}
+.stageMenuPanel{position:absolute;top:calc(100% + 5px);right:0;z-index:4;width:min(255px,100%);max-height:210px;overflow:auto;padding:10px;border-radius:12px;background:#291a38;border:1px solid var(--border);box-shadow:0 8px 22px #0b0514aa}
+#listeners .listener-empty{grid-column:1/-1}
+#listenerStrip{display:flex;align-items:center;gap:12px;width:calc(100% - 24px);min-height:44px;margin:0 12px 8px;padding:6px 10px;border-color:#c8adff72;border-radius:13px;background:linear-gradient(115deg,#b281e333,#54c4ec1f 66%,#b281e325);box-shadow:inset 0 0 10px #d4bcff24;color:#f0e1ff;text-align:left;font-size:12px}
+#listenerFaces{display:flex;padding-left:3px}#listenerFaces:empty{display:none}
+#listenerFaces .avatar{width:25px;height:25px;margin-left:-3px;box-shadow:0 0 6px #b18aea66}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -82,6 +91,10 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 <section id="room" hidden>
 <div class="stage">
 <div class="stageHeading"><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span></div>
+<div class="stageMenus">
+<details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="stageMenuPanel"><ul id="listeners"></ul></div></details>
+<details id="requestsPanel" hidden><summary id="requestCount">Mikrofon istekleri</summary><div class="stageMenuPanel"><ul id="requests"></ul></div></details>
+</div>
 <ol id="hostSeat" aria-label="Oda sahibi koltuğu"></ol>
 <ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
 </div>
@@ -99,8 +112,6 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </details>
 <div id="seatActions" class="actions seat-actions"></div>
 <div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
-<details open><summary id="listenerCount">Dinleyiciler</summary><ul id="listeners"></ul></details>
-<details id="requestsPanel" hidden open><summary id="requestCount">Mikrofon istekleri</summary><ul id="requests"></ul></details>
 <details><summary>Oda müziği</summary>
 <label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
 <div id="musicPanel" hidden>
@@ -110,6 +121,9 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </div>
 </details>
 </div>
+<button id="listenerStrip" type="button" aria-label="Dinleyici listesini aç">
+<span id="listenerFaces" aria-hidden="true"></span><span id="listenerTotal">0 dinleyici</span>
+</button>
 <div id="roomChat">
 <h3>Oda sohbeti</h3>
 <ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>

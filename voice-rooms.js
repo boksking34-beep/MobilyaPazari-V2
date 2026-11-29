@@ -194,9 +194,17 @@ function createVoiceRooms({ account, body, db, service }) {
       return reply(200,{ok:true});
     }
     if (action === 'move') {
-      if (isOwner || !self.permission?.canPublish || !availableSeat(state,seat,self.identity))
-        return reply(409,{error:'Bu koltuğa geçilemiyor.'});
-      state.seats.set(self.identity,seat);
+      const id = self.identity;
+      if (isOwner || state.pending.has(id) || !availableSeat(state,seat,id))
+        return reply(409,{error:'Bu koltuk dolu, kilitli veya işlemde.'});
+      state.seats.set(id,seat);
+      if (!self.permission?.canPublish) {
+        state.pending.add(id);
+        try { await setSeat(client,room,id,true); }
+        catch (error) { state.seats.delete(id); throw error; }
+        finally { state.pending.delete(id); }
+      }
+      state.requests.delete(id);
       return reply(200,{ok:true});
     }
     if (action === 'chat') {
@@ -258,6 +266,7 @@ function createVoiceRooms({ account, body, db, service }) {
         if (!lock.rows[0].acquired) return reply(409, { error: 'Başka bir koltuk işlemi sürüyor. Tekrar dene.' });
         const current = await client.listParticipants(room);
         const request = state.requests.get(target);
+        if (state.pending.has(target)) return reply(409,{error:'Üyenin başka bir koltuk işlemi sürüyor.'});
         if (owner(room, current)?.sid !== host.sid || !request || request.until <= Date.now() ||
             !current.some(item => item.identity === target && item.sid === request.sid) ||
             !await eligible(target, connection)) {
