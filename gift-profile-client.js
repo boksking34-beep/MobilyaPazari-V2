@@ -86,11 +86,15 @@
       const response = await fetch('/live-gifts/level?id=' + encodeURIComponent(userId));
       if (!response.ok || !section.isConnected) return;
       const data = await response.json();
+      const tier = String(Math.min(180,Math.max(0,Math.floor(data.level/10)*10)));
+      section.dataset.levelTier = tier;
+      if (avatar) { avatar.dataset.levelTier = tier; avatar.classList.add('levelProfileAvatar'); }
       const frameUnlocked = data.level >= frameLevel;
       frameAvatar(avatar, data.level);
       if (name) {
         const badge = element('span','Lv. ' + data.level);
         badge.className = 'profileNameLevel';
+        badge.dataset.levelTier = tier;
         if (data.badge) badge.dataset.badge = data.badge;
         name.append(' ',badge);
         if (admin) {

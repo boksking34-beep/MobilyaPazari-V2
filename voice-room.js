@@ -125,7 +125,9 @@ function nameBadges(container, level, admin, theme) {
   const badge = document.createElement('span');
   badge.className = 'voiceLevel' + (admin ? ' gold' : '');
   if (theme) badge.dataset.badge = theme;
-  badge.textContent = 'Lv. ' + (Number.isInteger(level) ? level : (admin ? 180 : 0));
+  const number = Number.isInteger(level) ? level : (admin ? 180 : 0);
+  badge.textContent = 'Lv. ' + number;
+  badge.dataset.levelTier = String(Math.min(180,Math.max(0,Math.floor(number/10)*10)));
   container.append(badge);
   if (admin) {
     const role = document.createElement('span');

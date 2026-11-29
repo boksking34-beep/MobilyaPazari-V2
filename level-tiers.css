@@ -1,0 +1,42 @@
+/* The tier is derived from the member's earned level on every view. */
+[data-level-tier="0"]{--level-ink:#c5cdd7;--level-base:#293545}
+[data-level-tier="10"]{--level-ink:#8be6ae;--level-base:#174638}
+[data-level-tier="20"]{--level-ink:#71e6ea;--level-base:#145263}
+[data-level-tier="30"]{--level-ink:#90c7ff;--level-base:#19447b}
+[data-level-tier="40"]{--level-ink:#b5a8ff;--level-base:#40347d}
+[data-level-tier="50"]{--level-ink:#ed9df4;--level-base:#673274}
+[data-level-tier="60"]{--level-ink:#ffa0b0;--level-base:#792541}
+[data-level-tier="70"]{--level-ink:#79f4cb;--level-base:#176552}
+[data-level-tier="80"]{--level-ink:#ffb592;--level-base:#753e20}
+[data-level-tier="90"]{--level-ink:#f1abff;--level-base:#632180}
+[data-level-tier="100"]{--level-ink:#d8f1ff;--level-base:#3c5c70}
+[data-level-tier="110"]{--level-ink:#ff91e2;--level-base:#702459}
+[data-level-tier="120"]{--level-ink:#94ffd7;--level-base:#234b7c}
+[data-level-tier="130"]{--level-ink:#ff9871;--level-base:#902f27}
+[data-level-tier="140"]{--level-ink:#72e8ff;--level-base:#1c4c88}
+[data-level-tier="150"]{--level-ink:#e3d0ff;--level-base:#473760}
+[data-level-tier="160"]{--level-ink:#ffd07a;--level-base:#8b4b1a}
+[data-level-tier="170"]{--level-ink:#f2a8ff;--level-base:#48266e}
+[data-level-tier="180"]{--level-ink:#ffdf83;--level-base:#70421a}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-level-tier]{
+  color:var(--level-ink);background:var(--level-base);border:1px solid color-mix(in srgb,var(--level-ink) 55%,transparent);
+  font-variant-numeric:tabular-nums;font-weight:750;
+}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge]:not([data-badge=""])[data-level-tier]::before{
+  content:'';display:inline-block;width:5px;height:5px;margin-inline-end:3px;border-radius:50%;
+  background:var(--selected-badge,var(--level-ink));
+}
+.levelProfileAvatar[data-level-tier]{outline:2px solid var(--level-ink);outline-offset:2px}
+.giftProfileLevel[data-level-tier]{border-color:var(--level-ink);background:color-mix(in srgb,var(--level-base) 52%,#12121e);color:#f0eaf7}
+.giftProfileLevel[data-level-tier] h3{color:var(--level-ink)}
+[data-level-tier] .levelAccent{color:var(--level-ink)}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel):is([data-level-tier="100"],[data-level-tier="110"],[data-level-tier="120"],[data-level-tier="130"],[data-level-tier="140"],[data-level-tier="150"],[data-level-tier="160"],[data-level-tier="170"]){
+  background:linear-gradient(120deg,var(--level-base),color-mix(in srgb,var(--level-base) 65%,#130e24));
+  box-shadow:0 0 6px color-mix(in srgb,var(--level-ink) 36%,transparent);
+}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-level-tier="180"]{
+  color:#fff3bc;background:linear-gradient(115deg,#3e230e 4%,#865419 48%,#4c2e0f 90%);
+  border-color:#fada83;box-shadow:0 0 8px #f4b94294,inset 0 0 4px #ffe29c70;text-shadow:0 1px 2px #432006;
+}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-level-tier="180"]::after{content:' ✦';color:#ffe28d}
+.levelProfileAvatar[data-level-tier="180"],.giftProfileLevel[data-level-tier="180"]{box-shadow:0 0 14px #e5ab4c66}

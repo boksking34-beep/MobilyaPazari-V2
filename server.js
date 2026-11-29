@@ -90,6 +90,7 @@ const {createVoiceRooms}=require('./voice-rooms');
 const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService,level:liveGifts.level});
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'));
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
+const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));
 const voiceLounge=fs.readFileSync(path.join(__dirname,'voice-lounge.webp'));
 const monitorPage = fs.readFileSync(path.join(__dirname,'admin-monitor.html'));
 const liveRoomPage = fs.readFileSync(path.join(__dirname, 'live-room.html'), 'utf8');
@@ -130,6 +131,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   res.setHeader('Cache-Control','public, max-age=86400');
   res.writeHead(200,{'Content-Type':'image/webp'});
   return res.end(voiceLounge);
+}if(req.method==='GET'&&url==='/level-tiers.css'){
+  res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});
+  return res.end(levelTiers);
 }if(req.method==='GET'&&url==='/voice-room.js'){
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
   return res.end(voiceRoomScript);
