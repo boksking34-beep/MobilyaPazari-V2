@@ -133,8 +133,11 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
 }if(req.method==='GET'&&url==='/voice-room.js'){
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
   return res.end(voiceRoomScript);
-}if(url==='/voice/rooms'||url==='/voice/control'){
-  try{return await voiceRooms.handle(req,url,reply)}
+}if(url==='/voice/rooms'||url==='/voice/control'||url==='/voice/art'){
+  try{return await voiceRooms.handle(req,url,reply,photo=>{
+    res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=300'});
+    return res.end(photo);
+  })}
   catch{return reply(503,{error:'Sesli oda işlemi tamamlanamadı. Tekrar dene.'})}
 }if(req.method==='POST'&&url==='/presence'){
   try{return await recordPresence(req,reply)}catch{return reply(503,{error:'Çevrimiçi durum kaydedilemedi'})}

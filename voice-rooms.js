@@ -18,8 +18,12 @@ function createVoiceRooms({ account, body, db, service }) {
       owner_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       background text NOT NULL DEFAULT 'lounge',
       password_hash text
-    )`).catch(error => { settingsReady = null; throw error; }));
-    return (await db.query('SELECT background,password_hash FROM voice_room_settings WHERE owner_id=$1', [id])).rows[0]
+    );
+    ALTER TABLE voice_room_settings
+      ADD COLUMN IF NOT EXISTS title text, ADD COLUMN IF NOT EXISTS avatar text,
+      ADD COLUMN IF NOT EXISTS cover text, ADD COLUMN IF NOT EXISTS art_version uuid
+    `).catch(error => { settingsReady = null; throw error; }));
+    return (await db.query('SELECT background,password_hash,title,art_version,avatar IS NOT NULL AS has_avatar,cover IS NOT NULL AS has_cover FROM voice_room_settings WHERE owner_id=$1', [id])).rows[0]
       || { background:'lounge', password_hash:null };
   }
 
@@ -94,27 +98,49 @@ function createVoiceRooms({ account, body, db, service }) {
     });
   }
 
+  function appearance(config) {
+    return {title:config.title, artVersion:config.art_version, hasAvatar:config.has_avatar, hasCover:config.has_cover};
+  }
+
+  function validPhoto(value, limit) {
+    if (value === undefined || value === null) return true;
+    if (typeof value !== 'string' || value.length > limit || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+    const bytes = Buffer.from(value.slice(23),'base64');
+    return bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216 &&
+      bytes[bytes.length-2] === 255 && bytes[bytes.length-1] === 217;
+  }
+
   async function list(client) {
     const live = (await client.listRooms()).filter(room => roomPattern.test(room.name));
     const results = await Promise.allSettled(live.map(async ({ name }) => {
       const participants = await client.listParticipants(name);
       const host = owner(name, participants);
       if (!host || !await eligible(host.identity)) return null;
-      return { room: name, name: host.name, listeners: participants.length, locked: Boolean((await settings(host.identity)).password_hash) };
+      const config = await settings(host.identity);
+      return { room:name, name:host.name, listeners:participants.length, locked:Boolean(config.password_hash), ...appearance(config) };
     }));
     return results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
   }
 
-  async function handle(req, url, reply) {
+  async function handle(req, url, reply, imageReply) {
     const user = await account(req);
     if (!user) return reply(401, { error: 'Sesli odalar için giriş yapın.' });
+    if (req.method === 'GET' && url === '/voice/art') {
+      const params = new URL(req.url,siteOrigin).searchParams;
+      const room = params.get('room');
+      const kind = params.get('kind');
+      if (!roomPattern.test(room || '') || !['avatar','cover'].includes(kind)) return reply(400,{error:'Geçersiz görsel.'});
+      await settings(room.slice(6));
+      const photo = (await db.query(`SELECT ${kind} AS photo FROM voice_room_settings WHERE owner_id=$1`,[room.slice(6)])).rows[0]?.photo;
+      return photo ? imageReply(Buffer.from(photo.slice(23),'base64')) : reply(404,{error:'Görsel yok.'});
+    }
     const client = service();
     if (!client) return reply(503, { error: 'Sesli oda altyapısı hazır değil.' });
     if (req.method === 'GET' && url === '/voice/rooms') return reply(200, await list(client));
     if (req.method !== 'POST' || req.headers.origin !== siteOrigin) {
       return reply(403, { error: 'Bu işleme izin verilmiyor.' });
     }
-    const { action, room, target, message, seat, locked, background, password } = await body(req) || {};
+    const { action, room, target, message, seat, locked, background, password, title, avatar, cover } = await body(req) || {};
     if (typeof room !== 'string' || !roomPattern.test(room)) {
       return reply(400, { error: 'Geçersiz oda.' });
     }
@@ -122,7 +148,7 @@ function createVoiceRooms({ account, body, db, service }) {
     const admin = user.role === 'admin';
     const canManage = isOwner || admin;
     if ((['approve', 'deny', 'mute', 'revoke', 'remove', 'close', 'seat-lock'].includes(action) && !canManage) ||
-        (['background', 'password', 'invite'].includes(action) && !isOwner)) {
+        (['background', 'password', 'invite', 'appearance'].includes(action) && !isOwner)) {
       return reply(403, { error: 'Bu işlemi oda sahibi yapabilir.' });
     }
     const participants = action === 'join' && isOwner ? [] : await client.listParticipants(room).catch(error => {
@@ -167,11 +193,24 @@ function createVoiceRooms({ account, body, db, service }) {
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
         chat: state.chat,
+        appearance:appearance(config),
         hostSeat: state.hostSeat,
         invited: state.invitations.get(self.identity)?.sid === self.sid,
         seats: Object.fromEntries(state.seats), lockedSeats: [...state.locked],
         locked: Boolean(config.password_hash), background: config.background, canManage,
       });
+    }
+    if (action === 'appearance') {
+      const name = typeof title === 'string' ? title.trim() : '';
+      if (name.length > 48 || !validPhoto(avatar,120_000) || !validPhoto(cover,450_000))
+        return reply(400,{error:'Oda adı veya görsel geçersiz.'});
+      await db.query(`INSERT INTO voice_room_settings(owner_id,title,avatar,cover,art_version)
+        VALUES($1,$2,$3,$4,$5) ON CONFLICT(owner_id) DO UPDATE SET title=EXCLUDED.title,
+        avatar=CASE WHEN $6 THEN EXCLUDED.avatar ELSE voice_room_settings.avatar END,
+        cover=CASE WHEN $7 THEN EXCLUDED.cover ELSE voice_room_settings.cover END,
+        art_version=EXCLUDED.art_version`,[user.id,name || null,avatar ?? null,cover ?? null,
+        randomUUID(),avatar !== undefined,cover !== undefined]);
+      return reply(200,{ok:true});
     }
     if (action === 'background') {
       if (!backgrounds.has(background)) return reply(400,{error:'Geçersiz arka plan.'});

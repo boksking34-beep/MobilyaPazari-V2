@@ -116,6 +116,20 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 .controls{padding:4px 8px max(4px,env(safe-area-inset-bottom));background:#21162ac9;backdrop-filter:blur(9px);border-top-color:#c59df225}
 .controls #mic,.controls #request{background:#a275db35;border-color:#c69eeb62}
 .controls #leave{background:#db718b22;border-color:#db718b44}
+
+body.in-room main{max-width:none;padding:0}
+body.in-room main>a,body.in-room h1{display:none}
+body.in-room #status:not(:empty){position:fixed;z-index:7;left:50%;bottom:calc(59px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 24px);width:max-content;margin:0;padding:6px 12px;border-radius:20px;background:#21162bea;border:1px solid #d0b7f039;font-size:12px}
+body.in-room #room{margin:0;border:0;border-radius:0;min-height:100dvh;display:flex;flex-direction:column;background-size:cover,cover,auto;background-position:center}
+body.in-room .stage{padding:max(14px,env(safe-area-inset-top)) clamp(14px,4vw,34px) 18px}
+body.in-room .seats{max-width:min(690px,100%);column-gap:clamp(7px,3vw,28px)}
+body.in-room #roomChat{margin-top:auto;padding-top:8px}
+body.in-room .controls{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#room[data-cover]{background-image:linear-gradient(180deg,#150c20a6,#190e26c2 55%,#160d20f2),var(--room-cover)}
+#room[data-cover] .stage{background:none}
+#roomAvatar,.directoryAvatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid #e3c6fa75;flex:none}
+#roomAppearanceForm{padding:3px 0 10px;border-bottom:1px solid var(--border)}
+#customRoomName{display:block;width:100%;padding:6px 8px;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -131,12 +145,20 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </section>
 <section id="room" hidden>
 <div class="stage">
-<div class="stageHeading"><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
+<div class="stageHeading"><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
 <details id="roomMenu"><summary aria-label="Oda menüsü">☰</summary><div class="roomMenuPanel">
 <details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="menuContent"><ul id="listeners"></ul></div></details>
 <details id="requestsPanel" hidden><summary id="requestCount">Mikrofon istekleri</summary><div class="menuContent"><ul id="requests"></ul></div></details>
 <details id="roomSettings" hidden>
 <summary>Oda ayarları</summary>
+<form id="roomAppearanceForm">
+<label>Oda adı <input id="customRoomName" type="text" maxlength="48" placeholder="Odanın adını yaz"></label>
+<label>Oda profil resmi <input id="roomAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label><input id="removeRoomAvatar" type="checkbox"> Profil resmini kaldır</label>
+<label>Oda kapağı <input id="roomCoverFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label><input id="removeRoomCover" type="checkbox"> Kapağı kaldır</label>
+<button type="submit">Oda profilini kaydet</button>
+</form>
 <label>Arka plan <select id="roomBackground">
 <option value="lounge">Mor lounge</option><option value="ocean">Gece mavisi</option>
 <option value="forest">Orman yeşili</option><option value="ember">Gün batımı</option>

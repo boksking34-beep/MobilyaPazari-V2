@@ -1,5 +1,11 @@
 const el = id => document.getElementById(id);
-const status = message => { el('status').textContent = message; };
+const status = message => {
+  const notice = el('status');
+  notice.textContent = message;
+  clearTimeout(roomNoticeTimer);
+  if (message && document.body.classList.contains('in-room'))
+    roomNoticeTimer = setTimeout(() => { notice.textContent = ''; },4000);
+};
 let user;
 let connection;
 let joining = false;
@@ -11,6 +17,8 @@ let selectedMember = null;
 let rosterKey = '';
 let seatState = { seats:{}, lockedSeats:[] };
 let selectedSeat = null;
+let appearanceKey;
+let roomNoticeTimer;
 let chairTap = null;
 const doubleTapDelay = 320;
 let adminEntryTimer;
@@ -67,6 +75,38 @@ function button(label, run) {
 const isOwner = room => room.name === 'voice-' + user.id;
 const displayName = participant => participant.name || 'Üye';
 
+function artUrl(room,kind,version) {
+  return '/voice/art?' + new URLSearchParams({room,kind,v:version || ''});
+}
+function renderAppearance(room,profile) {
+  const key = room.name + ':' + (profile.artVersion || '');
+  if (appearanceKey === key) return;
+  appearanceKey = key;
+  const icon = el('roomAvatar');
+  icon.hidden = !profile.hasAvatar;
+  if (profile.hasAvatar) icon.src = artUrl(room.name,'avatar',profile.artVersion);
+  else icon.removeAttribute('src');
+  const panel = el('room');
+  panel.toggleAttribute('data-cover',Boolean(profile.hasCover));
+  if (profile.hasCover) panel.style.setProperty('--room-cover','url("' + artUrl(room.name,'cover',profile.artVersion) + '")');
+  else panel.style.removeProperty('--room-cover');
+  if (isOwner(room)) el('customRoomName').value = profile.title || '';
+}
+
+async function roomPhoto(file,maxSide) {
+  if (file.size > 12*1024*1024 || !['image/jpeg','image/png','image/webp'].includes(file.type))
+    throw Error('12 MB altında JPG, PNG veya WebP seç.');
+  const image = await createImageBitmap(file);
+  try {
+    const ratio = Math.min(1,maxSide/Math.max(image.width,image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1,Math.round(image.width*ratio));
+    canvas.height = Math.max(1,Math.round(image.height*ratio));
+    const context = canvas.getContext('2d',{alpha:false});
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/jpeg',.76);
+  } finally { image.close(); }
+}
 function isAdminParticipant(participant) {
   if (!participant) return false;
   if (participant.identity === String(user?.id)) return user.role === 'admin';
@@ -96,7 +136,9 @@ function render(room) {
   const seats = participants.filter(participant => participant.identity === hostId || participant.permissions?.canPublish);
   const listeners = participants.filter(participant => !seats.includes(participant));
   const canSpeak = owner || local.permissions?.canPublish;
-  el('roomName').textContent = (owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda';
+  const profile = seatState.appearance || {};
+  el('roomName').textContent = profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
+  renderAppearance(room, profile);
   el('mic').hidden = !canSpeak;
   el('mic').textContent = local.isMicrophoneEnabled ? 'Mikrofonu kapat' : 'Mikrofonu aç';
   el('request').hidden = Boolean(canSpeak);
@@ -445,6 +487,9 @@ async function playMusic() {
 function disconnected(room, message) {
   if (connection !== room) return;
   connection = null;
+  document.body.classList.remove('in-room');
+  appearanceKey = undefined;
+  el('roomAppearanceForm').reset();
   stopMusic();
   requested = false;
   selectedMember = null;
@@ -521,7 +566,9 @@ async function join(name) {
     el('directory').hidden = true;
     el('open').hidden = true;
     el('room').hidden = false;
-    status('Odaya bağlandın.');
+    document.body.classList.add('in-room');
+    window.scrollTo(0,0);
+    status('');
     adminEntry(room.localParticipant);
     render(room);
     refresh();
@@ -557,7 +604,16 @@ async function refresh() {
       const rows = await api('/voice/rooms');
       if (joining || connection) return;
       el('rooms').replaceChildren(...(rows.length ? rows.map(row => {
-        const node = item((row.locked ? '🔒 ' : '') + row.name + ' · ' + row.listeners + ' kişi');
+        const node = item('');
+        if (row.hasAvatar) {
+          const icon=document.createElement('img');
+          icon.className='directoryAvatar';
+          icon.alt='';
+          icon.loading='lazy';
+          icon.src=artUrl(row.room,'avatar',row.artVersion);
+          node.append(icon);
+        }
+        node.append(document.createTextNode((row.locked ? '🔒 ' : '') + (row.title || row.name) + ' · ' + row.listeners + ' kişi'));
         node.append(button('Odaya gir', () => join(row.room)));
         return node;
       }) : [item('Şu anda açık oda yok.')]));
@@ -620,6 +676,32 @@ async function requestSeat(seat) {
   render(connection);
 }
 el('request').onclick = () => requestSeat().catch(error=>status(error.message));
+el('roomAppearanceForm').onsubmit = async event => {
+  event.preventDefault();
+  const room = connection;
+  if (!room || !isOwner(room)) return;
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type=submit]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    const fields = {title:el('customRoomName').value};
+    for (const [kind,maxSide] of [['avatar',300],['cover',1280]]) {
+      const name = kind === 'avatar' ? 'Avatar' : 'Cover';
+      const file = el('room'+name+'File').files[0];
+      if (el('removeRoom'+name).checked) fields[kind] = null;
+      else if (file) fields[kind] = await roomPhoto(file,maxSide);
+    }
+    if (connection !== room) return;
+    await updateRoom('appearance',fields);
+    for (const name of ['Avatar','Cover']) {
+      el('room'+name+'File').value = '';
+      el('removeRoom'+name).checked = false;
+    }
+    status('Oda profili kaydedildi.');
+  } catch (error) { status(error.message); }
+  finally { submit.disabled = false; }
+};
 el('roomBackground').onchange = event => updateRoom('background',{background:event.target.value}).catch(error=>status(error.message));
 el('roomPasswordForm').onsubmit = async event => {
   event.preventDefault();
