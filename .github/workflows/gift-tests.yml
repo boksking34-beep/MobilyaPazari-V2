@@ -12,4 +12,19 @@ jobs:
         with:
           node-version: '22'
       - run: node --check server.js
-      - run: node --test gift-wallet.test.js
+      - name: Check embedded browser scripts
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          for (const file of ['index.html', 'gift-preview.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            let count = 0;
+            for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+              if (/\bsrc\s*=|\btype\s*=\s*["'](?:application\/json|application\/ld\+json|importmap)["']/i.test(match[1])) continue;
+              new vm.Script(match[2], { filename: `${file}:script-${++count}` });
+            }
+            if (!count) throw new Error(`No inline scripts checked: ${file}`);
+          }
+          NODE
+      - run: node --test gift-wallet.test.js test/gift-wallet.test.js
