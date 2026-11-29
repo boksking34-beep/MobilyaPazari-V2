@@ -69,3 +69,16 @@ CREATE TABLE IF NOT EXISTS broadcaster_quota (
 );
 CREATE INDEX IF NOT EXISTS broadcaster_quota_recipient_day_idx ON broadcaster_quota(recipient,quota_day);
 CREATE INDEX IF NOT EXISTS broadcaster_quota_guild_day_idx ON broadcaster_quota(guild_id,quota_day);
+
+CREATE SEQUENCE IF NOT EXISTS broadcaster_guild_public_id_seq START WITH 1001;
+ALTER TABLE broadcaster_guilds ADD COLUMN IF NOT EXISTS public_id bigint;
+ALTER TABLE broadcaster_guilds ALTER COLUMN public_id SET DEFAULT nextval('broadcaster_guild_public_id_seq');
+UPDATE broadcaster_guilds SET public_id=nextval('broadcaster_guild_public_id_seq') WHERE public_id IS NULL;
+ALTER TABLE broadcaster_guilds ALTER COLUMN public_id SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS broadcaster_guild_public_id_idx ON broadcaster_guilds(public_id);
+CREATE TABLE IF NOT EXISTS broadcaster_guild_requests (
+  guild_id uuid REFERENCES broadcaster_guilds(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(guild_id,user_id)
+);

@@ -1,10 +1,36 @@
 const {randomUUID}=require('node:crypto');
 const emblems=new Set(['🦁','🦅','🐉','⚡','💎','🔥']);
-const dailyGoal=500;
-const istanbulDay="(now() AT TIME ZONE 'Europe/Istanbul')::date";
-const weekStart="date_trunc('week',now() AT TIME ZONE 'Europe/Istanbul')::date";
+const periodGoal=500;
+const today="(now() AT TIME ZONE 'Europe/Istanbul')::date";
+function period(day) {
+  const month="date_trunc('month',("+day+")::timestamp)::date";
+  return {
+    start:month+"+CASE WHEN extract(day FROM "+day+")<16 THEN 0 ELSE 15 END",
+    end:"CASE WHEN extract(day FROM "+day+")<16 THEN "+month+"+15 ELSE ("+month+"+interval '1 month')::date END",
+  };
+}
+const current=period(today);
+const previous=period('('+current.start+')-1');
+const inPeriod=(column,dates)=>column+'>=('+dates.start+') AND '+column+'<('+dates.end+')';
+const publicCode=/^\d{1,12}$/;
 const origin='https://mobilya-pazari-v2.onrender.com';
 const guildId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+async function quotaMembers(db,id,dates) {
+  const result=await db.query(`WITH participants AS (
+    SELECT user_id FROM broadcaster_guild_members WHERE guild_id=$1
+    UNION SELECT recipient FROM broadcaster_quota WHERE guild_id=$1 AND ${inPeriod('quota_day',dates)}
+  )
+  SELECT u.public_id,
+    CASE WHEN u.role='admin' THEN 'ARAS' ELSE COALESCE(u.username,'uye'||u.public_id::text) END AS name,
+    COALESCE(sum(q.points),0) AS points,
+    EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=u.id AND guild_id=$1) AS active,
+    u.id=(SELECT owner_id FROM broadcaster_guilds WHERE id=$1) AS owner
+  FROM participants p JOIN users u ON u.id=p.user_id
+  LEFT JOIN broadcaster_quota q ON q.recipient=u.id AND q.guild_id=$1 AND ${inPeriod('q.quota_day',dates)}
+  GROUP BY u.id ORDER BY points DESC,name`,[id]);
+  return result.rows;
+}
 
 function createBroadcasters({db,account,body,initialize}) {
   return async function handle(req,reply) {
@@ -12,28 +38,89 @@ function createBroadcasters({db,account,body,initialize}) {
     if(!user)return reply(401,{error:'Yayıncı paneli için giriş yap.'});
     await initialize();
     if(req.method==='GET') {
+      const params=new URL(req.url||'/broadcaster',origin).searchParams;
+      const code=params.get('guild');
+      const admin=user.role==='admin';
+      if(code!==null) {
+        if(!admin)return reply(403,{error:'Yalnızca Yönetim tüm loncaları inceleyebilir.'});
+        if(!publicCode.test(code))return reply(400,{error:'Geçerli lonca ID’sini gir.'});
+        const guild=(await db.query('SELECT id,name,emblem,public_id FROM broadcaster_guilds WHERE public_id=$1',[code])).rows[0];
+        if(!guild)return reply(404,{error:'Lonca bulunamadı.'});
+        const dates=params.get('previous')==='1'?previous:current;
+        const members=await quotaMembers(db,guild.id,dates);
+        const dateRange=(await db.query(`SELECT (${dates.start})::text AS start,((${dates.end})-1)::text AS end`)).rows[0];
+        return reply(200,{guild,members,period:dateRange});
+      }
       const [score,membership,invites,ranking]=await Promise.all([
-        db.query(`SELECT COALESCE(sum(points) FILTER(WHERE quota_day=${istanbulDay}),0) AS today,
-          COALESCE(sum(points),0) AS week FROM broadcaster_quota WHERE recipient=$1 AND quota_day>=${weekStart}`,[user.id]),
+        db.query(`SELECT COALESCE(sum(points),0) AS points,(${current.start})::text AS start,
+          ((${current.end})-1)::text AS end FROM broadcaster_quota WHERE recipient=$1 AND ${inPeriod('quota_day',current)}`,[user.id]),
         db.query(`SELECT g.* FROM broadcaster_guild_members m JOIN broadcaster_guilds g ON g.id=m.guild_id WHERE m.user_id=$1`,[user.id]),
-        db.query(`SELECT g.id,g.name,g.emblem FROM broadcaster_guild_invites i
+        db.query(`SELECT g.id,g.name,g.emblem,g.public_id FROM broadcaster_guild_invites i
           JOIN broadcaster_guilds g ON g.id=i.guild_id WHERE i.user_id=$1 ORDER BY g.name LIMIT 50`,[user.id]),
-        db.query(`SELECT g.id,g.name,g.emblem,COALESCE(sum(q.points),0) AS points FROM broadcaster_guilds g
-          LEFT JOIN broadcaster_quota q ON q.guild_id=g.id AND q.quota_day>=${weekStart}
+        db.query(`SELECT g.id,g.name,g.emblem,g.public_id,COALESCE(sum(q.points),0) AS points FROM broadcaster_guilds g
+          LEFT JOIN broadcaster_quota q ON q.guild_id=g.id AND ${inPeriod('q.quota_day',current)}
           GROUP BY g.id ORDER BY points DESC,g.name LIMIT 30`),
       ]);
+      const directory=admin?(await db.query('SELECT public_id,name FROM broadcaster_guilds ORDER BY name,public_id')).rows:[];
       const guild=membership.rows[0];
-      const members=guild ? (await db.query(`SELECT u.public_id,
-        CASE WHEN u.role='admin' THEN 'ARAS' ELSE COALESCE(u.username,'uye'||u.public_id::text) END AS name,
-        COALESCE(sum(q.points),0) AS points
-        FROM broadcaster_guild_members m JOIN users u ON u.id=m.user_id
-        LEFT JOIN broadcaster_quota q ON q.recipient=u.id AND q.guild_id=m.guild_id AND q.quota_day>=${weekStart}
-        WHERE m.guild_id=$1 AND NOT u.blocked GROUP BY u.id ORDER BY points DESC,name`,[guild.id])).rows : [];
-      return reply(200,{...score.rows[0],goal:dailyGoal,guild:guild?{id:guild.id,name:guild.name,emblem:guild.emblem,owner:guild.owner_id===user.id}:null,
-        members,invites:guild?[]:invites.rows,ranking:ranking.rows});
+      const ownsGuild=guild?.owner_id===user.id;
+      const members=guild ? await quotaMembers(db,guild.id,current) : [];
+      const requests=ownsGuild ? (await db.query(`SELECT u.public_id,
+        COALESCE(u.username,'uye'||u.public_id::text) AS name
+        FROM broadcaster_guild_requests r JOIN users u ON u.id=r.user_id
+        WHERE r.guild_id=$1 AND NOT u.blocked AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=u.id)
+        ORDER BY r.created_at LIMIT 100`,[guild.id])).rows : [];
+      return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild}:null,
+        members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return reply(403,{error:'İşleme izin verilmiyor.'});
     const b=await body(req)||{};
+    if(b.action==='request-join'){
+      const code=String(b.code||'').trim();
+      if(!publicCode.test(code))return reply(400,{error:'Geçerli bir lonca ID’si gir.'});
+      const result=await db.query(`INSERT INTO broadcaster_guild_requests(guild_id,user_id)
+        SELECT id,$2 FROM broadcaster_guilds WHERE public_id=$1
+        AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=$2)
+        ON CONFLICT DO NOTHING RETURNING guild_id`,[code,user.id]);
+      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Lonca bulunamadı, zaten üyesin veya isteğin bekliyor.'});
+    }
+    if(['approve-request','reject-request','admin-add','admin-remove','admin-rename'].includes(b.action)) {
+      const admin=user.role==='admin';
+      if(b.action.startsWith('admin-')&&!admin)return reply(403,{error:'Yönetim yetkisi gerekli.'});
+      const code=String(b.code||'').trim();
+      if(!publicCode.test(code))return reply(400,{error:'Geçersiz lonca ID’si.'});
+      const guild=(await db.query('SELECT id,owner_id FROM broadcaster_guilds WHERE public_id=$1',[code])).rows[0];
+      if(!guild)return reply(404,{error:'Lonca bulunamadı.'});
+      if(!admin&&guild.owner_id!==user.id)return reply(403,{error:'Bu işlem lonca başkanına özel.'});
+      if(b.action==='admin-rename'){
+        const name=typeof b.name==='string'?b.name.trim():'';
+        if(name.length<3||name.length>32)return reply(400,{error:'Lonca adı 3–32 karakter olmalı.'});
+        await db.query('UPDATE broadcaster_guilds SET name=$2 WHERE id=$1',[guild.id,name]);
+        return reply(200,{ok:true});
+      }
+      const publicId=String(b.publicId||'').trim();
+      if(!publicCode.test(publicId))return reply(400,{error:'Üyenin profil ID’sini gir.'});
+      if(b.action==='admin-remove'){
+        const removed=await db.query(`DELETE FROM broadcaster_guild_members m USING users u
+          WHERE m.guild_id=$1 AND u.public_id::text=$2 AND u.id=m.user_id AND u.id<>$3 RETURNING m.user_id`,[guild.id,publicId,guild.owner_id]);
+        return removed.rowCount?reply(200,{ok:true}):reply(409,{error:'Üye bulunamadı veya lonca başkanı.'});
+      }
+      if(b.action==='admin-add'){
+        const result=await db.query(`INSERT INTO broadcaster_guild_members(user_id,guild_id)
+          SELECT id,$1 FROM users WHERE public_id::text=$2 AND NOT blocked ON CONFLICT DO NOTHING RETURNING user_id`,[guild.id,publicId]);
+        return result.rowCount?reply(200,{ok:true}):reply(409,{error:'Üye bulunamadı veya zaten bir loncada.'});
+      }
+      if(b.action==='reject-request'){
+        await db.query(`DELETE FROM broadcaster_guild_requests r USING users u
+          WHERE r.guild_id=$1 AND r.user_id=u.id AND u.public_id::text=$2`,[guild.id,publicId]);
+        return reply(200,{ok:true});
+      }
+      const result=await db.query(`WITH accepted AS (
+        DELETE FROM broadcaster_guild_requests r USING users u WHERE r.guild_id=$1
+          AND r.user_id=u.id AND u.public_id::text=$2 AND NOT u.blocked RETURNING r.user_id
+      ) INSERT INTO broadcaster_guild_members(user_id,guild_id) SELECT user_id,$1 FROM accepted RETURNING user_id`,[guild.id,publicId]);
+      return result.rowCount?reply(200,{ok:true}):reply(404,{error:'Kayıt isteği bulunamadı.'});
+    }
     if(b.action==='create'){
       const name=typeof b.name==='string'?b.name.trim():'';
       if(name.length<3||name.length>32||!emblems.has(b.emblem))return reply(400,{error:'3–32 karakterli ad ve bir simge seç.'});
