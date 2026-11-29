@@ -87,7 +87,7 @@ function sendGiftVideo(req,res,file) {
 }
 const liveGuests = createGuestHandler({account, body, service:liveKitRoomService});
 const {createVoiceRooms}=require('./voice-rooms');
-const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService});
+const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService,level:liveGifts.level});
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'));
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const voiceLounge=fs.readFileSync(path.join(__dirname,'voice-lounge.webp'));

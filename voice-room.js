@@ -109,6 +109,25 @@ async function roomPhoto(file,maxSide) {
     return canvas.toDataURL('image/jpeg',.76);
   } finally { image.close(); }
 }
+function participantLevel(participant) {
+  try {
+    const level = JSON.parse(participant?.metadata || '{}').level;
+    if (Number.isInteger(level) && level >= 0) return level;
+  } catch {}
+  return isAdminParticipant(participant) ? 50 : 0;
+}
+function nameBadges(container, level, admin) {
+  const badge = document.createElement('span');
+  badge.className = 'voiceLevel' + (admin ? ' gold' : '');
+  badge.textContent = 'Lv. ' + (Number.isInteger(level) ? level : (admin ? 50 : 0));
+  container.append(badge);
+  if (admin) {
+    const role = document.createElement('span');
+    role.className = 'voiceAdminBadge';
+    role.textContent = '♛ YÖNETİM';
+    container.append(role);
+  }
+}
 function isAdminParticipant(participant) {
   if (!participant) return false;
   if (participant.identity === String(user?.id)) return user.role === 'admin';
@@ -166,7 +185,7 @@ function render(room) {
   const key = JSON.stringify([owner, admin, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
     seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
-      [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant)])]);
+      [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant), participantLevel(participant)])]);
   if (key !== rosterKey) {
     rosterKey = key;
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
@@ -195,8 +214,12 @@ function render(room) {
       const name = document.createElement('span');
       name.className = 'seat-name';
       name.textContent = name.title = displayName(participant);
-      row.append(avatar(participant.identity, name.textContent), name);
+      const identity = document.createElement('span');
+      identity.className='voiceIdentity';
+      identity.append(name);
       if (isAdminParticipant(participant)) name.classList.add('gold-name');
+      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant));
+      row.append(avatar(participant.identity, name.textContent), identity);
       if (owner) row.append(button('Mikrofona davet et', async () => {
         await action('invite',participant.identity);
         status(displayName(participant) + ' mikrofona davet edildi.');
@@ -264,7 +287,11 @@ function seatNode(participant, number, canManage, canUse, owner) {
   caption.className = 'seat-name' + (isAdminParticipant(participant) ? ' gold-name' : '');
   caption.textContent = participant ? name : number + ' · ' + name;
   caption.title = label;
-  row.append(chair, caption);
+  const identity = document.createElement('span');
+  identity.className = 'voiceIdentity';
+  identity.append(caption);
+  if (participant) nameBadges(identity,participantLevel(participant),isAdminParticipant(participant));
+  row.append(chair, identity);
   if (host) {
     const role = document.createElement('span');
     role.className = 'seat-role';
@@ -375,7 +402,8 @@ function showChat(messages, forceScroll = false) {
     if (chatSeen.has(event.id)) continue;
     const row = item('');
     const name = document.createElement('strong');
-    name.textContent = event.name + (event.admin ? ' · Yönetim ' : ' ');
+    name.textContent = event.name;
+    nameBadges(name,event.level,event.admin);
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
     const message = document.createElement('span');
@@ -385,7 +413,7 @@ function showChat(messages, forceScroll = false) {
       message.classList.add('chatReaction');
       if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text);
     }
-    content.append(name, message);
+    content.append(name,' ',message);
     row.append(avatar(event.member, event.name), content);
     chatSeen.set(event.id, row);
     log.append(row);

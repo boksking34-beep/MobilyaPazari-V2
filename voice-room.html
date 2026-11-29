@@ -144,6 +144,10 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .roomQuickControls .roomIcon svg{width:17px;height:17px}
 .roomQuickControls #leave,.roomQuickControls #adminClose{background:transparent;border-color:#f5acc83e;color:#ffb8cc}
 .roomQuickControls #request,.roomQuickControls #release{min-height:35px}
+.voiceIdentity{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 3px;max-width:100%;min-width:0}
+.voiceIdentity .seat-name{min-width:0}
+.voiceLevel{display:inline-block;margin-inline-start:3px;padding:0 4px;border-radius:6px;background:#105744;color:#d9fff5;font-size:9px;line-height:1.4;white-space:nowrap}
+.voiceLevel.gold{background:#79531c;color:#fff0c6}.voiceAdminBadge{display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:1px 4px;font-size:9px;font-weight:900;white-space:nowrap;box-shadow:0 0 6px #ffc94d55;margin-inline-start:3px}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>

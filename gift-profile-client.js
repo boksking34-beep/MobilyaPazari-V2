@@ -76,7 +76,7 @@
     return card;
   }
 
-  async function show(area, userId, own, {avatar = area.lastElementChild,name} = {}) {
+  async function show(area, userId, own, {avatar = area.lastElementChild,name,admin = false} = {}) {
     if (!userId) return;
     const section = element('section');
     section.className = 'giftProfileLevel';
@@ -92,6 +92,11 @@
         const badge = element('span','Lv. ' + data.level);
         badge.className = 'profileNameLevel';
         name.append(' ',badge);
+        if (admin) {
+          const role = element('span','♛ YÖNETİM');
+          role.className = 'profileAdminBadge';
+          name.append(role);
+        }
       }
       const heading = element('h3','Seviye ' + data.level);
       const maxed = data.level >= data.maxLevel;
