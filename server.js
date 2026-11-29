@@ -39,10 +39,34 @@ const { createLiveGifts } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
 const liveGiftScripts = Object.fromEntries(['live-gift-client.js','live-gift-models.js','live-gift-announcements.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
+const giftVideoPaths = new Map(Object.keys(require('./gift-wallet').gifts)
+  .map(id => ['/gift-videos/'+id+'.mp4', path.join(__dirname,'gift-videos',id+'.mp4')]));
+function sendGiftVideo(req,res,file) {
+  const size=fs.statSync(file).size;
+  const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'public, max-age=86400'};
+  let start=0,end=size-1;
+  if(req.headers.range){
+    const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+    if(range&&(range[1]||range[2])){
+      if(range[1]){start=Number(range[1]);if(range[2])end=Math.min(Number(range[2]),end)}
+      else start=Math.max(0,size-Number(range[2]));
+    }else start=size;
+    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end){
+      res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end();
+    }
+    headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
+  }
+  headers['Content-Length']=end-start+1;
+  res.writeHead(req.headers.range?206:200,headers);
+  if(req.method==='HEAD')return res.end();
+  fs.createReadStream(file,{start,end}).on('error',()=>res.destroy()).pipe(res);
+}
 const liveGuests = createGuestHandler({account, body, service:liveKitRoomService});
 const liveRoomPage = fs.readFileSync(path.join(__dirname, 'live-room.html'), 'utf8');
 setInterval(() => liveGuests.sweep().catch(() => {}), 5000).unref();
-http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='GET'&&Object.hasOwn(liveGiftScripts,url)){
+http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if((req.method==='GET'||req.method==='HEAD')&&giftVideoPaths.has(url)){
+  return sendGiftVideo(req,res,giftVideoPaths.get(url));
+}if(req.method==='GET'&&Object.hasOwn(liveGiftScripts,url)){
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
   return res.end(liveGiftScripts[url]);
 }if(url==='/live-gifts'||url.startsWith('/live-gifts/')){

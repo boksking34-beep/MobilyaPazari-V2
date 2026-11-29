@@ -7,13 +7,59 @@ function giftModels() {
   if (!modelsPromise) modelsPromise = import('/live-gift-models.js').catch(() => null);
   return modelsPromise;
 }
-const giftSeen=new Set();let giftOverlay;function renderGift(d){if(!Object.hasOwn(giftArt,d.gift)||typeof d.id!=='string'||giftSeen.has(d.id))return;giftSeen.add(d.id);playGift(d.gift);if(giftSeen.size>100)giftSeen.delete(giftSeen.values().next().value);giftOverlay?.remove();const n=document.createElement('div');giftOverlay=n;n.id='liveGiftEffect';n.style.cssText='position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-content:center;text-align:center;background:#0005;color:gold';const a=document.createElement('div');a.innerHTML='<svg viewBox="0 0 300 300" style="width:min(70vw,300px)">'+giftDefs+giftArt[d.gift]+'</svg>';const label=document.createElement('b');label.textContent=String(d.sender||'Üye').slice(0,80)+' · '+giftNames[d.gift];const avatar=document.createElement('img');avatar.hidden=true;avatar.alt='';avatar.style.cssText='width:44px;height:44px;border-radius:50%;object-fit:cover;margin:0 auto;border:2px solid gold';if(typeof d.member==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(d.member))chatAvatar(avatar,{metadata:JSON.stringify({member:d.member})});n.append(a,avatar,label);document.body.append(n);const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;const ms=({rose:2500,heart:2000,diamond:3000,money:4000,crown:4000,rocket:5000,lion:6000,car:6000,jet:7000})[d.gift];if(!reduced)a.animate([{transform:'perspective(650px) rotateY(-60deg) translateZ(-120px) scale(.35)',opacity:0},{transform:'perspective(650px) rotateY(18deg) translateZ(45px) scale(1.1)',opacity:1,offset:.25},{transform:'perspective(650px) rotateY(-8deg) translateZ(0) scale(1)',opacity:1,offset:.85},{opacity:0}],{duration:ms});const expires = performance.now() + ms;
-giftModels().then(models => {
-  const remaining = expires - performance.now();
-  if (!models || !n.isConnected || remaining < 300) return;
-  try { models.play(d.gift, a, remaining, reduced); } catch {}
-});
-setTimeout(()=>n.remove(),ms)};
+const giftSeen = new Set();
+let giftOverlay;
+function renderGift(event) {
+  const { gift, id, sender, member } = event;
+  if (!Object.hasOwn(giftArt, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
+  giftSeen.add(id);
+  if (giftSeen.size > 100) giftSeen.delete(giftSeen.values().next().value);
+  playGift(gift);
+  giftOverlay?.remove();
+  const overlay = document.createElement('div');
+  giftOverlay = overlay;
+  overlay.id = 'liveGiftEffect';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;background:#0008;color:#ffe7a2';
+  const stage = document.createElement('div');
+  stage.id = 'giftVideoScene';
+  const poster = document.createElement('div');
+  poster.style.cssText = 'width:100%;height:100%;display:grid;place-items:center;background:#101322';
+  // Gift art is defined in the fixed local catalog.
+  poster.innerHTML = '<svg viewBox="0 0 300 300" style="width:90%">' + giftDefs + giftArt[gift] + '</svg>';
+  stage.append(poster);
+  const avatar = document.createElement('img');
+  avatar.hidden = true;
+  avatar.alt = '';
+  avatar.style.cssText = 'width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #ffe7a2';
+  if (typeof member === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(member))
+    chatAvatar(avatar, { metadata: JSON.stringify({ member }) });
+  const label = document.createElement('b');
+  label.textContent = String(sender || 'Üye').slice(0, 80) + ' · ' + giftNames[gift];
+  overlay.append(stage, avatar, label);
+  document.body.append(overlay);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setTimeout(() => overlay.remove(), 2800);
+    return;
+  }
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = '/gift-videos/' + gift + '.mp4';
+  video.setAttribute('aria-hidden', 'true');
+  stage.append(video);
+  video.addEventListener('playing', () => { poster.hidden = true; }, { once: true });
+  video.addEventListener('ended', () => overlay.remove(), { once: true });
+  const fallback = () => {
+    video.remove();
+    giftModels().then(models => {
+      if (!models || !overlay.isConnected) return;
+      try { models.play(gift, poster, 3000, false); } catch {}
+    });
+  };
+  video.play().catch(fallback);
+  setTimeout(() => overlay.remove(), 6500);
+}
   const dialog = el('giftDialog');
   const message = el('giftMessage');
   const catalog = el('giftCatalog');
