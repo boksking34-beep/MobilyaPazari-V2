@@ -7,13 +7,41 @@ const badges = Object.freeze({ emerald: 'Zümrüt', violet: 'Mor', gold: 'Altın
 const badgeLevels = Object.freeze({emerald:50,violet:50,gold:50,
   ...Object.fromEntries(badgeThemes.map(([level,key])=>[key,level])),
 });
+const reactionPacks = [
+  [0,'Temel',['❤️','👏','🔥','😂','😍','🎉','👍','🙌']],
+  [60,'Destek',['💜','🤝','💯']],
+  [80,'Eğlence',['🤩','🎊','🕺']],
+  [100,'Sahne',['🎤','🎶','⭐']],
+  [120,'Gece',['🌙','🌌','🔮']],
+  [140,'Okyanus',['🌊','🐬','🐚']],
+  [160,'Galaksi',['🚀','🪐','☄️']],
+  [180,'İmparator',['👑','🐉','🏆']],
+];
+const reactionEffects = [
+  [0,'normal','Klasik'],[90,'spark','Kıvılcım'],[130,'wave','Işık dalgası'],
+  [170,'comet','Kuyruklu yıldız'],[180,'crown','Altın taç'],
+];
+const chatLimits = [[0,300],[70,450],[110,650],[150,900]];
+const roomRewards = {
+  ...Object.fromEntries(reactionPacks.slice(1).map(([level,name])=>[level,name+' emoji paketi'])),
+  ...Object.fromEntries(reactionEffects.slice(1).map(([level,,name])=>[level,name+' tepki efekti'])),
+  ...Object.fromEntries(chatLimits.slice(1).map(([level,limit])=>[level,'Oda sohbetinde '+limit+' karakter'])),
+  180:'İmparator emoji paketi ve Altın taç efekti',
+};
+function voicePerks(level) {
+  return {
+    reactions: reactionPacks.filter(([required])=>level>=required).flatMap(([, ,emoji])=>emoji),
+    effects: reactionEffects.filter(([required])=>level>=required).map(([,key,name])=>({key,name})),
+    chatLimit: chatLimits.filter(([required])=>level>=required).at(-1)?.[1] ?? 300,
+  };
+}
 const rewards = Object.freeze({
   10: 'Canlı sohbet rozeti',
   20: 'Profil çerçevesi',
   30: 'Yayına giriş animasyonu',
   40: 'Hediye vitrini',
   50: 'Kişiselleştirilebilir sohbet rozeti',
-  ...Object.fromEntries(badgeThemes.map(([level,,name])=>[level,name+' rozet teması'])),
+  ...Object.fromEntries(badgeThemes.map(([level,,name])=>[level,name+' rozeti ve '+roomRewards[level]])),
 });
 const maxLevel = Math.max(...Object.keys(rewards).map(Number));
 const costs = Object.fromEntries(Object.entries(gifts).map(([gift, cost]) => [-cost, gift]));
@@ -62,4 +90,4 @@ async function setBadge(db, userId, badge, admin = false) {
   return { ...before, badge };
 }
 
-module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels };
+module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels, voicePerks };

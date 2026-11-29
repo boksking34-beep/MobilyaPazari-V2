@@ -6,7 +6,7 @@ const { AccessToken, TrackSource } = require('livekit-server-sdk');
 
 const roomPattern = /^voice-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const seatLimit = 20;
-const reactions = new Set(['❤️','👏','🔥','😂','😍','🎉','👍','🙌']);
+const { voicePerks } = require('./gift-levels');
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
 function createVoiceRooms({ account, body, db, service, level }) {
@@ -141,7 +141,7 @@ function createVoiceRooms({ account, body, db, service, level }) {
     if (req.method !== 'POST' || req.headers.origin !== siteOrigin) {
       return reply(403, { error: 'Bu işleme izin verilmiyor.' });
     }
-    const { action, room, target, message, seat, locked, background, password, title, avatar, cover } = await body(req) || {};
+    const { action, room, target, message, seat, locked, background, password, title, avatar, cover, effect } = await body(req) || {};
     if (typeof room !== 'string' || !roomPattern.test(room)) {
       return reply(400, { error: 'Geçersiz oda.' });
     }
@@ -186,6 +186,14 @@ function createVoiceRooms({ account, body, db, service, level }) {
     const self = participants.find(participant => participant.identity === String(user.id));
     if (!self) return reply(409, { error: 'Önce odaya bağlan.' });
     reconcileSeats(state, participants, host);
+    let memberLevel = admin ? 180 : 0;
+    let badge;
+    try {
+      const metadata=JSON.parse(self.metadata || '{}');
+      if (!admin && Number.isInteger(metadata.level) && metadata.level >= 0) memberLevel=metadata.level;
+      badge=metadata.badge;
+    } catch {}
+    const perks=voicePerks(memberLevel);
     if (action === 'state') {
       const requests = canManage ? [...state.requests].flatMap(([id, request]) => {
         const participant = participants.find(item => item.identity === id && item.sid === request.sid);
@@ -196,6 +204,7 @@ function createVoiceRooms({ account, body, db, service, level }) {
         requests,
         chat: state.chat,
         appearance:appearance(config),
+        perks,
         hostSeat: state.hostSeat,
         invited: state.invitations.get(self.identity)?.sid === self.sid,
         seats: Object.fromEntries(state.seats), lockedSeats: [...state.locked],
@@ -272,9 +281,12 @@ function createVoiceRooms({ account, body, db, service, level }) {
     }
     if (action === 'chat' || action === 'reaction') {
       const text = typeof message === 'string' ? message.trim() : '';
-      if (!text || text.length > 300) return reply(400, { error: 'Mesaj 1–300 karakter olmalı.' });
+      if (!text || text.length > perks.chatLimit)
+        return reply(400,{error:'Mesaj 1–'+perks.chatLimit+' karakter olmalı.'});
       const reaction = action === 'reaction';
-      if (reaction && !reactions.has(text)) return reply(400,{error:'Bu emoji kullanılamıyor.'});
+      const selectedEffect = effect || 'normal';
+      if (reaction && (!perks.reactions.includes(text) || !perks.effects.some(item=>item.key===selectedEffect)))
+        return reply(403,{error:'Bu emoji veya efekt seviyende henüz açılmadı.'});
       const now = Date.now();
       const last = state.chatTimes.get(self.identity) || 0;
       if (now - last < 1200) return reply(429, { error: 'Tekrar yazmadan önce biraz bekle.' });
@@ -282,10 +294,7 @@ function createVoiceRooms({ account, body, db, service, level }) {
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      let memberLevel = admin ? 180 : 0;
-      let badge;
-      try { const metadata=JSON.parse(self.metadata || '{}'); memberLevel=metadata.level ?? memberLevel; badge=metadata.badge; } catch {}
-      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, text, ...(reaction ? {reaction:true,at:now} : {}) };
+      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect} : {}) };
       state.chat.push(event);
       if (state.chat.length > 50) state.chat.shift();
       return reply(201, event);

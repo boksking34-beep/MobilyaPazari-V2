@@ -18,7 +18,9 @@ let rosterKey = '';
 let seatState = { seats:{}, lockedSeats:[] };
 let selectedSeat = null;
 let roomAudioOn = false;
-const reactionChoices = ['❤️','👏','🔥','😂','😍','🎉','👍','🙌'];
+const basicPerks = {reactions:['❤️','👏','🔥','😂','😍','🎉','👍','🙌'],effects:[{key:'normal',name:'Klasik'}],chatLimit:300};
+let perkKey;
+const knownReactionEffects = new Set(['normal','spark','wave','comet','crown']);
 let appearanceKey;
 let roomNoticeTimer;
 let chairTap = null;
@@ -381,7 +383,7 @@ function applyRoomAudio(room) {
   if (music?.monitor) music.monitor.gain.value = roomAudioOn ? Number(el('volume').value)/100 : 0;
   paintAudioControls(room);
 }
-function floatReaction(emoji) {
+function floatReaction(emoji,effect) {
   const room = connection;
   requestAnimationFrame(()=>{
     if (connection !== room || !room) return;
@@ -389,6 +391,7 @@ function floatReaction(emoji) {
     if (!chair) return;
     const mark = document.createElement('span');
     mark.className='roomReaction';
+    if (knownReactionEffects.has(effect)) mark.dataset.effect=effect;
     mark.setAttribute('aria-hidden','true');
     mark.textContent=emoji;
     chair.append(mark);
@@ -413,9 +416,9 @@ function showChat(messages, forceScroll = false) {
     const message = document.createElement('span');
     message.textContent = event.text;
     if (event.admin) message.classList.add('adminChatText');
-    if (event.reaction && reactionChoices.includes(event.text)) {
+    if (event.reaction) {
       message.classList.add('chatReaction');
-      if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text);
+      if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text,event.effect);
     }
     content.append(name,' ',message);
     row.append(avatar(event.member, event.name), content);
@@ -566,6 +569,7 @@ function disconnected(room, message) {
   connection = null;
   roomAudioOn = false;
   el('emojiTray').hidden = true;
+  paintPerks(basicPerks);
   el('emojiButton').setAttribute('aria-expanded','false');
   document.body.classList.remove('in-room');
   appearanceKey = undefined;
@@ -668,6 +672,7 @@ async function refresh() {
       const state = await action('state');
       if (connection !== room) return;
       seatState = state;
+      paintPerks(state.perks || basicPerks);
       showChat(state.chat || []);
       requested = state.requested;
       el('requestCount').textContent = 'Mikrofon istekleri · ' + state.requests.length;
@@ -724,15 +729,27 @@ el('emojiButton').onclick = () => {
   emojiTray.hidden = !emojiTray.hidden;
   el('emojiButton').setAttribute('aria-expanded',String(!emojiTray.hidden));
 };
-emojiTray.replaceChildren(...reactionChoices.map(emoji => button(emoji, async () => {
-  const room = connection;
-  if (!room) return;
-  const event = await api('/voice/control',{action:'reaction',room:room.name,message:emoji});
-  if (room !== connection) return;
-  emojiTray.hidden = true;
-  el('emojiButton').setAttribute('aria-expanded','false');
-  showChat([event],true);
-})));
+function paintPerks(perks) {
+  const key=JSON.stringify(perks);
+  if (key===perkKey) return;
+  perkKey=key;
+  el('chatInput').maxLength=perks.chatLimit;
+  const select=el('reactionEffect');
+  const selected=select.value;
+  select.replaceChildren(...perks.effects.map(effect=>new Option(effect.name,effect.key)));
+  if (perks.effects.some(effect=>effect.key===selected)) select.value=selected;
+  el('reactionEffectField').hidden=perks.effects.length<=1;
+  el('emojiChoices').replaceChildren(...perks.reactions.map(emoji=>button(emoji,async()=>{
+    const room=connection;
+    if(!room)return;
+    const event=await api('/voice/control',{action:'reaction',room:room.name,message:emoji,effect:select.value});
+    if(room!==connection)return;
+    emojiTray.hidden=true;
+    el('emojiButton').setAttribute('aria-expanded','false');
+    showChat([event],true);
+  })));
+}
+paintPerks(basicPerks);
 el('chatForm').onsubmit = async event => {
   event.preventDefault();
   const room = connection;

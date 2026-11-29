@@ -152,6 +152,14 @@
         };
         section.append(label,button,status);
       }
+      const milestones = element('details');
+      milestones.append(element('summary','Tüm seviye ödülleri'));
+      const list = element('ul');
+      for (const [required,reward] of Object.entries(data.rewards)) {
+        list.append(element('li','Lv. '+required+' · '+reward+(data.level>=Number(required)?' ✓':'')));
+      }
+      milestones.append(list);
+      section.append(milestones);
       section.hidden = false;
     } catch {}
   }

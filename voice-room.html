@@ -162,6 +162,16 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 :is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="galaxy"]{background:linear-gradient(120deg,#222960,#884380);color:#f4efff}
 :is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="imperial"]{background:linear-gradient(120deg,#6c4016,#9a6621,#67391f);color:#fff9d7}
 :is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="violet"]{background:#512b83;color:#efe2ff}:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="gold"]{background:#79531c;color:#fff0c6}
+#emojiChoices{justify-content:flex-end}
+#reactionEffectField{margin:0 0 5px;text-align:right;font-size:12px}
+#reactionEffect{color:inherit;background:#322344;border:1px solid var(--border);border-radius:6px;padding:4px}
+.roomReaction[data-effect="spark"]{filter:drop-shadow(0 0 8px #ffb346);font-size:30px}
+.roomReaction[data-effect="spark"]::after{content:'✦';color:#ffe092;font-size:15px}
+.roomReaction[data-effect="wave"]{filter:drop-shadow(0 0 10px #83eaff);border:2px solid #a9eff9;border-radius:50%;background:#1e859966;padding:5px}
+.roomReaction[data-effect="comet"]{filter:drop-shadow(0 0 12px #b093ff);font-size:35px}
+.roomReaction[data-effect="comet"]::after{content:'☄';color:#dbc8ff;font-size:18px}
+.roomReaction[data-effect="crown"]{filter:drop-shadow(0 0 13px #ffcf56);font-size:36px}
+.roomReaction[data-effect="crown"]::after{content:'♛';color:#ffe28f;font-size:20px}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -239,7 +249,10 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <input id="chatInput" type="text" placeholder="Mesaj yaz…" aria-label="Oda mesajı" maxlength="300" autocomplete="off" required>
 <button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button><button id="emojiButton" type="button" aria-label="Emoji gönder" aria-expanded="false" aria-controls="emojiTray">😊</button>
 </form>
-<div id="emojiTray" class="actions" hidden aria-label="Oda emojileri"></div>
+<div id="emojiTray" hidden aria-label="Oda emojileri">
+<label id="reactionEffectField" hidden>Tepki efekti <select id="reactionEffect"></select></label>
+<div id="emojiChoices" class="actions"></div>
+</div>
 </div>
 <div id="tracks" hidden></div>
 </section>
