@@ -82,3 +82,19 @@ CREATE TABLE IF NOT EXISTS broadcaster_guild_requests (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(guild_id,user_id)
 );
+
+CREATE TABLE IF NOT EXISTS broadcaster_guild_applications (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  emblem text NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS broadcaster_guild_pending_idx
+  ON broadcaster_guild_applications(user_id) WHERE status='pending';
+CREATE TABLE IF NOT EXISTS broadcaster_name_styles (
+  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  emoji text,
+  show_guild boolean NOT NULL
+);

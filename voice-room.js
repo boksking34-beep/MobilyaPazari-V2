@@ -181,6 +181,7 @@ function render(room) {
   el('musicPanel').hidden = !owner;
   el('requestsPanel').hidden = !canManage;
   el('roomSettings').hidden = !owner;
+  el('guildApplication').hidden = !owner;
   el('seatInvite').hidden = !seatState.invited || Boolean(canSpeak);
   el('adminClose').hidden = !admin || owner;
   el('unlockRoom').hidden = !seatState.locked;

@@ -32,6 +32,14 @@ async function quotaMembers(db,id,dates) {
   return result.rows;
 }
 
+async function broadcasterName(db, id, name) {
+  const {rows:[style]}=await db.query(`SELECT s.emoji,s.show_guild,g.emblem
+    FROM broadcaster_name_styles s
+    LEFT JOIN broadcaster_guild_members m ON m.user_id=s.user_id
+    LEFT JOIN broadcaster_guilds g ON g.id=m.guild_id WHERE s.user_id=$1`,[id]);
+  return [style?.emoji,style?.show_guild && style.emblem,name].filter(Boolean).join(' ');
+}
+
 function createBroadcasters({db,account,body,initialize}) {
   return async function handle(req,reply) {
     const user=await account(req);
@@ -70,8 +78,16 @@ function createBroadcasters({db,account,body,initialize}) {
         FROM broadcaster_guild_requests r JOIN users u ON u.id=r.user_id
         WHERE r.guild_id=$1 AND NOT u.blocked AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=u.id)
         ORDER BY r.created_at LIMIT 100`,[guild.id])).rows : [];
+      const [application,applications,style]=await Promise.all([
+        db.query('SELECT name,status FROM broadcaster_guild_applications WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1',[user.id]),
+        admin ? db.query(`SELECT a.id,a.name,a.emblem,u.public_id,
+          COALESCE(u.username,'uye'||u.public_id::text) AS applicant
+          FROM broadcaster_guild_applications a JOIN users u ON u.id=a.user_id
+          WHERE a.status='pending' ORDER BY a.created_at LIMIT 100`) : {rows:[]},
+        db.query('SELECT emoji,show_guild FROM broadcaster_name_styles WHERE user_id=$1',[user.id]),
+      ]);
       return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild}:null,
-        members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
+        application:application.rows[0],applications:applications.rows,style:style.rows[0],members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return reply(403,{error:'İşleme izin verilmiyor.'});
     const b=await body(req)||{};
@@ -124,10 +140,42 @@ function createBroadcasters({db,account,body,initialize}) {
     if(b.action==='create'){
       const name=typeof b.name==='string'?b.name.trim():'';
       if(name.length<3||name.length>32||!emblems.has(b.emblem))return reply(400,{error:'3–32 karakterli ad ve bir simge seç.'});
-      await db.query(`WITH new_guild AS (INSERT INTO broadcaster_guilds(id,owner_id,name,emblem)
-        VALUES($1,$2,$3,$4) RETURNING id)
-        INSERT INTO broadcaster_guild_members(user_id,guild_id) SELECT $2,id FROM new_guild`,[randomUUID(),user.id,name,b.emblem]);
-      return reply(201,{ok:true});
+      const result=await db.query(`INSERT INTO broadcaster_guild_applications(id,user_id,name,emblem)
+        SELECT $1,$2,$3,$4 WHERE NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=$2)
+        AND NOT EXISTS(SELECT 1 FROM broadcaster_guilds WHERE owner_id=$2 OR lower(name)=lower($3))
+        ON CONFLICT DO NOTHING RETURNING id`,[randomUUID(),user.id,name,b.emblem]);
+      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Bekleyen başvurun, lonca üyeliğin veya aynı adda bir lonca olabilir.'});
+    }
+    if(['approve-application','reject-application'].includes(b.action)){
+      if(user.role!=='admin')return reply(403,{error:'Yönetim yetkisi gerekli.'});
+      if(!guildId.test(b.id||''))return reply(400,{error:'Geçersiz başvuru.'});
+      if(b.action==='reject-application'){
+        const result=await db.query("UPDATE broadcaster_guild_applications SET status='rejected' WHERE id=$1 AND status='pending'",[b.id]);
+        return result.rowCount?reply(200,{ok:true}):reply(409,{error:'Başvuru artık beklemede değil.'});
+      }
+      try{
+        const result=await db.query(`WITH accepted AS (
+          UPDATE broadcaster_guild_applications a SET status='approved'
+          FROM users u WHERE a.id=$1 AND a.status='pending' AND u.id=a.user_id AND NOT u.blocked
+          AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=a.user_id)
+          AND NOT EXISTS(SELECT 1 FROM broadcaster_guilds WHERE owner_id=a.user_id)
+          RETURNING a.id,a.user_id,a.name,a.emblem
+        ), new_guild AS (
+          INSERT INTO broadcaster_guilds(id,owner_id,name,emblem)
+          SELECT id,user_id,name,emblem FROM accepted RETURNING id,owner_id
+        )
+        INSERT INTO broadcaster_guild_members(user_id,guild_id) SELECT owner_id,id FROM new_guild`,[b.id]);
+        return result.rowCount?reply(200,{ok:true}):reply(409,{error:'Başvuru artık onaylanamıyor. Üyelik ve hesap durumunu kontrol et.'});
+      }catch(error){
+        if(error.code!=='23505')throw error;
+        return reply(409,{error:'Lonca adı kullanımda veya başvuran başka bir loncaya katılmış.'});
+      }
+    }
+    if(b.action==='name-style'){
+      if((b.emoji!==''&&!emblems.has(b.emoji))||typeof b.showGuild!=='boolean')return reply(400,{error:'Geçerli bir yayıncı simgesi seç.'});
+      await db.query(`INSERT INTO broadcaster_name_styles(user_id,emoji,show_guild) VALUES($1,$2,$3)
+        ON CONFLICT(user_id) DO UPDATE SET emoji=EXCLUDED.emoji,show_guild=EXCLUDED.show_guild`,[user.id,b.emoji||null,b.showGuild]);
+      return reply(200,{ok:true});
     }
     if(b.action==='invite'){
       const publicId=String(b.publicId||'').trim();
@@ -157,4 +205,4 @@ function createBroadcasters({db,account,body,initialize}) {
     return reply(400,{error:'Geçersiz işlem.'});
   };
 }
-module.exports={createBroadcasters};
+module.exports={createBroadcasters,broadcasterName};

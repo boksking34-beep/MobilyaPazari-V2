@@ -9,7 +9,7 @@ const seatLimit = 20;
 const { voicePerks } = require('./gift-levels');
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level, vipFor }) {
+function createVoiceRooms({ account, body, db, service, level, vipFor, displayName }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
@@ -173,7 +173,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor }) {
       if (!profile) return reply(403, { error: 'Üye girişi gerekli.' });
       const progress = await level(user.id,{admin}).catch(()=>null);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: String(user.id), name: admin ? 'ARAS' : profile.name, ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge}),
+        identity: String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge}),
       });
       token.addGrant({
         room, roomJoin: true, canSubscribe: true, canPublish: isOwner,

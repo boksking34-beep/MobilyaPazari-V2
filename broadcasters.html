@@ -17,17 +17,22 @@ progress{width:100%;accent-color:#cf9cfa}li{margin:5px 0}li button{margin:3px}p{
 <section><h2>Dönemlik hediye kotası</h2><strong id="score"></strong><progress id="goal" aria-label="Dönem kotası ilerlemesi"></progress>
 <p id="quotaDates"></p><p>Jetonlu hediyeler tam, Yönetim hediyeleri yarı değerinde sayılır. Dönemler İstanbul saatiyle ayın 1’inde ve 16’sında başlar.</p></section>
 <section><h2 id="guildName">Lonca</h2><ul id="members"></ul>
+<p id="applicationStatus" role="status"></p>
 <form id="createGuild" hidden><input id="guildTitle" required minlength="3" maxlength="32" placeholder="Lonca adı" aria-label="Lonca adı">
-<select id="guildEmblem" aria-label="Lonca simgesi"><option>🦁</option><option>🦅</option><option>🐉</option><option>⚡</option><option>💎</option><option>🔥</option></select><button>Lonca kur</button></form>
+<select id="guildEmblem" aria-label="Lonca simgesi"><option>🦁</option><option>🦅</option><option>🐉</option><option>⚡</option><option>💎</option><option>🔥</option></select><button>Başvuru gönder</button></form>
 <form id="joinGuild" hidden><input id="joinCode" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Lonca ID’si" aria-label="Lonca ID’si"><button>Kayıt isteği gönder</button></form>
 <div id="joinRequests" hidden><h3>Kayıt istekleri</h3><ul id="requestRows"></ul></div>
 <form id="inviteMember" hidden><input id="memberId" required inputmode="numeric" pattern="[0-9]{1,10}" placeholder="Üye profil ID’si" aria-label="Üye profil ID’si"><button>Davet gönder</button></form>
 <button id="leaveGuild" type="button" hidden>Loncadan ayrıl</button>
 <div id="invitations" hidden><h3>Lonca davetleri</h3><ul id="invites"></ul></div>
 </section>
+<section><h2>Yayıncı adı</h2>
+<form id="nameStyle"><select id="nameEmoji" aria-label="Yayıncı adı emojisi"><option value="">Emoji yok</option><option>🦁</option><option>🦅</option><option>🐉</option><option>⚡</option><option>💎</option><option>🔥</option></select>
+<label><input id="showGuildLogo" type="checkbox"> Lonca simgesini göster</label><button>Kaydet</button></form></section>
 <section><h2>Dönemlik lonca sıralaması</h2><ol id="ranking"></ol></section>
 <section id="adminGuilds" hidden>
-<h2>Yönetim · Lonca kotaları</h2>
+<h2>Yönetim · Lonca başvuruları</h2><ul id="guildApplications"></ul>
+<h2>Lonca kotaları</h2>
 <form id="searchGuild"><input id="searchCode" list="guildDirectory" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Lonca ID’si" aria-label="Lonca ID’si">
 <datalist id="guildDirectory"></datalist><select id="searchPeriod" aria-label="Kota dönemi"><option value="0">Bu dönem</option><option value="1">Önceki dönem</option></select><button>Listeyi aç</button></form>
 <div id="adminGuildDetail" hidden>
@@ -44,6 +49,7 @@ const format=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1});
 let guild;
 let adminCode;
 let busy=false;
+let styleLoaded=false;
 const notice=text=>{el('status').textContent=text};
 async function api(data,query=''){
  const result=await fetch('/broadcaster'+query,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:undefined);
@@ -70,10 +76,24 @@ async function refresh(){
  el('guildName').textContent=guild?guild.emblem+' '+guild.name+' · ID '+guild.public_id:'Lonca';
  el('members').hidden=!guild;
  if(guild)list('members',data.members.map(m=>row(m.name+' · '+format.format(m.points)+' puan')),'Aktif üye yok.');
- el('createGuild').hidden=Boolean(guild);
+ const pending=data.application?.status==='pending';
+ el('createGuild').hidden=Boolean(guild)||pending;
+ el('applicationStatus').textContent=pending?'“'+data.application.name+'” başvurusu yönetim onayı bekliyor.':
+   data.application?.status==='rejected'?'Son lonca başvurun reddedildi.':'';
+ if(!styleLoaded){
+  el('nameEmoji').value=data.style?.emoji||'';
+  el('showGuildLogo').checked=data.style?.show_guild||false;
+  styleLoaded=true;
+ }
  el('joinGuild').hidden=Boolean(guild);
  el('joinRequests').hidden=!guild?.owner;
  el('adminGuilds').hidden=!data.admin;
+ if(data.admin)list('guildApplications',data.applications.map(application=>{
+  const entry=row(application.emblem+' '+application.name+' · '+application.applicant+' · ID '+application.public_id);
+  entry.append(button('Onayla',()=>act({action:'approve-application',id:application.id},'Başvuru onaylandı ve lonca kuruldu.')),
+    button('Reddet',()=>act({action:'reject-application',id:application.id},'Başvuru reddedildi.')));
+  return entry;
+ }),'Bekleyen lonca başvurusu yok.');
  if(data.admin)el('guildDirectory').replaceChildren(...data.directory.map(team=>new Option(team.name,team.public_id)));
  if(!data.admin){adminCode=null;el('adminGuildDetail').hidden=true;}
  if(guild?.owner)list('requestRows',data.requests.map(request=>{
@@ -143,7 +163,8 @@ async function act(data,message){
  catch(error){notice(error.message)}
  finally{busy=false}
 }
-el('createGuild').onsubmit=event=>{event.preventDefault();act({action:'create',name:el('guildTitle').value,emblem:el('guildEmblem').value},'Lonca kuruldu.')};
+el('createGuild').onsubmit=event=>{event.preventDefault();act({action:'create',name:el('guildTitle').value,emblem:el('guildEmblem').value},'Başvuru yönetim onayına gönderildi.')};
+el('nameStyle').onsubmit=event=>{event.preventDefault();act({action:'name-style',emoji:el('nameEmoji').value,showGuild:el('showGuildLogo').checked},'Yayıncı adı ayarları kaydedildi. Yeni oda veya yayın oturumunda görünür.')};
 el('inviteMember').onsubmit=event=>{event.preventDefault();act({action:'invite',publicId:el('memberId').value},'Davet gönderildi.')};
 el('leaveGuild').onclick=()=>{if(guild&&confirm('Loncadan ayrılsın mı?'))act({action:'leave',guild:guild.id},'Loncadan ayrıldın.')};
 refresh().catch(error=>notice(error.message));
