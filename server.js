@@ -37,13 +37,14 @@ async function liveSignal(req,url,reply){const u=await account(req);if(u?.role!=
 const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { createLiveGifts } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
-const liveGiftScript = fs.readFileSync(path.join(__dirname, 'live-gift-client.js'));
+const liveGiftScripts = Object.fromEntries(['live-gift-client.js','live-gift-models.js','live-gift-announcements.js']
+  .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
 const liveGuests = createGuestHandler({account, body, service:liveKitRoomService});
 const liveRoomPage = fs.readFileSync(path.join(__dirname, 'live-room.html'), 'utf8');
 setInterval(() => liveGuests.sweep().catch(() => {}), 5000).unref();
-http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='GET'&&url==='/live-gift-client.js'){
+http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='GET'&&Object.hasOwn(liveGiftScripts,url)){
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
-  return res.end(liveGiftScript);
+  return res.end(liveGiftScripts[url]);
 }if(url==='/live-gifts'||url.startsWith('/live-gifts/')){
   try{return await liveGifts(req,url,reply)}
   catch{return reply(503,{error:'Hediye işlemi tamamlanamadı. Tekrar deneyin.'})}

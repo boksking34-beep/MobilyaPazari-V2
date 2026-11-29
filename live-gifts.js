@@ -22,6 +22,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
   let initialized;
   const sending = new Set();
   const cooldowns = new Map();
+  const announcements = [];
 
   function initialize() {
     if (!initialized) initialized = db.query(schema).catch(error => { initialized = null; throw error; });
@@ -29,6 +30,11 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
   }
 
   return async function liveGifts(req, pathname, reply) {
+    if (pathname === '/live-gifts/announcements') {
+      if (req.method !== 'GET') return reply(405, { error: 'Geçersiz işlem' });
+      const cutoff = Date.now() - 60_000;
+      return reply(200, announcements.filter(item => item.at > cutoff));
+    }
     if (req.method !== 'GET' && req.method !== 'POST') return reply(405, { error: 'Geçersiz işlem' });
     if (req.method === 'POST' && req.headers.origin !== origin) return reply(403, { error: 'Geçersiz kaynak' });
     const user = await account(req);
@@ -117,6 +123,11 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           event = { id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
           await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
         });
+        announcements.push({
+          id: event.id, gift: event.gift, sender: event.sender,
+          recipient: (host.name || 'Yayıncı').slice(0, 80), at: Date.now(),
+        });
+        if (announcements.length > 64) announcements.shift();
         const until = Date.now() + (result.cost === 0 ? 10_000 : 1500);
         cooldowns.set(user.id, until);
         setTimeout(() => { if (cooldowns.get(user.id) === until) cooldowns.delete(user.id); }, until - Date.now()).unref();
