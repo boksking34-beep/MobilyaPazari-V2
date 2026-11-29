@@ -91,6 +91,9 @@ const {createMemberSocial}=require('./member-social');
 const memberSocial=createMemberSocial({db,account,body,initializeWallet:liveGifts.initialize});
 memberSocial.prepareVip().catch(error=>console.error('VIP migration:',error.code||error.message));
 const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService,level:liveGifts.level,vipFor:memberSocial.vipFor});
+const {createBroadcasters}=require('./broadcasters');
+const broadcasters=createBroadcasters({db,account,body,initialize:liveGifts.initialize});
+const broadcasterPage=fs.readFileSync(path.join(__dirname,'broadcasters.html'));
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'));
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));
@@ -127,7 +130,16 @@ async function onlineMembers(){
   return rows;
 }
 
-http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='GET'&&url==='/sesli-odalar'){
+http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='GET'&&url==='/yayinci'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  return res.end(broadcasterPage);
+}if(url==='/broadcaster'){
+  try{return await broadcasters(req,reply)}
+  catch(error){
+    if(error.code==='23505')return reply(409,{error:'Bu lonca adı kullanılıyor veya zaten bir loncadasın.'});
+    return reply(503,{error:'Yayıncı işlemi tamamlanamadı.'});
+  }
+}if(req.method==='GET'&&url==='/sesli-odalar'){
   res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});

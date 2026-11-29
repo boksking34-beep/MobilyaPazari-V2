@@ -43,3 +43,29 @@ ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS gift_xp integer CHECK (gift_xp 
 ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS uses_level_curve boolean NOT NULL DEFAULT false;
 
 ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS uses_hard_curve boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS broadcaster_guilds (
+  id uuid PRIMARY KEY,
+  owner_id uuid NOT NULL REFERENCES users(id),
+  name text NOT NULL,
+  emblem text NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS broadcaster_guild_name_idx ON broadcaster_guilds(lower(name));
+CREATE TABLE IF NOT EXISTS broadcaster_guild_members (
+  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  guild_id uuid NOT NULL REFERENCES broadcaster_guilds(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS broadcaster_guild_invites (
+  guild_id uuid REFERENCES broadcaster_guilds(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY(guild_id,user_id)
+);
+CREATE TABLE IF NOT EXISTS broadcaster_quota (
+  gift_id uuid PRIMARY KEY REFERENCES gift_ledger(id) ON DELETE CASCADE,
+  recipient uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  guild_id uuid REFERENCES broadcaster_guilds(id) ON DELETE SET NULL,
+  points numeric(12,1) NOT NULL CHECK(points>0),
+  quota_day date NOT NULL DEFAULT ((now() AT TIME ZONE 'Europe/Istanbul')::date)
+);
+CREATE INDEX IF NOT EXISTS broadcaster_quota_recipient_day_idx ON broadcaster_quota(recipient,quota_day);
+CREATE INDEX IF NOT EXISTS broadcaster_quota_guild_day_idx ON broadcaster_quota(guild_id,quota_day);

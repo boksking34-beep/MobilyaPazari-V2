@@ -166,9 +166,15 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         }
 
         let event;
-        const result = await spend(db, user, b.gift, async ({ id, xp }, transaction) => {
+        const result = await spend(db, user, b.gift, async ({ id, xp, cost }, transaction) => {
           const progress = await readLevel(transaction,user.id,{admin});
           event = { progress, id, xp, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
+          const publisherId=voiceRoom ? (recipient===host||recipient.permission?.canPublish ? recipient.identity : null) : host.identity.slice(5);
+          const quota=admin ? gifts[b.gift]/2 : cost;
+          if (publisherId && quota>0) {
+            await transaction.query(`INSERT INTO broadcaster_quota(gift_id,recipient,points,guild_id)
+              VALUES($1,$2,$3,(SELECT guild_id FROM broadcaster_guild_members WHERE user_id=$2))`,[id,publisherId,quota]);
+          }
           if (voiceRoom) {
             event.recipient = (recipient.name || 'Üye').slice(0,80);
             event.recipientId = recipient.identity;

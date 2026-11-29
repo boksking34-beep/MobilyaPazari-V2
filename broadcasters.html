@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yayıncı paneli · AlSat360</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;color:#f5edf9;background:#140e1d;font:15px/1.5 system-ui}
+main{max-width:750px;margin:auto;padding:16px}
+a{color:#dbbafa}h1{font-size:24px}h2{font-size:18px;margin:0 0 8px}
+section{padding:14px;margin:12px 0;border:1px solid #72518170;border-radius:16px;background:#251933}
+input,select,button{font:inherit;color:inherit;background:#3e2853;border:1px solid #84649c;border-radius:8px;padding:8px;max-width:100%}
+button{cursor:pointer}button:disabled{opacity:.5}form{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+progress{width:100%;accent-color:#cf9cfa}li{margin:5px 0}li button{margin:3px}p{margin:6px 0}
+</style></head>
+<body><main><a href="/">← AlSat360 ana sayfa</a><h1>Yayıncı paneli ve loncalar</h1>
+<p id="status" role="status"></p>
+<div id="panel" hidden>
+<section><h2>Günlük hediye hedefi</h2><strong id="score"></strong><progress id="goal" aria-label="Günlük hedef ilerlemesi"></progress>
+<p id="week"></p><p>Jetonlu hediyeler tam değerinde, Yönetim hediyeleri yarı değerinde sayılır. Hedef İstanbul saatiyle gece yarısı yenilenir.</p></section>
+<section><h2 id="guildName">Lonca</h2><ul id="members"></ul>
+<form id="createGuild" hidden><input id="guildTitle" required minlength="3" maxlength="32" placeholder="Lonca adı" aria-label="Lonca adı">
+<select id="guildEmblem" aria-label="Lonca simgesi"><option>🦁</option><option>🦅</option><option>🐉</option><option>⚡</option><option>💎</option><option>🔥</option></select><button>Lonca kur</button></form>
+<form id="inviteMember" hidden><input id="memberId" required inputmode="numeric" pattern="[0-9]{1,10}" placeholder="Üye profil ID’si" aria-label="Üye profil ID’si"><button>Davet gönder</button></form>
+<button id="leaveGuild" type="button" hidden>Loncadan ayrıl</button>
+<div id="invitations" hidden><h3>Lonca davetleri</h3><ul id="invites"></ul></div>
+</section>
+<section><h2>Haftalık lonca sıralaması</h2><ol id="ranking"></ol></section>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const format=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1});
+let guild;
+let busy=false;
+const notice=text=>{el('status').textContent=text};
+async function api(data){
+ const result=await fetch('/broadcaster',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:undefined);
+ const value=await result.json();
+ if(!result.ok)throw Error(value.error||'İşlem tamamlanamadı.');
+ return value;
+}
+function row(text){
+ const node=document.createElement('li');node.textContent=text;return node;
+}
+function button(label,action){
+ const node=document.createElement('button');node.type='button';node.textContent=label;node.onclick=action;return node;
+}
+function list(id,values,empty){
+ el(id).replaceChildren(...(values.length?values:[row(empty)]));
+}
+async function refresh(){
+ const data=await api();
+ guild=data.guild;
+ el('panel').hidden=false;
+ el('score').textContent=format.format(data.today)+' / '+format.format(data.goal)+' puan'+(Number(data.today)>=data.goal?' · Hedef tamamlandı':'');
+ el('goal').max=data.goal;el('goal').value=Math.min(data.goal,Number(data.today));
+ el('week').textContent='Bu hafta · '+format.format(data.week)+' puan';
+ el('guildName').textContent=guild?guild.emblem+' '+guild.name:'Lonca';
+ el('members').hidden=!guild;
+ if(guild)list('members',data.members.map(m=>row(m.name+' · '+format.format(m.points)+' puan')),'Aktif üye yok.');
+ el('createGuild').hidden=Boolean(guild);
+ el('inviteMember').hidden=!guild?.owner;
+ el('leaveGuild').hidden=!guild||guild.owner;
+ el('invitations').hidden=Boolean(guild)||!data.invites.length;
+ list('invites',data.invites.map(invite=>{
+   const entry=row(invite.emblem+' '+invite.name+' ');
+   entry.append(button('Kabul et',()=>act({action:'accept',guild:invite.id},'Loncaya katıldın.')),
+     button('Reddet',()=>act({action:'decline',guild:invite.id},'Davet reddedildi.')));
+   return entry;
+ }),'Lonca daveti yok.');
+ list('ranking',data.ranking.map(team=>row(team.emblem+' '+team.name+' · '+format.format(team.points)+' puan')),'Henüz lonca yok.');
+}
+async function act(data,message){
+ if(busy)return;
+ busy=true;
+ try{await api(data);await refresh();notice(message)}
+ catch(error){notice(error.message)}
+ finally{busy=false}
+}
+el('createGuild').onsubmit=event=>{event.preventDefault();act({action:'create',name:el('guildTitle').value,emblem:el('guildEmblem').value},'Lonca kuruldu.')};
+el('inviteMember').onsubmit=event=>{event.preventDefault();act({action:'invite',publicId:el('memberId').value},'Davet gönderildi.')};
+el('leaveGuild').onclick=()=>{if(guild&&confirm('Loncadan ayrılsın mı?'))act({action:'leave',guild:guild.id},'Loncadan ayrıldın.')};
+refresh().catch(error=>notice(error.message));
+setInterval(()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})},10000);
+</script></body></html>
