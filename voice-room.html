@@ -92,6 +92,30 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 .chair{touch-action:manipulation}
 #seatActions:not(:empty),#memberTools:not([hidden]){margin:6px 0;padding:8px;border:1px solid #d8b7f072;border-radius:13px;background:linear-gradient(125deg,#ae7dd433,#705a9d22);box-shadow:inset 0 0 10px #d4baf320;backdrop-filter:blur(7px)}
 #seatActions button,#memberTools button{background:#b98be42b;border-color:#e0b8f477;font-size:12px}
+
+/* Compact room controls keep the seating area as the focal point. */
+#room{border-color:#c59df228;background:linear-gradient(180deg,#160c21a6,#190e23d9 54%,#160d20f5),url('/voice-lounge.webp') center top/100% auto no-repeat,#160d20}
+.stage:not([data-background]),.stage[data-background="lounge"]{background:transparent}
+#roomName{font-size:clamp(14px,3.9vw,20px);font-weight:650}
+#seatCount{border:0;background:#c59df218;color:#e8d8f1;padding:3px 6px}
+#roomMenu>summary{background:#c59df218;border-color:#c59df231}
+.roomMenuPanel{background:#23162de8;backdrop-filter:blur(12px);border-color:#c59df23a}
+.room-tools{padding:0 10px}
+#seatActions:not(:empty),#memberTools:not([hidden]){margin:2px 0 4px;padding:4px 6px;border-color:#c59df230;background:#c59df216;box-shadow:none}
+#seatActions button,#memberTools button{padding:5px 8px;min-height:36px;background:#c59df216;border-color:#c59df23a}
+#listenerStrip{width:auto;max-width:calc(100% - 20px);min-height:36px;margin:2px 10px;padding:3px 8px;gap:7px;border-color:transparent;background:#bca6e616;box-shadow:none;font-weight:550}
+#listenerFaces .avatar{width:22px;height:22px;box-shadow:none}
+#roomChat{margin:0 10px 4px;padding:4px 0 0;border:0;border-radius:0;background:none}
+#roomChat h3{font-size:12px;font-weight:650;color:#dbcbe6}
+#chatLog{min-height:0;max-height:128px;margin:3px 0}
+#chatLog li{margin:2px 0;padding:3px 4px;background:transparent}#chatLog .avatar{width:20px;height:20px}
+#chatForm{padding-top:3px;border-color:#c59df21c}
+#chatInput{padding:6px 8px;background:#c59df214;border-color:#c59df232}
+#chatForm button,.controls button{min-height:40px;padding:5px 8px;background:#c59df21a;border-color:#c59df235}
+#chatForm #giftButton{background:#d59b4922;border-color:#d59b4955}
+.controls{padding:4px 8px max(4px,env(safe-area-inset-bottom));background:#21162ac9;backdrop-filter:blur(9px);border-top-color:#c59df225}
+.controls #mic,.controls #request{background:#a275db35;border-color:#c69eeb62}
+.controls #leave{background:#db718b22;border-color:#db718b44}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
