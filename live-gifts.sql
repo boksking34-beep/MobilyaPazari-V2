@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS gift_wallets (
+ user_id uuid PRIMARY KEY REFERENCES users(id),
+ balance bigint NOT NULL DEFAULT 0 CHECK (balance >= 0)
+);
+CREATE TABLE IF NOT EXISTS gift_topups (
+ id uuid PRIMARY KEY,
+ user_id uuid NOT NULL REFERENCES users(id),
+ coins integer NOT NULL CHECK (coins IN (100,500,1000,2500,5000)),
+ amount_kurus integer GENERATED ALWAYS AS (coins * 50) STORED,
+ payment_reference text NOT NULL UNIQUE CHECK (length(payment_reference) BETWEEN 4 AND 100),
+ receipt text CHECK (length(receipt) <= 2000000),
+ status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ reviewed_at timestamptz,
+ reviewed_by uuid REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS gift_ledger (
+ id uuid PRIMARY KEY,
+ user_id uuid NOT NULL REFERENCES users(id),
+ delta bigint NOT NULL,
+ reason text NOT NULL CHECK (reason IN ('topup','gift','admin_adjustment','admin_gift')),
+ actor_id uuid NOT NULL REFERENCES users(id),
+ topup_id uuid UNIQUE REFERENCES gift_topups(id),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
