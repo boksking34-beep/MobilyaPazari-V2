@@ -6,6 +6,7 @@ const { AccessToken, TrackSource } = require('livekit-server-sdk');
 
 const roomPattern = /^voice-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const seatLimit = 20;
+const reactions = new Set(['❤️','👏','🔥','😂','😍','🎉','👍','🙌']);
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
 function createVoiceRooms({ account, body, db, service }) {
@@ -268,9 +269,11 @@ function createVoiceRooms({ account, body, db, service }) {
       state.invitations.delete(id);
       return reply(200,{ok:true});
     }
-    if (action === 'chat') {
+    if (action === 'chat' || action === 'reaction') {
       const text = typeof message === 'string' ? message.trim() : '';
       if (!text || text.length > 300) return reply(400, { error: 'Mesaj 1–300 karakter olmalı.' });
+      const reaction = action === 'reaction';
+      if (reaction && !reactions.has(text)) return reply(400,{error:'Bu emoji kullanılamıyor.'});
       const now = Date.now();
       const last = state.chatTimes.get(self.identity) || 0;
       if (now - last < 1200) return reply(429, { error: 'Tekrar yazmadan önce biraz bekle.' });
@@ -278,7 +281,7 @@ function createVoiceRooms({ account, body, db, service }) {
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      const event = { id: randomUUID(), member: self.identity, name: self.name || 'Üye', admin, text };
+      const event = { id: randomUUID(), member: self.identity, name: self.name || 'Üye', admin, text, ...(reaction ? {reaction:true,at:now} : {}) };
       state.chat.push(event);
       if (state.chat.length > 50) state.chat.shift();
       return reply(201, event);

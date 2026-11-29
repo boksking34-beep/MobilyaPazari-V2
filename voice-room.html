@@ -130,6 +130,15 @@ body.in-room .controls{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 #roomAvatar,.directoryAvatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid #e3c6fa75;flex:none}
 #roomAppearanceForm{padding:3px 0 10px;border-bottom:1px solid var(--border)}
 #customRoomName{display:block;width:100%;padding:6px 8px;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px}
+.controls .roomIcon{width:42px;min-height:42px;padding:0;display:inline-grid;place-items:center;border-radius:50%}
+.roomIcon svg{width:21px;height:21px}.roomIcon .iconSlash{display:none}.roomIcon[aria-pressed="false"] .iconSlash{display:block}
+.controls .roomIcon[aria-pressed="true"]{background:#ac78e14b;border-color:#d9b5fa85}
+#chatForm #emojiButton{min-width:40px;font-size:17px}
+#emojiTray{justify-content:flex-end;margin:5px 0 1px;padding:4px;border-radius:12px;background:#23132bec}
+#emojiTray button{min-width:34px;min-height:36px;padding:3px;font-size:20px;background:#d3a2f11d}
+.seat-host{position:relative}
+.roomReaction{position:absolute;top:-15px;left:50%;z-index:5;font-size:26px;line-height:1;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 2px 5px #0008)}
+#chatLog .chatReaction{font-size:18px}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -197,15 +206,16 @@ body.in-room .controls{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 <p id="giftNotice" role="status" hidden></p>
 <form id="chatForm">
 <input id="chatInput" type="text" placeholder="Mesaj yaz…" aria-label="Oda mesajı" maxlength="300" autocomplete="off" required>
-<button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button>
+<button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button><button id="emojiButton" type="button" aria-label="Emoji gönder" aria-expanded="false" aria-controls="emojiTray">😊</button>
 </form>
+<div id="emojiTray" class="actions" hidden aria-label="Oda emojileri"></div>
 </div>
 <div class="actions controls">
 <button id="adminClose" type="button" hidden>Yönetim · Odayı kapat</button>
-<button id="mic" hidden>Mikrofonu aç</button>
+<button id="mic" class="roomIcon" type="button" aria-label="Mikrofonu aç" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 18.5V22m-3 0h6"/><path class="iconSlash" d="M3 3l18 18"/></svg></button>
 <button id="request" hidden>Mikrofon iste</button>
 <button id="release" hidden>Koltuğu bırak</button>
-<button id="audio">Sesi aç</button>
+<button id="audio" class="roomIcon" type="button" aria-label="Sesi aç" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="iconSlash" d="M3 3l18 18"/></svg></button>
 <button id="leave">Odadan ayrıl</button>
 </div>
 <div id="tracks" hidden></div>

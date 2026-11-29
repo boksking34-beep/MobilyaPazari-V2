@@ -17,6 +17,8 @@ let selectedMember = null;
 let rosterKey = '';
 let seatState = { seats:{}, lockedSeats:[] };
 let selectedSeat = null;
+let roomAudioOn = false;
+const reactionChoices = ['❤️','👏','🔥','😂','😍','🎉','👍','🙌'];
 let appearanceKey;
 let roomNoticeTimer;
 let chairTap = null;
@@ -140,7 +142,7 @@ function render(room) {
   el('roomName').textContent = profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
   renderAppearance(room, profile);
   el('mic').hidden = !canSpeak;
-  el('mic').textContent = local.isMicrophoneEnabled ? 'Mikrofonu kapat' : 'Mikrofonu aç';
+  paintAudioControls(room);
   el('request').hidden = Boolean(canSpeak);
   el('request').disabled = requested;
   el('request').textContent = requested ? 'İstek gönderildi' : 'Mikrofon iste';
@@ -330,6 +332,38 @@ function avatar(id, name) {
   return avatar;
 }
 
+function paintAudioControls(room) {
+  const micOn = Boolean(room.localParticipant.isMicrophoneEnabled);
+  const mic = el('mic');
+  mic.setAttribute('aria-pressed', String(micOn));
+  mic.setAttribute('aria-label', micOn ? 'Mikrofonu kapat' : 'Mikrofonu aç');
+  mic.title = mic.getAttribute('aria-label');
+  const audio = el('audio');
+  audio.setAttribute('aria-pressed',String(roomAudioOn));
+  audio.setAttribute('aria-label',roomAudioOn ? 'Sesi kapat' : 'Sesi aç');
+  audio.title = audio.getAttribute('aria-label');
+}
+function applyRoomAudio(room) {
+  for (const audio of el('tracks').querySelectorAll('audio')) audio.muted = !roomAudioOn;
+  if (music?.monitor) music.monitor.gain.value = roomAudioOn ? Number(el('volume').value)/100 : 0;
+  paintAudioControls(room);
+}
+function floatReaction(emoji) {
+  const room = connection;
+  requestAnimationFrame(()=>{
+    if (connection !== room || !room) return;
+    const chair = el('room').querySelector('.seat-host');
+    if (!chair) return;
+    const mark = document.createElement('span');
+    mark.className='roomReaction';
+    mark.setAttribute('aria-hidden','true');
+    mark.textContent=emoji;
+    chair.append(mark);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      mark.animate?.([{opacity:0,transform:'translate(-50%,8px) scale(.7)'},{opacity:1,transform:'translate(-50%,-8px)',offset:.23},{opacity:0,transform:'translate(-50%,-43px) scale(1.25)'}],1700);
+    setTimeout(()=>mark.remove(),1700);
+  });
+}
 function showChat(messages, forceScroll = false) {
   const log = el('chatLog');
   if (messages.length) log.querySelector('.chat-empty')?.remove();
@@ -344,7 +378,11 @@ function showChat(messages, forceScroll = false) {
     const content = document.createElement('span');
     const message = document.createElement('span');
     message.textContent = event.text;
-    if (event.admin) message.className = 'adminChatText';
+    if (event.admin) message.classList.add('adminChatText');
+    if (event.reaction && reactionChoices.includes(event.text)) {
+      message.classList.add('chatReaction');
+      if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text);
+    }
     content.append(name, message);
     row.append(avatar(event.member, event.name), content);
     chatSeen.set(event.id, row);
@@ -415,10 +453,12 @@ async function remove(participant) {
 function musicVolume() {
   const volume = Number(el('volume').value) / 100;
   for (const audio of el('tracks').querySelectorAll('audio[data-music]')) audio.volume = volume;
+  if (music?.monitor) music.monitor.gain.value = roomAudioOn ? volume : 0;
 }
 
 function attach(track) {
   const audio = track.attach();
+  audio.muted = !roomAudioOn;
   if (track.source === window.LivekitClient.Track.Source.ScreenShareAudio) audio.dataset.music = '';
   el('tracks').append(audio);
   musicVolume();
@@ -459,14 +499,17 @@ async function playMusic() {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(destination);
-    source.connect(context.destination);
+    const monitor = context.createGain();
+    monitor.gain.value = roomAudioOn ? Number(el('volume').value)/100 : 0;
+    source.connect(monitor);
+    monitor.connect(context.destination);
     track = destination.stream.getAudioTracks()[0];
     await room.localParticipant.publishTrack(track, {
       name: 'oda-muzigi', source: window.LivekitClient.Track.Source.ScreenShareAudio,
       dtx: false, forceStereo: true,
     });
     if (connection !== room) throw Error('Oda bağlantısı kapandı.');
-    music = { context, source, track, room };
+    music = { context, source, track, room, monitor };
     source.onended = () => { if (music?.source === source) stopMusic(); };
     source.start();
     el('stopMusic').disabled = false;
@@ -487,6 +530,9 @@ async function playMusic() {
 function disconnected(room, message) {
   if (connection !== room) return;
   connection = null;
+  roomAudioOn = false;
+  el('emojiTray').hidden = true;
+  el('emojiButton').setAttribute('aria-expanded','false');
   document.body.classList.remove('in-room');
   appearanceKey = undefined;
   el('roomAppearanceForm').reset();
@@ -562,7 +608,7 @@ async function join(name) {
       await room.disconnect();
       throw Error('Oda şu anda kapalı.');
     }
-    await room.startAudio().catch(() => {});
+    if (roomAudioOn) await room.startAudio().catch(() => {});
     el('directory').hidden = true;
     el('open').hidden = true;
     el('room').hidden = false;
@@ -639,6 +685,20 @@ el('listenerStrip').onclick = () => {
 el('acceptInvite').onclick = () => updateRoom('accept-invite',{}).catch(error=>status(error.message));
 el('declineInvite').onclick = () => updateRoom('decline-invite',{}).catch(error=>status(error.message));
 el('giftButton').onclick = openGifts;
+const emojiTray = el('emojiTray');
+el('emojiButton').onclick = () => {
+  emojiTray.hidden = !emojiTray.hidden;
+  el('emojiButton').setAttribute('aria-expanded',String(!emojiTray.hidden));
+};
+emojiTray.replaceChildren(...reactionChoices.map(emoji => button(emoji, async () => {
+  const room = connection;
+  if (!room) return;
+  const event = await api('/voice/control',{action:'reaction',room:room.name,message:emoji});
+  if (room !== connection) return;
+  emojiTray.hidden = true;
+  el('emojiButton').setAttribute('aria-expanded','false');
+  showChat([event],true);
+})));
 el('chatForm').onsubmit = async event => {
   event.preventDefault();
   const room = connection;
@@ -721,7 +781,24 @@ async function toggleMic(room) {
   render(room);
 }
 el('mic').onclick = () => toggleMic(connection).catch(error=>status(error.message));
-el('audio').onclick = () => connection?.startAudio().catch(error => status(error.message));
+el('audio').onclick = async () => {
+  const room = connection;
+  if (!room) return;
+  roomAudioOn = !roomAudioOn;
+  applyRoomAudio(room);
+  if (!roomAudioOn) return;
+  try {
+    await room.startAudio();
+    if (room === connection) applyRoomAudio(room);
+  }
+  catch (error) {
+    if (room === connection) {
+      roomAudioOn = false;
+      applyRoomAudio(room);
+      status(error.message);
+    }
+  }
+};
 el('volume').oninput = musicVolume;
 el('play').onclick = playMusic;
 el('stopMusic').onclick = stopMusic;
