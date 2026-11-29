@@ -223,7 +223,8 @@ function renderGift(event) {
     if (data.admin) await adminOrders();
   }
 
-  el('openGifts').onclick = el('giftManagement').onclick = event => {
+  el('giftManagement').onclick = () => location.assign('/yonetim/odemeler');
+  el('openGifts').onclick = event => {
     if (!dialog.open) {
       opener = event.currentTarget;
       pageScroll = window.scrollY;

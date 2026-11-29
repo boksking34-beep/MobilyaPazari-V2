@@ -71,11 +71,17 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       });
     }
 
-    if (req.method === 'GET' && action === '/admin') {
-      const orders = await db.query(`SELECT t.id,t.user_id,u.public_id,t.coins,t.amount_kurus,t.payment_reference,
-        t.receipt IS NOT NULL AS has_receipt,t.created_at FROM gift_topups t JOIN users u ON u.id=t.user_id
-        WHERE t.status='pending' ORDER BY t.created_at LIMIT 30`);
-      return reply(200, orders.rows);
+    if (req.method === 'GET' && ['/admin','/admin/payments'].includes(action)) {
+      const projection = `SELECT t.id,t.user_id,u.public_id,t.coins,t.amount_kurus,t.payment_reference,
+        t.receipt IS NOT NULL AS has_receipt,t.created_at,t.status,t.reviewed_at
+        FROM gift_topups t JOIN users u ON u.id=t.user_id`;
+      const waiting = () => db.query(projection + " WHERE t.status='pending' ORDER BY t.created_at" +
+        (action === '/admin' ? ' LIMIT 30' : ''));
+      const recent = () => db.query(projection + " WHERE t.status IN ('approved','rejected')" +
+        " ORDER BY t.reviewed_at DESC NULLS LAST, t.created_at DESC LIMIT 30");
+      if (action === '/admin') return reply(200,(await waiting()).rows);
+      const [pending,history] = await Promise.all([waiting(),recent()]);
+      return reply(200,{waiting:pending.rows,recent:history.rows});
     }
 
     if (req.method === 'GET' && action === '/admin/receipt') {

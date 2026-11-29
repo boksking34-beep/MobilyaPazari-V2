@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ödeme onayları · AlSat360</title>
+<style>
+:root{color-scheme:dark;background:#11191b;color:#edf7f3;font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:900px;margin:auto;padding:18px 16px 40px}
+a{color:#91e5ca;text-decoration:none}h1{font-size:clamp(26px,6vw,38px);margin:18px 0 6px}h2{font-size:19px;margin:18px 0 8px}
+p{line-height:1.45;margin:5px 0;color:#c0d2c9}button{font:inherit;padding:9px 12px;border:1px solid #4c6764;border-radius:9px;background:#2c413f;color:#f4fff9;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button.primary{background:#87ddbd;color:#122a21;border-color:#87ddbd;font-weight:700}
+nav,.actions{display:flex;gap:8px;flex-wrap:wrap}nav{margin:16px 0}nav button[aria-pressed="true"]{background:#32624e;border-color:#a4e8ce}
+section{margin:15px 0}article{padding:13px;margin:8px 0;background:#1d2a2b;border:1px solid #3b5452;border-radius:13px;overflow-wrap:anywhere}
+article h3{margin:0 0 6px;font-size:17px}.actions{margin-top:10px}.metadata{font-size:13px}#message{min-height:1.4em;color:#cceccd}
+dialog{width:min(92vw,520px);color:#edf7f3;background:#1d2a2b;border:1px solid #708b85;border-radius:16px}
+dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog img{display:block;max-width:100%;max-height:62vh;object-fit:contain;margin:10px auto}
+code{font-size:14px}
+</style>
+<script src="/payment-admin.js" defer></script>
+</head>
+<body>
+<main>
+<a href="/">← AlSat360</a>
+<h1>Ödeme onayları</h1>
+<p>Gelen havaleyi banka hareketlerinde doğruladıktan sonra onayla.</p>
+<nav aria-label="Ödeme görünümü">
+<button type="button" id="waiting" aria-pressed="true">Bekleyenler</button>
+<button type="button" id="recent" aria-pressed="false">Son kararlar</button>
+<button type="button" id="refresh">Yenile</button>
+</nav>
+<p id="message" role="status"></p>
+<section aria-labelledby="jetonTitle"><h2 id="jetonTitle">Jeton yüklemeleri</h2><div id="jeton"></div></section>
+<section aria-labelledby="boostTitle"><h2 id="boostTitle">İlan öne çıkarmaları</h2><div id="boost"></div></section>
+</main>
+<dialog id="review" aria-labelledby="reviewTitle">
+<h2 id="reviewTitle"></h2><p id="reviewBody"></p>
+<form method="dialog" class="actions">
+<button value="cancel" autofocus>Vazgeç</button><button value="confirm" id="reviewAction"></button>
+</form>
+</dialog>
+<dialog id="receiptDialog" aria-labelledby="receiptTitle">
+<h2 id="receiptTitle">Dekont</h2>
+<img id="receipt" alt="Üyenin yüklediği banka dekontu">
+<form method="dialog"><button>Kapat</button></form>
+</dialog>
+</body>
+</html>
