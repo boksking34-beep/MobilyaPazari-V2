@@ -30,7 +30,7 @@ const roomRewards = {
 };
 function voicePerks(level) {
   return {
-    reactions: reactionPacks.filter(([required])=>level>=required).flatMap(([, ,emoji])=>emoji),
+    reactions: [...reactionPacks.filter(([required])=>level>=required).flatMap(([, ,emoji])=>emoji), ...vipEmojis.slice(0,vipRank(level)).flat()],
     effects: reactionEffects.filter(([required])=>level>=required).map(([,key,name])=>({key,name})),
     chatLimit: chatLimits.filter(([required])=>level>=required).at(-1)?.[1] ?? 300,
   };
@@ -46,6 +46,22 @@ const rewards = Object.freeze({
 const maxLevel = Math.max(...Object.keys(rewards).map(Number));
 const costs = Object.fromEntries(Object.entries(gifts).map(([gift, cost]) => [-cost, gift]));
 costs[0] = 'rose';
+
+const vipThresholds=[10,30,50,70,90,110,140,180];
+const vipRewards=[
+  'Ziyaretçi isimleri · 10 kişilik liste · 24 saat',
+  '25 kişilik ziyaretçi listesi · 3 günlük geçmiş',
+  '40 kişilik ziyaretçi listesi · 7 günlük geçmiş',
+  '60 kişilik ziyaretçi listesi · 14 günlük geçmiş',
+  '75 kişilik ziyaretçi listesi · 21 günlük geçmiş',
+  '100 kişilik ziyaretçi listesi · 30 günlük geçmiş',
+  '150 kişilik ziyaretçi listesi · 60 günlük geçmiş',
+  '200 kişilik ziyaretçi listesi · 90 günlük geçmiş',
+];
+const vipEmojis=[['✨','🤗'],['🥳','😎'],['💎','🌟'],['🦋','🎈'],['🐅','🦁'],['⚡','🔱'],['🌠','🛸'],['🦅','🏅']];
+function vipRank(level) {
+  return vipThresholds.filter(required=>level>=required).length;
+}
 
 function progress(giftCount) {
   const xp = 10 * Number(giftCount || 0);
@@ -90,4 +106,4 @@ async function setBadge(db, userId, badge, admin = false) {
   return { ...before, badge };
 }
 
-module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels, voicePerks };
+module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels, voicePerks, vipRank, vipThresholds, vipRewards, vipEmojis };

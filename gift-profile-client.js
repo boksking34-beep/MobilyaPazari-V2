@@ -164,8 +164,48 @@
       }
       milestones.append(list);
       section.append(milestones);
+      if (own) visitorsPanel(section);
       section.hidden = false;
     } catch {}
   }
-  window.giftProfile = { show, frameAvatar };
+  function recordVisit(target,viewer) {
+    if (!viewer || target===viewer) return;
+    fetch('/member-social/visit',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({target})}).catch(()=>{});
+  }
+  function visitorsPanel(section) {
+    const panel=element('details');
+    panel.append(element('summary','Profil ziyaretçileri ve VIP'));
+    const content=element('div');
+    panel.append(content);
+    panel.ontoggle=async()=>{
+      if(!panel.open)return;
+      content.textContent='Ziyaretçiler yükleniyor…';
+      try {
+        const result=await fetch('/member-social/visitors');
+        const data=await result.json();
+        if(!result.ok)throw Error(data.error);
+        content.replaceChildren(element('p',data.total+' farklı üye profiline baktı.'),
+          element('p',data.rank?'VIP '+data.rank+' · Son '+data.days+' gün':'Ziyaretçi isimleri VIP 1’de açılır.'));
+        const visitors=element('ul');
+        for(const visitor of data.visitors) {
+          const entry=element('li');
+          const link=element('a',visitor.name);
+          link.href='/#profil/'+encodeURIComponent(visitor.id);
+          entry.append(link,' · '+new Date(visitor.last_seen).toLocaleString('tr-TR'));
+          visitors.append(entry);
+        }
+        if(data.rank&&!data.visitors.length)content.append(element('p','Bu dönemde ziyaretçi yok.'));
+        if(visitors.children.length)content.append(visitors);
+        const tiers=element('details');
+        tiers.append(element('summary','VIP seviyeleri'));
+        const rewards=element('ul');
+        for(const tier of data.tiers)rewards.append(element('li','VIP '+tier.vip+' · Lv. '+tier.level+' · '+tier.reward));
+        tiers.append(rewards);
+        content.append(tiers);
+      }catch(error){content.textContent=error.message||'Ziyaretçiler alınamadı.'}
+    };
+    section.append(panel);
+  }
+  window.giftProfile = { show, frameAvatar, recordVisit };
 })();

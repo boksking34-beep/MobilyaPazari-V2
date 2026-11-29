@@ -172,6 +172,11 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .roomReaction[data-effect="comet"]::after{content:'☄';color:#dbc8ff;font-size:18px}
 .roomReaction[data-effect="crown"]{filter:drop-shadow(0 0 13px #ffcf56);font-size:36px}
 .roomReaction[data-effect="crown"]::after{content:'♛';color:#ffe28f;font-size:20px}
+#personCard{width:min(360px,calc(100% - 24px));background:#231630;color:var(--ink);border:1px solid var(--border);border-radius:18px;padding:14px}
+#personCard::backdrop{background:#0c0617ac}#personCard header{display:flex;justify-content:space-between;align-items:center}
+#personProfile{display:flex;align-items:center;gap:8px;padding:12px 0;text-decoration:none}
+#personMessageForm{display:flex;gap:5px;margin-top:8px}#personMessageText{flex:1;min-width:0;padding:6px;border-radius:8px}
+#personFeedback{margin:6px 0 0}#listeners .personOpen{background:none;border:0;padding:0}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -256,6 +261,13 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </div>
 <div id="tracks" hidden></div>
 </section>
+<dialog id="personCard">
+<header><strong>Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
+<a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
+<div class="actions"><button id="personMessage" type="button">Özel mesaj</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<form id="personMessageForm" hidden><input id="personMessageText" placeholder="Özel mesaj yaz…" aria-label="Özel mesaj" maxlength="2000" required><button type="submit">Gönder</button></form>
+<p id="personFeedback" role="status"></p>
+</dialog>
 <dialog id="giftDialog">
 <header><h2>Hediye gönder</h2><form method="dialog"><button aria-label="Hediye menüsünü kapat">✕</button></form></header>
 <p id="giftRecipient"></p><p id="giftBalance"></p><p id="giftError" role="status"></p>

@@ -227,7 +227,14 @@ function render(room) {
       identity.append(name);
       if (isAdminParticipant(participant)) name.classList.add('gold-name');
       nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant));
-      row.append(avatar(participant.identity, name.textContent), identity);
+      const picture = avatar(participant.identity, name.textContent);
+      if (participant !== local) {
+        const open=button('',()=>openPerson(participant,canManage));
+        open.className='personOpen';
+        open.setAttribute('aria-label',name.textContent+' üye kartı');
+        open.append(picture,identity);
+        row.append(open);
+      } else row.append(picture,identity);
       if (owner) row.append(button('Mikrofona davet et', async () => {
         await action('invite',participant.identity);
         status(displayName(participant) + ' mikrofona davet edildi.');
@@ -273,14 +280,17 @@ function seatNode(participant, number, canManage, canUse, owner) {
   let chair;
   const own = participant?.identity === String(user.id);
   const maySit = !participant && (isOwner(connection) || (canUse && !locked));
-  if ((participant && (own || canManage)) || (!participant && (canManage || maySit))) {
+  if (participant || (!participant && (canManage || maySit))) {
     chair = document.createElement('button');
     chair.type = 'button';
     chair.setAttribute('aria-label', number + '. koltuk · ' + name);
     const selected = participant ? selectedMember === participant.identity : number === selectedSeat;
     chair.setAttribute('aria-expanded', String(selected));
     if (selected) row.setAttribute('aria-current','true');
-    chair.onclick = event => tapChair(connection, number, participant, maySit, event.detail === 0);
+    chair.onclick = event => {
+      if (participant && !own) openPerson(participant,canManage,true);
+      else tapChair(connection, number, participant, maySit, event.detail === 0);
+    };
   } else {
     chair = document.createElement('span');
     chair.setAttribute('aria-hidden', 'true');
@@ -309,6 +319,78 @@ function seatNode(participant, number, canManage, canUse, owner) {
   return row;
 }
 
+async function openPerson(participant,canManage,hasSeat=false) {
+  const card=el('personCard');
+  const id=participant.identity;
+  const peer={id,participant};
+  card.peer=peer;
+  const profile=el('personProfile');
+  profile.href='/#profil/'+encodeURIComponent(id);
+  const name=document.createElement('strong');
+  name.textContent=displayName(participant);
+  nameBadges(name,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant));
+  profile.replaceChildren(avatar(id,displayName(participant)),name);
+  const feedback=el('personFeedback');
+  feedback.textContent='';
+  el('personMessageForm').hidden=true;
+  el('personMessageForm').reset();
+  const block=el('personBlock');
+  block.disabled=true;
+  block.textContent='Engelle';
+  el('personMessage').disabled=false;
+  const moderate=el('personModerate');
+  moderate.hidden=!canManage||!hasSeat;
+  moderate.onclick=()=>{
+    card.close();
+    tapChair(connection,0,participant,false,true);
+  };
+  if (!card.open) card.showModal();
+  try {
+    const state=await api('/member-social/block-status',{target:id});
+    if(card.peer!==peer||!card.open)return;
+    applyBlock(state.active);
+    block.onclick=async()=>{
+      block.disabled=true;
+      try {
+        const result=await api('/member-social/block',{target:id,active:!peer.blocked});
+        if(card.peer===peer) {
+          applyBlock(result.active);
+          feedback.textContent=result.active?'Bu üyeyle özel mesajlaşma kapatıldı.':'Engel kaldırıldı.';
+        }
+      } catch(error) { if(card.peer===peer) feedback.textContent=error.message; }
+      finally { if(card.peer===peer) block.disabled=false; }
+    };
+  } catch(error) { if(card.peer===peer) feedback.textContent=error.message; }
+  function applyBlock(active) {
+    peer.blocked=active;
+    block.textContent=active?'Engeli kaldır':'Engelle';
+    block.disabled=false;
+    el('personMessage').disabled=active;
+    if(active)el('personMessageForm').hidden=true;
+  }
+}
+el('personMessage').onclick=()=>{
+  el('personMessageForm').hidden=false;
+  el('personMessageText').focus();
+};
+el('personMessageForm').onsubmit=async event=>{
+  event.preventDefault();
+  const peer=el('personCard').peer;
+  const input=el('personMessageText');
+  const message=input.value.trim();
+  const send=event.currentTarget.querySelector('button');
+  if(!peer||peer.blocked||!message||send.disabled)return;
+  send.disabled=true;
+  try {
+    await api('/dm/send',{peer:peer.id,message});
+    if(el('personCard').peer===peer) {
+      input.value='';
+      el('personMessageForm').hidden=true;
+      el('personFeedback').textContent='Mesaj gönderildi.';
+    }
+  } catch(error) { if(el('personCard').peer===peer)el('personFeedback').textContent=error.message; }
+  finally { send.disabled=false; }
+};
 function clearChairTap() {
   if (chairTap) clearTimeout(chairTap.timer);
   chairTap = null;
@@ -595,6 +677,7 @@ function disconnected(room, message) {
   el('chatForm').reset();
   el('giftNotice').hidden = true;
   if (el('giftDialog').open) el('giftDialog').close();
+  if (el('personCard').open) el('personCard').close();
   el('tracks').replaceChildren();
   el('room').hidden = true;
   el('directory').hidden = false;
