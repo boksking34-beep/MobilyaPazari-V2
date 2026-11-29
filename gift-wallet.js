@@ -1,0 +1,41 @@
+const crypto=require('crypto');
+const packages=new Set([100,500,1000,2500,5000]);
+async function transaction(db,fn){
+ const c=await db.connect();
+ try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result}
+ catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+}
+async function submit(db,user,coins,reference,receipt){
+ if(!user||!packages.has(coins))throw Error('Geçersiz paket');
+ reference=String(reference||'').trim().toUpperCase();
+ if(!/^[A-Z0-9-]{4,100}$/.test(reference))throw Error('Geçersiz işlem numarası');
+ if(receipt!=null&&(typeof receipt!=='string'||receipt.length>2000000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt)))throw Error('Geçersiz dekont');
+ return (await db.query('INSERT INTO gift_topups(id,user_id,coins,payment_reference,receipt) VALUES($1,$2,$3,$4,$5) RETURNING id,status,amount_kurus',[crypto.randomUUID(),user.id,coins,reference,receipt||null])).rows[0];
+}
+async function review(db,actor,id,approve){
+ if(actor?.role!=='admin')throw Error('Yetki yok');
+ return transaction(db,async c=>{
+ const r=(await c.query("UPDATE gift_topups SET status=$2,reviewed_at=now(),reviewed_by=$3 WHERE id=$1 AND status='pending' RETURNING user_id,coins,status",[id,approve?'approved':'rejected',actor.id])).rows[0];
+ if(!r)throw Error('Bekleyen işlem bulunamadı');
+ if(approve){
+ await c.query('INSERT INTO gift_wallets(user_id,balance) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET balance=gift_wallets.balance+EXCLUDED.balance',[r.user_id,r.coins]);
+ await c.query("INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id,topup_id) VALUES($1,$2,$3,'topup',$4,$5)",[crypto.randomUUID(),r.user_id,r.coins,actor.id,id]);
+ }
+ return r.status;
+ });
+}
+const gifts=Object.freeze({rose:5,heart:10,diamond:50,money:100,crown:250,rocket:500,lion:1000,car:2500,jet:5000});
+async function spend(db,user,gift){
+ if(!user||!Object.hasOwn(gifts,gift))throw Error('Geçersiz hediye');
+ return transaction(db,async c=>{
+ const admin=user.role==='admin',cost=admin?0:gifts[gift];
+ if(cost){
+ const r=await c.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2 RETURNING balance',[user.id,cost]);
+ if(!r.rowCount)throw Error('Yetersiz bakiye');
+ }
+ const id=crypto.randomUUID();
+ await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id) VALUES($1,$2,$3,$4,$2)',[id,user.id,-cost,admin?'admin_gift':'gift']);
+ return {id,gift,cost};
+ });
+}
+module.exports={submit,review,spend,gifts};
