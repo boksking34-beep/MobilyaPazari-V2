@@ -267,7 +267,10 @@ function showChat(messages, forceScroll = false) {
     name.textContent = event.name + (event.admin ? ' · Yönetim ' : ' ');
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
-    content.append(name, document.createTextNode(event.text));
+    const message = document.createElement('span');
+    message.textContent = event.text;
+    if (event.admin) message.className = 'adminChatText';
+    content.append(name, message);
     row.append(avatar(event.member, event.name), content);
     chatSeen.set(event.id, row);
     log.append(row);

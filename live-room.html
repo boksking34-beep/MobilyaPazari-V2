@@ -158,7 +158,7 @@ badge.className='giftLevelBadge';
 if(progress.level<10)badge.classList.add('basic');
 if(progress.level>=50&&['emerald','violet','gold'].includes(progress.badge))badge.classList.add(progress.badge);
 badge.textContent='Lv. '+progress.level;label.firstChild.after(' ',badge);
-}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ffd34e';n.append(img,label,msg);
+}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ff828a';n.append(img,label,msg);
 window.giftProfile?.frameAvatar?.(img, progress?.level);
 if (img.parentElement !== n) {
   const portrait = document.createElement('span');
