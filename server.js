@@ -139,6 +139,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
 }if(url==='/broadcaster'){
   try{return await broadcasters(req,reply)}
   catch(error){
+    if(error.constraint==='broadcaster_guild_registration_pkey')return reply(409,{error:'Yayıncı yalnızca ilk kayıt olduğu loncaya üye olabilir.'});
     if(error.code==='23505')return reply(409,{error:'Bu lonca adı kullanılıyor veya zaten bir loncadasın.'});
     return reply(503,{error:'Yayıncı işlemi tamamlanamadı.'});
   }
@@ -160,6 +161,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
 }if(req.method==='GET'&&url==='/level-tiers.css'){
   res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'});
   return res.end(levelTiers);
+}if(req.method==='GET'&&url==='/room-games-client.js'){
+  res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
+  return res.end(fs.readFileSync(path.join(__dirname,'room-games-client.js')));
 }if(req.method==='GET'&&url==='/voice-room.js'){
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
   return res.end(voiceRoomScript);

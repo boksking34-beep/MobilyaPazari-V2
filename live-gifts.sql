@@ -98,3 +98,26 @@ CREATE TABLE IF NOT EXISTS broadcaster_name_styles (
   emoji text,
   show_guild boolean NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS broadcaster_guild_registration (
+  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  guild_id uuid NOT NULL
+);
+INSERT INTO broadcaster_guild_registration(user_id,guild_id)
+SELECT user_id,guild_id FROM broadcaster_guild_members ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE FUNCTION enforce_broadcaster_guild_registration() RETURNS trigger AS $$
+BEGIN
+  INSERT INTO broadcaster_guild_registration(user_id,guild_id) VALUES(NEW.user_id,NEW.guild_id)
+  ON CONFLICT(user_id) DO UPDATE SET guild_id=EXCLUDED.guild_id
+    WHERE broadcaster_guild_registration.guild_id=EXCLUDED.guild_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Yayıncı yalnızca ilk kayıt olduğu loncaya üye olabilir.' USING ERRCODE='23505',
+      CONSTRAINT='broadcaster_guild_registration_pkey';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE OR REPLACE TRIGGER broadcaster_guild_registration_guard
+BEFORE INSERT OR UPDATE ON broadcaster_guild_members
+FOR EACH ROW EXECUTE FUNCTION enforce_broadcaster_guild_registration();

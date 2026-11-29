@@ -1,3 +1,4 @@
+const { playRoomGame } = require('./room-games');
 const { randomUUID, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
@@ -141,7 +142,8 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
     if (req.method !== 'POST' || req.headers.origin !== siteOrigin) {
       return reply(403, { error: 'Bu işleme izin verilmiyor.' });
     }
-    const { action, room, target, message, seat, locked, background, password, title, avatar, cover, effect } = await body(req) || {};
+    const data = await body(req) || {};
+    const { action, room, target, message, seat, locked, background, password, title, avatar, cover, effect } = data;
     if (typeof room !== 'string' || !roomPattern.test(room)) {
       return reply(400, { error: 'Geçersiz oda.' });
     }
@@ -185,6 +187,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
 
     const self = participants.find(participant => participant.identity === String(user.id));
     if (!self) return reply(409, { error: 'Önce odaya bağlan.' });
+    if (action === 'game') return playRoomGame(state, self, isOwner, participants, data, reply);
     reconcileSeats(state, participants, host);
     let memberLevel = admin ? 180 : 0;
     let badge;

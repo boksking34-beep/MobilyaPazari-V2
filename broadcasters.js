@@ -78,16 +78,18 @@ function createBroadcasters({db,account,body,initialize}) {
         FROM broadcaster_guild_requests r JOIN users u ON u.id=r.user_id
         WHERE r.guild_id=$1 AND NOT u.blocked AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=u.id)
         ORDER BY r.created_at LIMIT 100`,[guild.id])).rows : [];
-      const [application,applications,style]=await Promise.all([
+      const [application,applications,style,registration]=await Promise.all([
         db.query('SELECT name,status FROM broadcaster_guild_applications WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1',[user.id]),
         admin ? db.query(`SELECT a.id,a.name,a.emblem,u.public_id,
           COALESCE(u.username,'uye'||u.public_id::text) AS applicant
           FROM broadcaster_guild_applications a JOIN users u ON u.id=a.user_id
           WHERE a.status='pending' ORDER BY a.created_at LIMIT 100`) : {rows:[]},
         db.query('SELECT emoji,show_guild FROM broadcaster_name_styles WHERE user_id=$1',[user.id]),
+        db.query(`SELECT g.public_id,g.name FROM broadcaster_guild_registration r
+          LEFT JOIN broadcaster_guilds g ON g.id=r.guild_id WHERE r.user_id=$1`,[user.id]),
       ]);
       return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild}:null,
-        application:application.rows[0],applications:applications.rows,style:style.rows[0],members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
+        registration:registration.rows[0],application:application.rows[0],applications:applications.rows,style:style.rows[0],members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return reply(403,{error:'İşleme izin verilmiyor.'});
     const b=await body(req)||{};
@@ -97,8 +99,9 @@ function createBroadcasters({db,account,body,initialize}) {
       const result=await db.query(`INSERT INTO broadcaster_guild_requests(guild_id,user_id)
         SELECT id,$2 FROM broadcaster_guilds WHERE public_id=$1
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=$2)
+        AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_registration r WHERE r.user_id=$2 AND r.guild_id<>broadcaster_guilds.id)
         ON CONFLICT DO NOTHING RETURNING guild_id`,[code,user.id]);
-      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Lonca bulunamadı, zaten üyesin veya isteğin bekliyor.'});
+      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'İstek gönderilemedi. Lonca ID’sini ve mevcut lonca kaydını kontrol et.'});
     }
     if(['approve-request','reject-request','admin-add','admin-remove','admin-rename'].includes(b.action)) {
       const admin=user.role==='admin';
@@ -142,6 +145,7 @@ function createBroadcasters({db,account,body,initialize}) {
       if(name.length<3||name.length>32||!emblems.has(b.emblem))return reply(400,{error:'3–32 karakterli ad ve bir simge seç.'});
       const result=await db.query(`INSERT INTO broadcaster_guild_applications(id,user_id,name,emblem)
         SELECT $1,$2,$3,$4 WHERE NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=$2)
+        AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_registration WHERE user_id=$2)
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guilds WHERE owner_id=$2 OR lower(name)=lower($3))
         ON CONFLICT DO NOTHING RETURNING id`,[randomUUID(),user.id,name,b.emblem]);
       return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Bekleyen başvurun, lonca üyeliğin veya aynı adda bir lonca olabilir.'});
@@ -167,7 +171,7 @@ function createBroadcasters({db,account,body,initialize}) {
         INSERT INTO broadcaster_guild_members(user_id,guild_id) SELECT owner_id,id FROM new_guild`,[b.id]);
         return result.rowCount?reply(200,{ok:true}):reply(409,{error:'Başvuru artık onaylanamıyor. Üyelik ve hesap durumunu kontrol et.'});
       }catch(error){
-        if(error.code!=='23505')throw error;
+        if(error.code!=='23505'||error.constraint==='broadcaster_guild_registration_pkey')throw error;
         return reply(409,{error:'Lonca adı kullanımda veya başvuran başka bir loncaya katılmış.'});
       }
     }
@@ -184,6 +188,7 @@ function createBroadcasters({db,account,body,initialize}) {
         SELECT g.id,u.id FROM broadcaster_guilds g CROSS JOIN users u
         WHERE g.owner_id=$1 AND u.public_id::text=$2 AND u.id<>$1 AND NOT u.blocked
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=u.id)
+        AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_registration r WHERE r.user_id=u.id AND r.guild_id<>g.id)
         ON CONFLICT DO NOTHING RETURNING user_id`,[user.id,publicId]);
       return invited.rowCount?reply(200,{ok:true}):reply(409,{error:'Davet gönderilemedi. Üye zaten davetli veya bir loncada olabilir.'});
     }

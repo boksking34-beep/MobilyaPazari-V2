@@ -66,6 +66,11 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 .seat-locked .chair{opacity:.65}.seat-number{color:#e0cde9;font-size:10px}
 .seat-actions{padding:8px 12px}.seat-actions:empty{display:none}
 #guildApplication:not([hidden]){display:table;margin:8px auto;padding:7px 12px;border-radius:12px;background:#39274e;color:#f1d6ff;text-decoration:none}
+#roomGamesDialog{width:min(94vw,450px);max-height:88dvh;color:#faf1ff;background:#1f1530;border:1px solid #795795;border-radius:16px;padding:12px}
+#roomGamesDialog::backdrop{background:#080410c9}
+#roomGamesBoard:not([hidden]){display:block;width:min(100%,50dvh);height:auto;margin:8px auto;border-radius:8px}
+#roomGameAim label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#roomGameAim input{width:62%}
 #roomSettings select,#roomPassword{font:inherit;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px;padding:7px;max-width:100%}
 .stageMenus{position:relative;display:flex;justify-content:flex-end;gap:6px;margin:0 4px 8px;flex-wrap:wrap}
 .stageMenus details>summary{list-style:none;background:#352246df;border:1px solid var(--border);border-radius:10px;padding:7px 9px;font-size:12px}
@@ -200,6 +205,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
 <script defer src="/voice-room.js"></script>
+<script defer src="/room-games-client.js"></script>
 </head>
 <body><main>
 <a href="/">← AlSat360 ana sayfa</a>
@@ -267,6 +273,18 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <button id="listenerStrip" type="button" aria-label="Dinleyici listesini aç">
 <span id="listenerFaces" aria-hidden="true"></span><span id="listenerTotal">0 dinleyici</span>
 </button>
+<button id="roomGamesOpen" type="button">🎲 Ludo ve Carrom</button>
+<dialog id="roomGamesDialog">
+<div class="actions"><strong id="roomGameTitle">Oda oyunları</strong><form method="dialog"><button aria-label="Oyun ekranını kapat">Kapat</button></form></div>
+<p id="roomGameStatus" role="status"></p>
+<canvas id="roomGamesBoard" width="360" height="360" aria-label="Oyun tahtası" hidden></canvas>
+<div id="roomGameAim" hidden>
+<label>Atıcı konumu <input id="carromPosition" type="range" min="24" max="76" value="50"></label>
+<label>Atış açısı <input id="carromAngle" type="range" min="-85" max="85" value="0"></label>
+<label>Atış gücü <input id="carromPower" type="range" min="10" max="100" value="75"></label>
+</div>
+<div id="roomGameActions" class="actions"></div>
+</dialog>
 <div id="roomChat">
 <h3>Oda sohbeti</h3>
 <ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>
