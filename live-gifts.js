@@ -1,0 +1,134 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { DataPacket_Kind } = require('livekit-server-sdk');
+const { spend, submit, review, gifts, packages } = require('./gift-wallet');
+const { liveKitRoomService } = require('./live-guests');
+
+const origin = 'https://mobilya-pazari-v2.onrender.com';
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const roomPattern = /^seller-[a-zA-Z0-9-]{1,80}$/;
+const schema = fs.readFileSync(path.join(__dirname, 'live-gifts.sql'), 'utf8');
+
+function paymentDetails() {
+  const iban = (process.env.GIFT_PAYMENT_IBAN || '').replace(/\s+/g, '').toUpperCase();
+  const recipient = (process.env.GIFT_PAYMENT_RECIPIENT || '').trim();
+  const bank = (process.env.GIFT_PAYMENT_BANK || '').trim();
+  if (!/^TR\d{24}$/.test(iban) || BigInt(iban.slice(4) + '2927' + iban.slice(2, 4)) % 97n !== 1n ||
+      !recipient || !bank) return null;
+  return { iban, recipient, bank };
+}
+
+function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
+  let initialized;
+  const sending = new Set();
+  const cooldowns = new Map();
+
+  function initialize() {
+    if (!initialized) initialized = db.query(schema).catch(error => { initialized = null; throw error; });
+    return initialized;
+  }
+
+  return async function liveGifts(req, pathname, reply) {
+    if (req.method !== 'GET' && req.method !== 'POST') return reply(405, { error: 'Geçersiz işlem' });
+    if (req.method === 'POST' && req.headers.origin !== origin) return reply(403, { error: 'Geçersiz kaynak' });
+    const user = await account(req);
+    if (!user) return reply(401, { error: 'Hediye işlemleri için üye girişi gerekli' });
+    const admin = user.role === 'admin';
+    const payment = paymentDetails();
+    const action = pathname.slice('/live-gifts'.length);
+    if (action.startsWith('/admin') && !admin) return reply(403, { error: 'Bu işlem yöneticiye özel' });
+    await initialize();
+
+    if (req.method === 'GET' && !action) {
+      const [wallet, orders] = await Promise.all([
+        db.query('SELECT balance FROM gift_wallets WHERE user_id=$1', [user.id]),
+        db.query('SELECT id,coins,amount_kurus,status,created_at FROM gift_topups WHERE user_id=$1 ORDER BY created_at DESC LIMIT 8', [user.id]),
+      ]);
+      return reply(200, {
+        gifts, balance: wallet.rows[0]?.balance || '0', admin, payment,
+        packages: [...packages].map(coins => ({ coins, amountKurus: coins * 50 })),
+        orders: orders.rows,
+      });
+    }
+
+    if (req.method === 'GET' && action === '/admin') {
+      const orders = await db.query(`SELECT t.id,t.user_id,u.public_id,t.coins,t.amount_kurus,t.payment_reference,
+        t.receipt IS NOT NULL AS has_receipt,t.created_at FROM gift_topups t JOIN users u ON u.id=t.user_id
+        WHERE t.status='pending' ORDER BY t.created_at LIMIT 30`);
+      return reply(200, orders.rows);
+    }
+
+    if (req.method === 'GET' && action === '/admin/receipt') {
+      const id = new URL(req.url, origin).searchParams.get('id');
+      if (!uuid.test(id || '')) return reply(400, { error: 'Geçersiz bildirim' });
+      const result = await db.query('SELECT receipt FROM gift_topups WHERE id=$1', [id]);
+      return reply(200, { receipt: result.rows[0]?.receipt || null });
+    }
+
+    if (req.method !== 'POST') return reply(405, { error: 'Geçersiz işlem' });
+    const b = (await body(req)) || {};
+    if (action === '/topup') {
+      if (!payment) return reply(503, { error: 'Havale bilgileri henüz tanımlı değil' });
+      if (typeof b.reference !== 'string' || !packages.has(b.coins) ||
+          !/^[A-Z0-9-]{4,100}$/i.test(b.reference.trim()) ||
+          (b.receipt != null && (typeof b.receipt !== 'string' || b.receipt.length > 2_000_000 ||
+          !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.receipt))))
+        return reply(400, { error: 'Paket, banka işlem numarası veya dekont geçersiz' });
+      try {
+        return reply(201, await submit(db, user, b.coins, b.reference, b.receipt));
+      } catch (error) {
+        if (error.code === '23505') return reply(409, { error: 'Bu banka işlem numarası zaten bildirildi' });
+        throw error;
+      }
+    }
+
+    if (action === '/admin/review') {
+      if (typeof b.id !== 'string' || !uuid.test(b.id) || typeof b.approve !== 'boolean')
+        return reply(400, { error: 'Geçersiz inceleme kararı' });
+      try {
+        return reply(200, { status: await review(db, user, b.id, b.approve) });
+      } catch (error) {
+        if (error.message === 'Bekleyen işlem bulunamadı') return reply(409, { error: error.message });
+        throw error;
+      }
+    }
+
+    if (action === '/send') {
+      if (typeof b.room !== 'string' || !roomPattern.test(b.room) ||
+          typeof b.gift !== 'string' || !Object.hasOwn(gifts, b.gift))
+        return reply(400, { error: 'Geçersiz hediye veya yayın' });
+      const timestamp = Date.now();
+      if (sending.has(user.id) || (cooldowns.get(user.id) || 0) > timestamp)
+        return reply(429, { error: 'Yeni bir hediye göndermek için biraz bekleyin' });
+      sending.add(user.id);
+      try {
+        const client = service();
+        if (!client) return reply(503, { error: 'Yayın altyapısı hazır değil' });
+        const participants = await client.listParticipants(b.room);
+        const host = participants.find(p => p.identity === 'host-' + b.room.slice(7));
+        const sender = participants.find(p => {
+          try { return JSON.parse(p.metadata || '{}').member === String(user.id); }
+          catch { return false; }
+        });
+        if (!host || !sender) return reply(409, { error: 'Hediye göndermek için aktif yayına bağlanın' });
+
+        let event;
+        const result = await spend(db, user, b.gift, async ({ id }) => {
+          event = { id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
+          await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
+        });
+        const until = Date.now() + (result.cost === 0 ? 10_000 : 1500);
+        cooldowns.set(user.id, until);
+        setTimeout(() => { if (cooldowns.get(user.id) === until) cooldowns.delete(user.id); }, until - Date.now()).unref();
+        return reply(200, { event, cost: result.cost });
+      } catch (error) {
+        if (error.message === 'Yetersiz bakiye') return reply(409, { error: error.message });
+        throw error;
+      } finally {
+        sending.delete(user.id);
+      }
+    }
+    return reply(404, { error: 'Hediye işlemi bulunamadı' });
+  };
+}
+module.exports = { createLiveGifts, paymentDetails };
