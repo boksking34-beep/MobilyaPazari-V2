@@ -38,9 +38,9 @@ function createVoiceRooms({ account, body, db, service }) {
     return 200;
   }
 
-  function availableSeat(state, number, member) {
-    return Number.isInteger(number) && number >= 2 && number <= seatLimit &&
-      !state.locked.has(number) && ![...state.seats].some(([id, seat]) => id !== member && seat === number);
+  function availableSeat(state, number, member, isOwner = false) {
+    return Number.isInteger(number) && number >= (isOwner ? 1 : 2) && number <= seatLimit &&
+      (isOwner || (number !== state.hostSeat && !state.locked.has(number))) && ![...state.seats].some(([id, seat]) => id !== member && seat === number);
   }
 
   function reconcileSeats(state, participants, host) {
@@ -64,13 +64,14 @@ function createVoiceRooms({ account, body, db, service }) {
       if (state.lastSeen < now - 3_600_000) rooms.delete(key);
     }
     if (rooms.get(room)?.hostSid !== host.sid) {
-      rooms.set(room, { hostSid: host.sid, requests: new Map(), removed: new Set(), chat: [], chatTimes: new Map(), seats: new Map(), locked: new Set(), pending: new Set() });
+      rooms.set(room, { hostSid: host.sid, requests: new Map(), removed: new Set(), chat: [], chatTimes: new Map(), seats: new Map(), locked: new Set(), pending: new Set(), hostSeat:1, invitations:new Map() });
     }
     const state = rooms.get(room);
     state.lastSeen = now;
     for (const [id, request] of state.requests) {
       if (request.until <= now) state.requests.delete(id);
     }
+    for (const [id, invite] of state.invitations) if (invite.until <= now) state.invitations.delete(id);
     return state;
   }
 
@@ -121,7 +122,7 @@ function createVoiceRooms({ account, body, db, service }) {
     const admin = user.role === 'admin';
     const canManage = isOwner || admin;
     if ((['approve', 'deny', 'mute', 'revoke', 'remove', 'close', 'seat-lock'].includes(action) && !canManage) ||
-        (['background', 'password'].includes(action) && !isOwner)) {
+        (['background', 'password', 'invite'].includes(action) && !isOwner)) {
       return reply(403, { error: 'Bu işlemi oda sahibi yapabilir.' });
     }
     const participants = action === 'join' && isOwner ? [] : await client.listParticipants(room).catch(error => {
@@ -144,7 +145,7 @@ function createVoiceRooms({ account, body, db, service }) {
       const profile = await eligible(user.id);
       if (!profile) return reply(403, { error: 'Üye girişi gerekli.' });
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: String(user.id), name: profile.name, ttl: '45s',
+        identity: String(user.id), name: profile.name, ttl: '45s', metadata:JSON.stringify({admin}),
       });
       token.addGrant({
         room, roomJoin: true, canSubscribe: true, canPublish: isOwner,
@@ -166,6 +167,8 @@ function createVoiceRooms({ account, body, db, service }) {
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
         chat: state.chat,
+        hostSeat: state.hostSeat,
+        invited: state.invitations.get(self.identity)?.sid === self.sid,
         seats: Object.fromEntries(state.seats), lockedSeats: [...state.locked],
         locked: Boolean(config.password_hash), background: config.background, canManage,
       });
@@ -188,16 +191,34 @@ function createVoiceRooms({ account, body, db, service }) {
     if (action === 'seat-lock') {
       if (!Number.isInteger(seat) || seat < 2 || seat > seatLimit || typeof locked !== 'boolean')
         return reply(400,{error:'Geçersiz koltuk.'});
-      if (locked && [...state.seats.values()].includes(seat)) return reply(409,{error:'Önce koltuğu boşalt.'});
+      if (locked && (state.hostSeat === seat || [...state.seats.values()].includes(seat))) return reply(409,{error:'Önce koltuğu boşalt.'});
       if (locked) state.locked.add(seat);
       else state.locked.delete(seat);
       return reply(200,{ok:true});
     }
-    if (action === 'move') {
+    if (action === 'invite') {
+      const listener = participants.find(p => p.identity === target && p.identity !== host.identity && !p.permission?.canPublish);
+      if (!listener) return reply(409,{error:'Bu üye artık dinleyici değil.'});
+      state.invitations.set(target,{sid:listener.sid,until:Date.now()+60_000});
+      return reply(200,{ok:true});
+    }
+    if (action === 'decline-invite') {
+      state.invitations.delete(self.identity);
+      return reply(200,{ok:true});
+    }
+    if (action === 'move' || action === 'accept-invite') {
       const id = self.identity;
-      if (isOwner || state.pending.has(id) || !availableSeat(state,seat,id))
+      if (action === 'accept-invite' && state.invitations.get(id)?.sid !== self.sid)
+        return reply(409,{error:'Mikrofon daveti artık geçerli değil.'});
+      const number = action === 'move' ? seat : Array.from({length:19},(_,index)=>index+2)
+        .find(n=>availableSeat(state,n,id));
+      if (state.pending.has(id) || !availableSeat(state,number,id,isOwner))
         return reply(409,{error:'Bu koltuk dolu, kilitli veya işlemde.'});
-      state.seats.set(id,seat);
+      if (isOwner) {
+        state.hostSeat = number;
+        return reply(200,{ok:true});
+      }
+      state.seats.set(id,number);
       if (!self.permission?.canPublish) {
         state.pending.add(id);
         try { await setSeat(client,room,id,true); }
@@ -205,6 +226,7 @@ function createVoiceRooms({ account, body, db, service }) {
         finally { state.pending.delete(id); }
       }
       state.requests.delete(id);
+      state.invitations.delete(id);
       return reply(200,{ok:true});
     }
     if (action === 'chat') {
@@ -217,7 +239,7 @@ function createVoiceRooms({ account, body, db, service }) {
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      const event = { id: randomUUID(), member: self.identity, name: self.name || 'Üye', text };
+      const event = { id: randomUUID(), member: self.identity, name: self.name || 'Üye', admin, text };
       state.chat.push(event);
       if (state.chat.length > 50) state.chat.shift();
       return reply(201, event);

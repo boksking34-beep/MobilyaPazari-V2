@@ -75,6 +75,19 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 #listenerStrip{display:flex;align-items:center;gap:12px;width:calc(100% - 24px);min-height:44px;margin:0 12px 8px;padding:6px 10px;border-color:#c8adff72;border-radius:13px;background:linear-gradient(115deg,#b281e333,#54c4ec1f 66%,#b281e325);box-shadow:inset 0 0 10px #d4bcff24;color:#f0e1ff;text-align:left;font-size:12px}
 #listenerFaces{display:flex;padding-left:3px}#listenerFaces:empty{display:none}
 #listenerFaces .avatar{width:25px;height:25px;margin-left:-3px;box-shadow:0 0 6px #b18aea66}
+#roomMenu>summary{list-style:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--border);border-radius:11px;background:#352246;font-size:19px}
+#roomMenu>summary::-webkit-details-marker{display:none}.stageHeading{position:relative}#roomName{flex:1}
+.roomMenuPanel{position:absolute;z-index:5;right:0;top:calc(100% + 5px);width:min(290px,100%);max-height:360px;overflow:auto;padding:9px 12px;border-radius:14px;background:#291b38;border:1px solid var(--border);box-shadow:0 10px 24px #100817bb}
+.roomMenuPanel details{padding:5px 0}.roomMenuPanel details+details{border-top:1px solid var(--border)}
+.roomMenuPanel summary{padding:7px 3px}.menuContent{max-height:180px;overflow:auto}
+.gold-name,#chatLog .gold-name{color:#ffe090;text-shadow:0 0 8px #d79a4366}
+#adminEntry{margin:5px 0;padding:7px 9px;text-align:center;border-radius:10px;background:linear-gradient(100deg,#5b372a,#3f2c52,#5b372a);border:1px solid #edc98877;color:#ffe5a9;font-weight:750}
+#seatInvite{margin:7px 0;padding:8px;border-radius:10px;background:#3d2856}
+#roomChat{margin:0 10px 10px;padding:10px;border:1px solid #b79ce13d;border-radius:16px;background:linear-gradient(145deg,#2d1e41,#1a1126)}
+#roomChat h3{font-size:15px;color:#f3dafc}
+#chatLog li{padding:5px 7px;margin:5px 0;border-radius:9px;background:#d5afe615}
+#chatLog li>span:last-child{min-width:0}#chatLog .chat-empty{color:var(--muted);background:transparent}
+#chatForm{padding-top:6px;border-top:1px solid #c59df233}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -90,15 +103,10 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </section>
 <section id="room" hidden>
 <div class="stage">
-<div class="stageHeading"><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span></div>
-<div class="stageMenus">
-<details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="stageMenuPanel"><ul id="listeners"></ul></div></details>
-<details id="requestsPanel" hidden><summary id="requestCount">Mikrofon istekleri</summary><div class="stageMenuPanel"><ul id="requests"></ul></div></details>
-</div>
-<ol id="hostSeat" aria-label="Oda sahibi koltuğu"></ol>
-<ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
-</div>
-<div class="room-tools">
+<div class="stageHeading"><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
+<details id="roomMenu"><summary aria-label="Oda menüsü">☰</summary><div class="roomMenuPanel">
+<details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="menuContent"><ul id="listeners"></ul></div></details>
+<details id="requestsPanel" hidden><summary id="requestCount">Mikrofon istekleri</summary><div class="menuContent"><ul id="requests"></ul></div></details>
 <details id="roomSettings" hidden>
 <summary>Oda ayarları</summary>
 <label>Arka plan <select id="roomBackground">
@@ -110,8 +118,7 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 <div class="actions"><button type="submit">Odayı şifrele</button><button id="unlockRoom" type="button" hidden>Oda kilidini aç</button></div>
 </form>
 </details>
-<div id="seatActions" class="actions seat-actions"></div>
-<div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
+
 <details><summary>Oda müziği</summary>
 <label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
 <div id="musicPanel" hidden>
@@ -120,6 +127,16 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 <small>En fazla 20 MB. Parçayı odadaki herkes dinleyebilir.</small>
 </div>
 </details>
+</div></details></div>
+<p id="adminEntry" role="status" hidden></p>
+<p id="seatInvite" class="actions" hidden><span>Oda sahibi seni mikrofona davet etti.</span><button id="acceptInvite">Kabul et</button><button id="declineInvite">Reddet</button></p>
+<ol id="hostSeat" aria-label="Oda sahibi koltuğu"></ol>
+<ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
+</div>
+<div class="room-tools">
+<div id="seatActions" class="actions seat-actions"></div>
+<div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
+
 </div>
 <button id="listenerStrip" type="button" aria-label="Dinleyici listesini aç">
 <span id="listenerFaces" aria-hidden="true"></span><span id="listenerTotal">0 dinleyici</span>

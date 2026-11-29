@@ -11,6 +11,8 @@ let selectedMember = null;
 let rosterKey = '';
 let seatState = { seats:{}, lockedSeats:[] };
 let selectedSeat = null;
+let adminEntryTimer;
+const recentAdminEntries = new Set();
 const avatars = new Map();
 const chatSeen = new Map();
 const giftSeen = new Set();
@@ -63,6 +65,24 @@ function button(label, run) {
 const isOwner = room => room.name === 'voice-' + user.id;
 const displayName = participant => participant.name || 'Üye';
 
+function isAdminParticipant(participant) {
+  if (!participant) return false;
+  if (participant.identity === String(user?.id)) return user.role === 'admin';
+  try { return JSON.parse(participant.metadata || '{}').admin === true; }
+  catch { return false; }
+}
+function adminEntry(participant) {
+  if (!isAdminParticipant(participant) || recentAdminEntries.has(participant.sid)) return;
+  if (recentAdminEntries.size >= 100) recentAdminEntries.delete(recentAdminEntries.values().next().value);
+  recentAdminEntries.add(participant.sid);
+  const notice = el('adminEntry');
+  notice.textContent = '✦ ' + displayName(participant) + ' · Yönetim odaya katıldı';
+  notice.hidden = false;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    notice.animate?.([{opacity:0,transform:'scale(.92)'},{opacity:1,transform:'scale(1)'}],420);
+  clearTimeout(adminEntryTimer);
+  adminEntryTimer=setTimeout(()=>{notice.hidden=true;},5000);
+}
 function render(room) {
   if (!room || connection !== room) return;
   const owner = isOwner(room);
@@ -85,6 +105,7 @@ function render(room) {
   el('musicPanel').hidden = !owner;
   el('requestsPanel').hidden = !canManage;
   el('roomSettings').hidden = !owner;
+  el('seatInvite').hidden = !seatState.invited || Boolean(canSpeak);
   el('adminClose').hidden = !admin || owner;
   el('unlockRoom').hidden = !seatState.locked;
   el('roomBackground').value = seatState.background || 'lounge';
@@ -95,25 +116,26 @@ function render(room) {
   const others = seats.filter(participant => participant !== host);
   if (selectedMember && !seats.some(participant => participant.identity === selectedMember)) selectedMember = null;
   const key = JSON.stringify([owner, admin, canSpeak, requested, selectedMember, selectedSeat,
-    seatState.seats, seatState.lockedSeats,
+    seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
-      [participant.identity, participant.name, participant.permissions?.canPublish])]);
+      [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant)])]);
   if (key !== rosterKey) {
     rosterKey = key;
-    el('hostSeat').replaceChildren(seatNode(host, 1, admin && !owner, false));
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
+    if (host) assigned.set(seatState.hostSeat || 1, host);
+    el('hostSeat').replaceChildren(seatNode(assigned.get(1), 1, owner || admin, owner, host));
     el('seats').replaceChildren(...Array.from({ length: 19 }, (_, index) => {
       const number = index+2;
-      return seatNode(assigned.get(number), number, canManage, !owner);
+      return seatNode(assigned.get(number), number, canManage, true, host);
     }));
     const lockTools = el('seatActions');
     lockTools.replaceChildren();
     if (canManage && selectedSeat && !assigned.has(selectedSeat)) {
       const number = selectedSeat;
       const locked = seatState.lockedSeats.includes(number);
-      lockTools.append(button(number + '. koltuk · ' + (locked?'Kilidi aç':'Kilitle'),
+      if (number > 1) lockTools.append(button(number + '. koltuk · ' + (locked?'Kilidi aç':'Kilitle'),
         () => updateRoom('seat-lock',{seat:number,locked:!locked})));
-      if (!owner && !locked)
+      if (owner || (number > 1 && !locked))
         lockTools.append(button('Bu koltuğa otur', () => updateRoom('move',{seat:number})));
     }
     el('listenerTotal').textContent = listeners.length + ' dinleyici';
@@ -126,7 +148,12 @@ function render(room) {
       name.className = 'seat-name';
       name.textContent = name.title = displayName(participant);
       row.append(avatar(participant.identity, name.textContent), name);
-      if (canManage) row.append(button('Çıkar', () => remove(participant)));
+      if (isAdminParticipant(participant)) name.classList.add('gold-name');
+      if (owner) row.append(button('Mikrofona davet et', async () => {
+        await action('invite',participant.identity);
+        status(displayName(participant) + ' mikrofona davet edildi.');
+      }));
+      if (canManage && !isAdminParticipant(participant)) row.append(button('Çıkar', () => remove(participant)));
       return row;
     }) : [Object.assign(item('Şu anda dinleyici yok.'),{className:'listener-empty'})]));
     const selected = seats.find(participant => participant.identity === selectedMember);
@@ -139,7 +166,8 @@ function render(room) {
         button('Sustur', () => action('mute', selected.identity)),
         button('Koltuğu boşalt', () => action('revoke', selected.identity))
       );
-      controls.append(button('Çıkar', () => remove(selected)),button('Kapat', () => { selectedMember = null; render(room); }));
+      if (!isAdminParticipant(selected)) controls.append(button('Çıkar', () => remove(selected)));
+      controls.append(button('Kapat', () => { selectedMember = null; render(room); }));
     }
   }
   const speakers = new Set(participants.filter(participant => participant.isSpeaking).map(participant => participant.identity));
@@ -148,17 +176,17 @@ function render(room) {
   }
 }
 
-function seatNode(participant, number, canManage, canUse) {
-  const host = number === 1;
+function seatNode(participant, number, canManage, canUse, owner) {
+  const host = Boolean(participant && participant === owner);
   const locked = seatState.lockedSeats.includes(number);
   const row = item('');
   row.className = 'seat' + (host ? ' seat-host' : '') + (!participant ? ' seat-empty' : '') + (locked?' seat-locked':'');
   if (number === selectedSeat) row.setAttribute('aria-current','true');
   if (participant) row.dataset.member = participant.identity;
-  const name = participant ? displayName(participant) : locked ? 'Kilitli' : 'Boş';
+  const name = participant ? displayName(participant) : number === 1 ? 'Sahibe ayrıldı' : locked ? 'Kilitli' : 'Boş';
   const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
   let chair;
-  if (participant && canManage) {
+  if (participant && canManage && participant.identity !== String(user.id)) {
     chair = button('', () => {
       selectedSeat = null;
       selectedMember = selectedMember === participant.identity ? null : participant.identity;
@@ -187,7 +215,7 @@ function seatNode(participant, number, canManage, canUse) {
   mark.textContent = locked ? '🔒' : '+';
   chair.append(participant ? avatar(participant.identity, name) : mark);
   const caption = document.createElement('span');
-  caption.className = 'seat-name';
+  caption.className = 'seat-name' + (isAdminParticipant(participant) ? ' gold-name' : '');
   caption.textContent = participant ? name : number + ' · ' + name;
   caption.title = label;
   row.append(chair, caption);
@@ -229,12 +257,15 @@ function avatar(id, name) {
 
 function showChat(messages, forceScroll = false) {
   const log = el('chatLog');
+  if (messages.length) log.querySelector('.chat-empty')?.remove();
+  else if (!log.children.length) log.append(Object.assign(item('Henüz mesaj yok.'),{className:'chat-empty'}));
   const follow = forceScroll || log.scrollHeight - log.scrollTop - log.clientHeight < 35;
   for (const event of messages) {
     if (chatSeen.has(event.id)) continue;
     const row = item('');
     const name = document.createElement('strong');
-    name.textContent = event.name + ' ';
+    name.textContent = event.name + (event.admin ? ' · Yönetim ' : ' ');
+    if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
     content.append(name, document.createTextNode(event.text));
     row.append(avatar(event.member, event.name), content);
@@ -387,6 +418,10 @@ function disconnected(room, message) {
   avatars.clear();
   chatSeen.clear();
   giftSeen.clear();
+  recentAdminEntries.clear();
+  clearTimeout(adminEntryTimer);
+  el('adminEntry').hidden = true;
+  el('roomMenu').open = false;
   clearTimeout(giftNoticeTimer);
   el('chatLog').replaceChildren();
   el('chatForm').reset();
@@ -408,6 +443,7 @@ async function join(name) {
     const { Room, RoomEvent } = window.LivekitClient;
     room = new Room();
     room.on(RoomEvent.TrackSubscribed, attach);
+    room.on(RoomEvent.ParticipantConnected, adminEntry);
     room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
       if (connection !== room || participant || topic !== 'alsat360.gift') return;
       try { showGift(JSON.parse(new TextDecoder().decode(payload))); } catch {}
@@ -449,6 +485,7 @@ async function join(name) {
     el('open').hidden = true;
     el('room').hidden = false;
     status('Odaya bağlandın.');
+    adminEntry(room.localParticipant);
     render(room);
     refresh();
   } catch (error) {
@@ -501,10 +538,13 @@ const requestsMenu = el('requestsPanel');
 listenerMenu.ontoggle = () => { if (listenerMenu.open) requestsMenu.open = false; };
 requestsMenu.ontoggle = () => { if (requestsMenu.open) listenerMenu.open = false; };
 el('listenerStrip').onclick = () => {
+  el('roomMenu').open = true;
   listenerMenu.open = true;
   el('listenerCount').focus();
   el('listenerCount').scrollIntoView({block:'nearest'});
 };
+el('acceptInvite').onclick = () => updateRoom('accept-invite',{}).catch(error=>status(error.message));
+el('declineInvite').onclick = () => updateRoom('decline-invite',{}).catch(error=>status(error.message));
 el('giftButton').onclick = openGifts;
 el('chatForm').onsubmit = async event => {
   event.preventDefault();
