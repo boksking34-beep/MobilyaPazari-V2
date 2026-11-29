@@ -130,7 +130,7 @@ function renderGift(event) {
     el('giftLevelStatus').hidden = !data.progress;
     if (data.progress) el('giftLevelStatus').textContent = 'Seviye ' + data.progress.level + ' · ' +
       (data.progress.level >= data.progress.maxLevel ? 'En yüksek seviye' :
-        data.progress.xp + ' XP · Sonraki seviye için ' + data.progress.xpRemaining + ' XP');
+        data.progress.xp.toLocaleString('tr-TR') + ' XP · Sonraki seviye için ' + data.progress.xpRemaining.toLocaleString('tr-TR') + ' XP');
     catalog.replaceChildren();
     for (const [id, name] of Object.entries(giftNames)) {
       const cost = data.admin || id === 'rose' ? 0 : data.gifts[id];

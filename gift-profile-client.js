@@ -106,7 +106,7 @@
       const heading = element('h3','Seviye ' + data.level);
       const maxed = data.level >= data.maxLevel;
       const amount = element('p', maxed ? 'En yüksek seviye' :
-        data.xp + ' XP · Sonraki seviye için ' + data.xpRemaining + ' XP');
+        data.xp.toLocaleString('tr-TR') + ' XP · Sonraki seviye için ' + data.xpRemaining.toLocaleString('tr-TR') + ' XP');
       const bar = element('progress');
       bar.max = data.xpRequired || 1;
       bar.value = data.xpInLevel || 0;
