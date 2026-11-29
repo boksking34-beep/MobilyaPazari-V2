@@ -5,13 +5,42 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sesli Odalar · AlSat360</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#100d1a;color:#f6f0ff;font:16px system-ui}main{max-width:920px;margin:auto;padding:20px}
-a{color:#dac5ff}section{background:#1d172b;border:1px solid #473759;border-radius:16px;padding:16px;margin:16px 0}
-button{font:inherit;background:#4d3476;color:white;border:1px solid #9e7ac6;border-radius:9px;padding:9px 12px;cursor:pointer}
-button:disabled{opacity:.55}button,input{max-width:100%}.actions,li{display:flex;gap:8px;flex-wrap:wrap;align-items:center}li{margin:8px 0}
-ul,ol{padding:0;list-style:none}.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
-.seats li{background:#2a213b;border-radius:9px;padding:8px;margin:0;overflow-wrap:anywhere;min-height:56px}
-.seats .speaking{outline:2px solid #8fdfb3}small{color:#dbcde7}label{display:block;margin:12px 0}
+:root{color-scheme:dark;--ink:#fbf5ff;--muted:#d0c2db;--border:#c59df244;--panel:#221630d9;--gold:#f6d79b}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#100b18;color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+main{max-width:780px;margin:auto;padding:16px 14px 28px}a{color:#e9d3ff}
+h1{font-size:26px;margin:12px 0 4px}h2,h3,p{margin:0}p#status{margin:8px 0;color:var(--muted)}#status:empty{display:none}
+section{border:1px solid var(--border);border-radius:24px;background:var(--panel);padding:14px;margin:12px 0}
+button{font:inherit;font-weight:650;color:var(--ink);background:#422951;border:1px solid #ac79c566;border-radius:13px;padding:9px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #eac0ff;outline-offset:3px} input{max-width:100%}
+ul,ol{padding:0;margin:0;list-style:none}.actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+#room{padding:0;overflow:clip;background:#1a1124}
+.stage{padding:15px 10px 10px;background:linear-gradient(180deg,#150b20ba 0%,#1b0d2cab 47%,#190e25e8 88%,#1a1124),url('/voice-lounge.webp') center 43%/cover,#322047}
+.stageHeading{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px}
+#roomName{font-size:clamp(16px,4.4vw,22px);overflow-wrap:anywhere}#seatCount{color:#fff5ff;background:#301d41da;border:1px solid #e0beff4d;border-radius:99px;padding:4px 8px;white-space:nowrap;font-size:12px;font-weight:700}
+#hostSeat{min-height:84px;display:flex;justify-content:center;margin:0 auto 3px}
+.seats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px 3px;max-width:475px;margin:auto}
+.seat{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:start;text-align:center;gap:2px;min-height:61px}
+.seat-name{font-size:11px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;line-height:1.25}
+.seat-role{color:var(--gold);font-size:10px;font-weight:700}
+.seat-empty .seat-name{color:#dacde6}
+.chair{--up:#80528f;--down:#42214e;--trim:#c68eda;position:relative;isolation:isolate;display:grid;place-items:center;width:min(48px,100%);height:44px;padding:0;border:0;background:none;border-radius:10px;color:#fff5ff;line-height:1}
+.chair::before{content:"";position:absolute;z-index:-1;inset:1px 7px 10px;border-radius:13px 13px 7px 7px;border:1px solid var(--trim);background:linear-gradient(155deg,var(--up),var(--down));box-shadow:0 3px 8px #08040dc0}
+.chair::after{content:"";position:absolute;z-index:-1;inset:21px 2px 4px;border-radius:7px 7px 10px 10px;border:1px solid var(--trim);background:linear-gradient(180deg,transparent 50%,var(--up) 52%,var(--down) 100%);box-shadow:0 3px 0 -1px #16101d}
+.chair-mark{align-self:start;justify-self:center;margin-top:7px;z-index:1;font-size:12px;font-weight:800}
+.seat-empty .chair{--up:#51375f;--down:#2c1e3c;--trim:#ae81c683}.seat-empty .chair-mark{color:#e1bee9;font-size:15px}
+.seat-host .chair{--up:#946037;--down:#5a2b34;--trim:#f1ca83;width:59px;height:47px}.seat-host .seat-name{font-size:12px}
+.seat.speaking .chair{filter:drop-shadow(0 0 5px #88f2ba)}.seat.speaking .chair::before,.seat.speaking .chair::after{border-color:#a3f3c8}
+.seat[aria-current="true"] .chair{outline:2px solid #f7d9ff}
+.room-tools{padding:0 12px 12px}.room-tools details{border-top:1px solid var(--border);padding:9px 0}
+summary{cursor:pointer;font-weight:650;padding:3px 1px}summary::marker{color:#d5a8f3}
+#listeners li,#requests li,#rooms li{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px 0}
+#memberTools{padding:9px;margin:6px 0;border:1px solid var(--border);border-radius:12px;background:#352140}
+#memberTools strong{display:block;margin-bottom:6px;overflow-wrap:anywhere}
+.controls{position:sticky;bottom:0;z-index:2;padding:9px 10px max(10px,env(safe-area-inset-bottom));background:#261733;border-top:1px solid var(--border);justify-content:center}
+.controls button{font-size:12px;min-height:40px}.controls #mic,.controls #request,#open{background:#8b4dab;border-color:#e0b0f2}.controls #leave{background:#512637;border-color:#e899b566}
+small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-align:middle;accent-color:#cb95e9}
+@media(min-width:640px){main{padding:22px}.stage{padding:18px 20px}.seats{gap:12px 6px}.seat{min-height:69px}.chair{width:54px}.seat-name{font-size:12px}}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -26,28 +55,30 @@ ul,ol{padding:0;list-style:none}.seats{display:grid;grid-template-columns:repeat
 <ul id="rooms"></ul>
 </section>
 <section id="room" hidden>
-<h2 id="roomName"></h2>
-<div class="actions">
-<button id="mic" hidden>Mikrofonu aç</button>
-<button id="request" hidden>Mikrofon iste</button>
-<button id="release" hidden>Koltuğu bırak</button>
-<button id="audio">Sesi etkinleştir</button>
-<button id="leave">Odadan ayrıl</button>
+<div class="stage">
+<div class="stageHeading"><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span></div>
+<ol id="hostSeat" aria-label="Oda sahibi koltuğu"></ol>
+<ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
 </div>
-<h3 id="seatCount">Mikrofon koltukları</h3>
-<ol class="seats" id="seats"></ol>
-<h3 id="listenerCount">Dinleyiciler</h3>
-<ul id="listeners"></ul>
-<div id="requestsPanel" hidden>
-<h3>Mikrofon istekleri</h3>
-<ul id="requests"></ul>
-</div>
-<h3>Oda müziği</h3>
+<div class="room-tools">
+<div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
+<details><summary id="listenerCount">Dinleyiciler</summary><ul id="listeners"></ul></details>
+<details id="requestsPanel" hidden open><summary id="requestCount">Mikrofon istekleri</summary><ul id="requests"></ul></details>
+<details><summary>Oda müziği</summary>
 <label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
 <div id="musicPanel" hidden>
 <label>Paylaşma hakkın olan bir ses dosyası seç <input id="musicFile" type="file" accept="audio/*"></label>
 <div class="actions"><button id="play">Müziği çal</button><button id="stopMusic" disabled>Müziği durdur</button></div>
 <small>En fazla 20 MB. Parçayı odadaki herkes dinleyebilir.</small>
+</div>
+</details>
+</div>
+<div class="actions controls">
+<button id="mic" hidden>Mikrofonu aç</button>
+<button id="request" hidden>Mikrofon iste</button>
+<button id="release" hidden>Koltuğu bırak</button>
+<button id="audio">Sesi aç</button>
+<button id="leave">Odadan ayrıl</button>
 </div>
 <div id="tracks" hidden></div>
 </section>

@@ -7,6 +7,8 @@ let refreshing = false;
 let music;
 let musicBusy = false;
 let requested = false;
+let selectedMember = null;
+let rosterKey = '';
 
 async function api(path, data) {
   const response = await fetch(path, data ? {
@@ -50,7 +52,7 @@ const isOwner = room => room.name === 'voice-' + user.id;
 const displayName = participant => participant.name || 'Üye';
 
 function render(room) {
-  if (connection !== room) return;
+  if (!room || connection !== room) return;
   const owner = isOwner(room);
   const hostId = room.name.slice(6);
   const local = room.localParticipant;
@@ -68,27 +70,86 @@ function render(room) {
   el('leave').textContent = owner ? 'Odayı kapat' : 'Odadan ayrıl';
   el('musicPanel').hidden = !owner;
   el('requestsPanel').hidden = !owner;
-  el('seatCount').textContent = 'Mikrofon koltukları · ' + seats.length + '/20';
+  el('seatCount').textContent = seats.length + '/20';
   el('listenerCount').textContent = 'Dinleyiciler · ' + listeners.length;
-  el('seats').replaceChildren(...Array.from({ length: 20 }, (_, index) => {
-    const participant = seats[index];
-    if (!participant) return item('Boş koltuk');
-    const row = item(displayName(participant) + (participant.identity === hostId ? ' · Oda sahibi' : ''));
-    row.classList.toggle('speaking', participant.isSpeaking);
-    if (owner && participant !== local) {
-      row.append(
-        button('Sustur', () => action('mute', participant.identity)),
-        button('Koltuğu boşalt', () => action('revoke', participant.identity)),
-        button('Çıkar', () => remove(participant))
+  const host = seats.find(participant => participant.identity === hostId);
+  const others = seats.filter(participant => participant !== host);
+  if (selectedMember && !others.some(participant => participant.identity === selectedMember)) selectedMember = null;
+  const key = JSON.stringify([owner, canSpeak, requested, selectedMember,
+    [host, ...others, ...listeners].map(participant => participant &&
+      [participant.identity, participant.name, participant.permissions?.canPublish])]);
+  if (key !== rosterKey) {
+    rosterKey = key;
+    el('hostSeat').replaceChildren(seatNode(host, true, false, false));
+    el('seats').replaceChildren(...Array.from({ length: 19 }, (_, index) =>
+      seatNode(others[index], false, owner, !canSpeak && !requested)
+    ));
+    el('listeners').replaceChildren(...(listeners.length ? listeners.map(participant => {
+      const row = item(displayName(participant));
+      if (owner) row.append(button('Çıkar', () => remove(participant)));
+      return row;
+    }) : [item('Şu anda dinleyici yok.')]));
+    const selected = others.find(participant => participant.identity === selectedMember);
+    el('memberTools').hidden = !selected;
+    if (selected) {
+      el('memberName').textContent = displayName(selected);
+      el('memberActions').replaceChildren(
+        button('Sustur', () => action('mute', selected.identity)),
+        button('Koltuğu boşalt', () => action('revoke', selected.identity)),
+        button('Çıkar', () => remove(selected)),
+        button('Kapat', () => { selectedMember = null; render(room); })
       );
     }
-    return row;
-  }));
-  el('listeners').replaceChildren(...listeners.map(participant => {
-    const row = item(displayName(participant));
-    if (owner) row.append(button('Çıkar', () => remove(participant)));
-    return row;
-  }));
+  }
+  const speakers = new Set(participants.filter(participant => participant.isSpeaking).map(participant => participant.identity));
+  for (const node of el('room').querySelectorAll('.seat[data-member]')) {
+    node.classList.toggle('speaking', speakers.has(node.dataset.member));
+  }
+}
+
+function seatNode(participant, host, canManage, canRequest) {
+  const row = item('');
+  row.className = 'seat' + (host ? ' seat-host' : '') + (!participant ? ' seat-empty' : '');
+  if (participant) row.dataset.member = participant.identity;
+  const name = participant ? displayName(participant) : 'Boş';
+  const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
+  const initials = participant
+    ? name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr')
+    : '+';
+  let chair;
+  if (participant && canManage) {
+    chair = button('', () => {
+      selectedMember = selectedMember === participant.identity ? null : participant.identity;
+      render(connection);
+    });
+    chair.setAttribute('aria-label', name + ' için koltuk seçenekleri');
+    chair.setAttribute('aria-pressed', String(selectedMember === participant.identity));
+    if (selectedMember === participant.identity) row.setAttribute('aria-current', 'true');
+  } else if (!participant && canRequest) {
+    chair = button('', () => el('request').click());
+    chair.setAttribute('aria-label', 'Boş koltuk için mikrofon iste');
+  } else {
+    chair = document.createElement('span');
+    chair.setAttribute('aria-hidden', 'true');
+  }
+  chair.className = 'chair';
+  const mark = document.createElement('span');
+  mark.className = 'chair-mark';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = initials;
+  chair.append(mark);
+  const caption = document.createElement('span');
+  caption.className = 'seat-name';
+  caption.textContent = name;
+  caption.title = label;
+  row.append(chair, caption);
+  if (host) {
+    const role = document.createElement('span');
+    role.className = 'seat-role';
+    role.textContent = 'Oda sahibi';
+    row.append(role);
+  }
+  return row;
 }
 
 async function remove(participant) {
@@ -172,6 +233,8 @@ function disconnected(room, message) {
   connection = null;
   stopMusic();
   requested = false;
+  selectedMember = null;
+  rosterKey = '';
   el('tracks').replaceChildren();
   el('room').hidden = true;
   el('directory').hidden = false;
@@ -236,6 +299,7 @@ async function refresh() {
       const state = await action('state');
       if (connection !== room) return;
       requested = state.requested;
+      el('requestCount').textContent = 'Mikrofon istekleri · ' + state.requests.length;
       el('requests').replaceChildren(...state.requests.map(request => {
         const row = item(request.name);
         row.append(
