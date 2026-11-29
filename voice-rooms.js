@@ -286,6 +286,10 @@ function createVoiceRooms({ account, body, db, service, level, vipFor }) {
         return reply(400,{error:'Mesaj 1–'+perks.chatLimit+' karakter olmalı.'});
       const reaction = action === 'reaction';
       const selectedEffect = effect || 'normal';
+      const recipient = reaction
+        ? participants.find(p=>p.identity===(target || host.identity) && (p.identity===host.identity || (p.permission?.canPublish && state.seats.has(p.identity))))
+        : null;
+      if (reaction && !recipient) return reply(409,{error:'Bu üye artık mikrofon koltuğunda değil.'});
       if (reaction && (!perks.reactions.includes(text) || !perks.effects.some(item=>item.key===selectedEffect)))
         return reply(403,{error:'Bu emoji veya efekt seviyende henüz açılmadı.'});
       const now = Date.now();
@@ -295,7 +299,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor }) {
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect} : {}) };
+      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
       state.chat.push(event);
       if (state.chat.length > 50) state.chat.shift();
       return reply(201, event);

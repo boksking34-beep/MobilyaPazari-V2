@@ -18,7 +18,7 @@ let rosterKey = '';
 let seatState = { seats:{}, lockedSeats:[] };
 let selectedSeat = null;
 let roomAudioOn = false;
-const basicPerks = {reactions:['❤️','👏','🔥','😂','😍','🎉','👍','🙌'],effects:[{key:'normal',name:'Klasik'}],chatLimit:300};
+const basicPerks = {reactions:['❤️','👏','🔥','😂','😍','🎉','👍','🙌','🤪','🐒','🐥','🐸','🦆','🤡','🥸','😜'],effects:[{key:'normal',name:'Klasik'}],chatLimit:300};
 let perkKey;
 const knownReactionEffects = new Set(['normal','spark','wave','comet','crown']);
 let appearanceKey;
@@ -196,6 +196,7 @@ function render(room) {
       [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant), participantLevel(participant)])]);
   if (key !== rosterKey) {
     rosterKey = key;
+    paintReactionTargets(host,others);
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
     if (host) assigned.set(seatState.hostSeat || 1, host);
     el('hostSeat').replaceChildren(seatNode(assigned.get(1), 1, owner || admin, owner, host));
@@ -467,11 +468,31 @@ function applyRoomAudio(room) {
   if (music?.monitor) music.monitor.gain.value = roomAudioOn ? Number(el('volume').value)/100 : 0;
   paintAudioControls(room);
 }
-function floatReaction(emoji,effect) {
+const playful = {
+  '🤪':['rotate(-25deg)','rotate(25deg)'],
+  '🐒':['translate(-125%,-12px) rotate(-20deg)','translate(25%,-32px) rotate(16deg)'],
+  '🐥':['translate(-50%,3px) scale(.72)','translate(-50%,-39px) scale(1.12)'],
+  '🐸':['translate(-50%,8px) scaleX(1.25)','translate(-50%,-43px) scaleX(.85)'],
+  '🦆':['translate(-125%,-5px)','translate(25%,-13px) rotate(-12deg)'],
+  '🤡':['translate(-50%,-8px) rotate(-30deg)','translate(-50%,-25px) rotate(33deg)'],
+  '🥸':['translate(-50%,-9px) scale(.5)','translate(-50%,-20px) scale(1.32)'],
+  '😜':['translate(-50%,-4px) rotate(12deg)','translate(-50%,-24px) rotate(-18deg)'],
+};
+function paintReactionTargets(host,speakers) {
+  const select=el('reactionTarget');
+  const selected=select.value;
+  const targets=[host,...speakers].filter(Boolean);
+  select.replaceChildren(...targets.map(person=>new Option(displayName(person),person.identity)));
+  if(targets.some(person=>person.identity===selected))select.value=selected;
+}
+function floatReaction(emoji,effect,target) {
   const room = connection;
   requestAnimationFrame(()=>{
     if (connection !== room || !room) return;
-    const chair = el('room').querySelector('.seat-host');
+    const seats=el('room').querySelectorAll('.seat[data-member]');
+    const chair = target
+      ? [...seats].find(seat=>seat.dataset.member===target)
+      : el('room').querySelector('.seat-host');
     if (!chair) return;
     const mark = document.createElement('span');
     mark.className='roomReaction';
@@ -479,8 +500,18 @@ function floatReaction(emoji,effect) {
     mark.setAttribute('aria-hidden','true');
     mark.textContent=emoji;
     chair.append(mark);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      mark.animate?.([{opacity:0,transform:'translate(-50%,8px) scale(.7)'},{opacity:1,transform:'translate(-50%,-8px)',offset:.23},{opacity:0,transform:'translate(-50%,-43px) scale(1.25)'}],1700);
+    const moves=playful[emoji];
+    if(moves)mark.classList.add('playful');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const frames=moves ? [
+        {opacity:0,transform:'translate(-50%,8px) scale(.7)'},
+        {opacity:1,transform:moves[0],offset:.24},
+        {opacity:1,transform:moves[1],offset:.51},
+        {opacity:1,transform:moves[0],offset:.72},
+        {opacity:0,transform:'translate(-50%,-45px) scale(.76)'},
+      ] : [{opacity:0,transform:'translate(-50%,8px) scale(.7)'},{opacity:1,transform:'translate(-50%,-8px)',offset:.23},{opacity:0,transform:'translate(-50%,-43px) scale(1.25)'}];
+      mark.animate?.(frames,1700);
+    }
     setTimeout(()=>mark.remove(),1700);
   });
 }
@@ -502,9 +533,15 @@ function showChat(messages, forceScroll = false) {
     if (event.admin) message.classList.add('adminChatText');
     if (event.reaction) {
       message.classList.add('chatReaction');
-      if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text,event.effect);
+      if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text,event.effect,event.target);
     }
     content.append(name,' ',message);
+    if(event.reaction && event.targetName) {
+      const target=document.createElement('span');
+      target.className='reactionTargetName';
+      target.textContent=' → '+event.targetName;
+      content.append(target);
+    }
     row.append(avatar(event.member, event.name), content);
     chatSeen.set(event.id, row);
     log.append(row);
@@ -827,7 +864,7 @@ function paintPerks(perks) {
   el('emojiChoices').replaceChildren(...perks.reactions.map(emoji=>button(emoji,async()=>{
     const room=connection;
     if(!room)return;
-    const event=await api('/voice/control',{action:'reaction',room:room.name,message:emoji,effect:select.value});
+    const event=await api('/voice/control',{action:'reaction',room:room.name,message:emoji,effect:select.value,target:el('reactionTarget').value});
     if(room!==connection)return;
     emojiTray.hidden=true;
     el('emojiButton').setAttribute('aria-expanded','false');

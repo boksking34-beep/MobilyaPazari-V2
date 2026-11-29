@@ -8,7 +8,7 @@ const badgeLevels = Object.freeze({emerald:50,violet:50,gold:50,
   ...Object.fromEntries(badgeThemes.map(([level,key])=>[key,level])),
 });
 const reactionPacks = [
-  [0,'Temel',['❤️','👏','🔥','😂','😍','🎉','👍','🙌']],
+  [0,'Temel',['❤️','👏','🔥','😂','😍','🎉','👍','🙌','🤪','🐒','🐥','🐸','🦆','🤡','🥸','😜']],
   [60,'Destek',['💜','🤝','💯']],
   [80,'Eğlence',['🤩','🎊','🕺']],
   [100,'Sahne',['🎤','🎶','⭐']],

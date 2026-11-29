@@ -177,6 +177,11 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 #personProfile{display:flex;align-items:center;gap:8px;padding:12px 0;text-decoration:none}
 #personMessageForm{display:flex;gap:5px;margin-top:8px}#personMessageText{flex:1;min-width:0;padding:6px;border-radius:8px}
 #personFeedback{margin:6px 0 0}#listeners .personOpen{background:none;border:0;padding:0}
+#reactionTargetField{margin:0 0 5px;text-align:right;font-size:12px}
+#reactionTarget{max-width:70%;color:inherit;background:#322344;border:1px solid var(--border);border-radius:6px;padding:4px}
+.seat[data-member]{position:relative}
+.roomReaction.playful{font-size:31px}
+#chatLog .reactionTargetName{font-size:11px;color:#e7c7fb}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -255,6 +260,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button><button id="emojiButton" type="button" aria-label="Emoji gönder" aria-expanded="false" aria-controls="emojiTray">😊</button>
 </form>
 <div id="emojiTray" hidden aria-label="Oda emojileri">
+<label id="reactionTargetField">Kime? <select id="reactionTarget"></select></label>
 <label id="reactionEffectField" hidden>Tepki efekti <select id="reactionEffect"></select></label>
 <div id="emojiChoices" class="actions"></div>
 </div>
