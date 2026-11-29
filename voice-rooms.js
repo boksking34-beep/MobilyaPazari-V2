@@ -1,4 +1,7 @@
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
+const { promisify } = require('node:util');
+const derive = promisify(scrypt);
+const backgrounds = new Set(['lounge','ocean','forest','ember']);
 const { AccessToken, TrackSource } = require('livekit-server-sdk');
 
 const roomPattern = /^voice-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -7,6 +10,49 @@ const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
 function createVoiceRooms({ account, body, db, service }) {
   const rooms = new Map();
+  const attempts = new Map();
+  let settingsReady;
+
+  async function settings(id) {
+    await (settingsReady ||= db.query(`CREATE TABLE IF NOT EXISTS voice_room_settings (
+      owner_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      background text NOT NULL DEFAULT 'lounge',
+      password_hash text
+    )`).catch(error => { settingsReady = null; throw error; }));
+    return (await db.query('SELECT background,password_hash FROM voice_room_settings WHERE owner_id=$1', [id])).rows[0]
+      || { background:'lounge', password_hash:null };
+  }
+
+  async function checkPassword(hash, password, key) {
+    const now = Date.now();
+    for (const [id, attempt] of attempts) if (attempt.until <= now) attempts.delete(id);
+    const attempt = attempts.get(key) || { count:0, until:now+60_000 };
+    if (attempt.count >= 6) return 429;
+    attempt.count++;
+    attempts.set(key, attempt);
+    if (typeof password !== 'string' || password.length < 4 || password.length > 64) return 403;
+    const [salt, digest] = hash.split(':');
+    const actual = await derive(password, salt, 32);
+    if (!timingSafeEqual(actual, Buffer.from(digest,'hex'))) return 403;
+    attempts.delete(key);
+    return 200;
+  }
+
+  function availableSeat(state, number, member) {
+    return Number.isInteger(number) && number >= 2 && number <= seatLimit &&
+      !state.locked.has(number) && ![...state.seats].some(([id, seat]) => id !== member && seat === number);
+  }
+
+  function reconcileSeats(state, participants, host) {
+    const speakers = participants.filter(p => p.identity !== host.identity && p.permission?.canPublish);
+    for (const id of state.seats.keys()) if (!state.pending.has(id) && !speakers.some(p => p.identity === id)) state.seats.delete(id);
+    for (const p of speakers) {
+      if (state.seats.has(p.identity)) continue;
+      for (let number=2; number<=seatLimit; number++) {
+        if (availableSeat(state, number, p.identity)) { state.seats.set(p.identity, number); break; }
+      }
+    }
+  }
 
   function owner(room, participants) {
     return participants.find(participant => participant.identity === room.slice(6));
@@ -18,7 +64,7 @@ function createVoiceRooms({ account, body, db, service }) {
       if (state.lastSeen < now - 3_600_000) rooms.delete(key);
     }
     if (rooms.get(room)?.hostSid !== host.sid) {
-      rooms.set(room, { hostSid: host.sid, requests: new Map(), removed: new Set(), chat: [], chatTimes: new Map() });
+      rooms.set(room, { hostSid: host.sid, requests: new Map(), removed: new Set(), chat: [], chatTimes: new Map(), seats: new Map(), locked: new Set(), pending: new Set() });
     }
     const state = rooms.get(room);
     state.lastSeen = now;
@@ -53,7 +99,7 @@ function createVoiceRooms({ account, body, db, service }) {
       const participants = await client.listParticipants(name);
       const host = owner(name, participants);
       if (!host || !await eligible(host.identity)) return null;
-      return { room: name, name: host.name, listeners: participants.length };
+      return { room: name, name: host.name, listeners: participants.length, locked: Boolean((await settings(host.identity)).password_hash) };
     }));
     return results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
   }
@@ -67,12 +113,15 @@ function createVoiceRooms({ account, body, db, service }) {
     if (req.method !== 'POST' || req.headers.origin !== siteOrigin) {
       return reply(403, { error: 'Bu işleme izin verilmiyor.' });
     }
-    const { action, room, target, message } = await body(req) || {};
+    const { action, room, target, message, seat, locked, background, password } = await body(req) || {};
     if (typeof room !== 'string' || !roomPattern.test(room)) {
       return reply(400, { error: 'Geçersiz oda.' });
     }
     const isOwner = room === 'voice-' + user.id;
-    if (['approve', 'deny', 'mute', 'revoke', 'remove', 'close'].includes(action) && !isOwner) {
+    const admin = user.role === 'admin';
+    const canManage = isOwner || admin;
+    if ((['approve', 'deny', 'mute', 'revoke', 'remove', 'close', 'seat-lock'].includes(action) && !canManage) ||
+        (['background', 'password'].includes(action) && !isOwner)) {
       return reply(403, { error: 'Bu işlemi oda sahibi yapabilir.' });
     }
     const participants = action === 'join' && isOwner ? [] : await client.listParticipants(room).catch(error => {
@@ -82,10 +131,16 @@ function createVoiceRooms({ account, body, db, service }) {
     const host = owner(room, participants);
     if (!host && !(isOwner && action === 'join')) return reply(404, { error: 'Oda şu anda kapalı.' });
     const state = host ? roomState(room, host) : null;
-    if (state?.removed.has(String(user.id))) return reply(403, { error: 'Oda sahibi seni bu oturumdan çıkardı.' });
+    const config = await settings(room.slice(6));
+    if (!admin && state?.removed.has(String(user.id))) return reply(403, { error: 'Oda sahibi seni bu oturumdan çıkardı.' });
 
     if (action === 'join') {
       if (!isOwner && !await eligible(host.identity)) return reply(404, { error: 'Oda şu anda kapalı.' });
+      if (!isOwner && !admin && config.password_hash) {
+        if (password == null) return reply(403, { code:'password_required', error:'Oda şifresi gerekli.' });
+        const result = await checkPassword(config.password_hash, password, room + ':' + user.id);
+        if (result !== 200) return reply(result, { code:'password_required', error:result === 429 ? 'Çok fazla deneme. Bir dakika sonra tekrar dene.' : 'Oda şifresi yanlış.' });
+      }
       const profile = await eligible(user.id);
       if (!profile) return reply(403, { error: 'Üye girişi gerekli.' });
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
@@ -101,16 +156,48 @@ function createVoiceRooms({ account, body, db, service }) {
 
     const self = participants.find(participant => participant.identity === String(user.id));
     if (!self) return reply(409, { error: 'Önce odaya bağlan.' });
+    reconcileSeats(state, participants, host);
     if (action === 'state') {
-      const requests = isOwner ? [...state.requests].flatMap(([id, request]) => {
+      const requests = canManage ? [...state.requests].flatMap(([id, request]) => {
         const participant = participants.find(item => item.identity === id && item.sid === request.sid);
-        return participant ? [{ id, name: participant.name }] : [];
+        return participant ? [{ id, name: participant.name, seat:request.seat }] : [];
       }) : [];
       return reply(200, {
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
         chat: state.chat,
+        seats: Object.fromEntries(state.seats), lockedSeats: [...state.locked],
+        locked: Boolean(config.password_hash), background: config.background, canManage,
       });
+    }
+    if (action === 'background') {
+      if (!backgrounds.has(background)) return reply(400,{error:'Geçersiz arka plan.'});
+      await db.query(`INSERT INTO voice_room_settings(owner_id,background) VALUES($1,$2)
+        ON CONFLICT(owner_id) DO UPDATE SET background=EXCLUDED.background`, [user.id,background]);
+      return reply(200,{ok:true});
+    }
+    if (action === 'password') {
+      if (password !== null && (typeof password !== 'string' || password.length < 4 || password.length > 64))
+        return reply(400,{error:'Şifre 4–64 karakter olmalı.'});
+      const salt = randomBytes(16).toString('hex');
+      const hash = password === null ? null : salt+':'+(await derive(password,salt,32)).toString('hex');
+      await db.query(`INSERT INTO voice_room_settings(owner_id,password_hash) VALUES($1,$2)
+        ON CONFLICT(owner_id) DO UPDATE SET password_hash=EXCLUDED.password_hash`, [user.id,hash]);
+      return reply(200,{ok:true});
+    }
+    if (action === 'seat-lock') {
+      if (!Number.isInteger(seat) || seat < 2 || seat > seatLimit || typeof locked !== 'boolean')
+        return reply(400,{error:'Geçersiz koltuk.'});
+      if (locked && [...state.seats.values()].includes(seat)) return reply(409,{error:'Önce koltuğu boşalt.'});
+      if (locked) state.locked.add(seat);
+      else state.locked.delete(seat);
+      return reply(200,{ok:true});
+    }
+    if (action === 'move') {
+      if (isOwner || !self.permission?.canPublish || !availableSeat(state,seat,self.identity))
+        return reply(409,{error:'Bu koltuğa geçilemiyor.'});
+      state.seats.set(self.identity,seat);
+      return reply(200,{ok:true});
     }
     if (action === 'chat') {
       const text = typeof message === 'string' ? message.trim() : '';
@@ -132,7 +219,8 @@ function createVoiceRooms({ account, body, db, service }) {
       if (state.requests.size >= 100 && !state.requests.has(self.identity)) {
         return reply(429, { error: 'İstek listesi dolu.' });
       }
-      state.requests.set(self.identity, { sid: self.sid, until: Date.now() + 120_000 });
+      if (seat != null && !availableSeat(state,seat,self.identity)) return reply(409,{error:'Bu koltuk dolu veya kilitli.'});
+      state.requests.set(self.identity, { sid: self.sid, seat, until: Date.now() + 120_000 });
       return reply(200, { ok: true });
     }
     if (action === 'release' && !isOwner) {
@@ -141,6 +229,8 @@ function createVoiceRooms({ account, body, db, service }) {
       return reply(200, { ok: true });
     }
     if (action === 'close') {
+      if (!admin && (await db.query("SELECT 1 FROM users WHERE role='admin' AND id=ANY($1::uuid[])", [participants.map(p=>p.identity)])).rowCount)
+        return reply(403,{error:'Yönetim odadayken odayı yalnızca Yönetim kapatabilir.'});
       await client.deleteRoom(room);
       rooms.delete(room);
       return reply(200, { ok: true });
@@ -149,8 +239,17 @@ function createVoiceRooms({ account, body, db, service }) {
     if (!['approve', 'deny', 'mute', 'revoke', 'remove'].includes(action)) {
       return reply(400, { error: 'Geçersiz işlem.' });
     }
-    const participant = participants.find(item => item.identity === target && item.identity !== host.identity);
+    const participant = participants.find(item => item.identity === target && (item.identity !== host.identity || (admin && action === 'remove')));
     if (!participant) return reply(404, { error: 'Üye artık odada değil.' });
+    if (action === 'remove') {
+      const role = (await db.query('SELECT role FROM users WHERE id=$1',[target])).rows[0]?.role;
+      if (role === 'admin') return reply(403,{error:'Yönetim hesabı odadan çıkarılamaz.'});
+      if (participant.identity === host.identity) {
+        await client.deleteRoom(room);
+        rooms.delete(room);
+        return reply(200,{ok:true});
+      }
+    }
     if (action === 'approve') {
       const connection = await db.connect();
       try {
@@ -167,7 +266,14 @@ function createVoiceRooms({ account, body, db, service }) {
         if (current.filter(item => item.identity === host.identity || item.permission?.canPublish).length >= seatLimit) {
           return reply(409, { error: '20 mikrofon koltuğu dolu.' });
         }
-        await setSeat(client, room, target, true);
+        reconcileSeats(state,current,host);
+        const assigned = request.seat ?? Array.from({length:19},(_,index)=>index+2).find(number=>availableSeat(state,number,target));
+        if (!availableSeat(state,assigned,target)) return reply(409,{error:'İstenen koltuk dolu veya kilitli.'});
+        state.seats.set(target,assigned);
+        state.pending.add(target);
+        try { await setSeat(client, room, target, true); }
+        catch (error) { state.seats.delete(target); throw error; }
+        finally { state.pending.delete(target); }
         state.requests.delete(target);
       } finally {
         try { await connection.query('ROLLBACK'); } finally { connection.release(); }

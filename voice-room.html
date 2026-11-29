@@ -60,6 +60,12 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 #giftDialog::backdrop{background:#0c0617b3}#giftDialog header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #giftChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 #giftChoices button{padding:8px 4px;font-size:12px}#giftNotice{color:var(--gold);padding:4px 0}
+.stage[data-background="ocean"]{background:radial-gradient(ellipse at 50% -15%,#397b9b,transparent 72%),linear-gradient(160deg,#19374b,#0a182e 85%)}
+.stage[data-background="forest"]{background:radial-gradient(ellipse at 45% -25%,#5b8156,transparent 70%),linear-gradient(160deg,#203e36,#111d24 90%)}
+.stage[data-background="ember"]{background:radial-gradient(ellipse at 50% -25%,#ab6943,transparent 75%),linear-gradient(160deg,#512d3c,#24142c 85%)}
+.seat-locked .chair{opacity:.65}.seat-number{color:#e0cde9;font-size:10px}
+.seat-actions{padding:8px 12px}.seat-actions:empty{display:none}
+#roomSettings select,#roomPassword{font:inherit;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px;padding:7px;max-width:100%}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -80,6 +86,18 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 <ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
 </div>
 <div class="room-tools">
+<details id="roomSettings" hidden>
+<summary>Oda ayarları</summary>
+<label>Arka plan <select id="roomBackground">
+<option value="lounge">Mor lounge</option><option value="ocean">Gece mavisi</option>
+<option value="forest">Orman yeşili</option><option value="ember">Gün batımı</option>
+</select></label>
+<form id="roomPasswordForm">
+<label>Oda şifresi <input id="roomPassword" type="password" minlength="4" maxlength="64" autocomplete="new-password" required></label>
+<div class="actions"><button type="submit">Odayı şifrele</button><button id="unlockRoom" type="button" hidden>Oda kilidini aç</button></div>
+</form>
+</details>
+<div id="seatActions" class="actions seat-actions"></div>
 <div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
 <details open><summary id="listenerCount">Dinleyiciler</summary><ul id="listeners"></ul></details>
 <details id="requestsPanel" hidden open><summary id="requestCount">Mikrofon istekleri</summary><ul id="requests"></ul></details>
@@ -102,6 +120,7 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </form>
 </div>
 <div class="actions controls">
+<button id="adminClose" type="button" hidden>Yönetim · Odayı kapat</button>
 <button id="mic" hidden>Mikrofonu aç</button>
 <button id="request" hidden>Mikrofon iste</button>
 <button id="release" hidden>Koltuğu bırak</button>
