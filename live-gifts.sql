@@ -37,3 +37,5 @@ CREATE TABLE IF NOT EXISTS voice_gift_deliveries (
  room text NOT NULL,
  recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
+
+ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS gift_xp integer CHECK (gift_xp >= 0);

@@ -24,20 +24,24 @@ async function review(db,actor,id,approve){
  return r.status;
  });
 }
-const gifts=Object.freeze({rose:5,heart:10,diamond:50,money:100,crown:250,rocket:500,lion:1000,car:2500,jet:5000});
+const gifts=Object.freeze({rose:5,heart:15,diamond:60,money:120,crown:300,rocket:600,lion:1200,car:2800,jet:5000});
+const giftXp=Object.freeze({rose:1,heart:2,diamond:4,money:6,crown:9,rocket:14,lion:20,car:32,jet:48});
+function giftCost(gift,admin,paid){
+ return admin||(!paid&&gift==='rose')?0:gifts[gift];
+}
 async function spend(db,user,gift,deliver=async()=>{},options={}){
  if(!user||!Object.hasOwn(gifts,gift))throw Error('Geçersiz hediye');
  return transaction(db,async c=>{
- const admin=user.role==='admin',cost=admin||(!options.paid&&gift==='rose')?0:gifts[gift];
+ const admin=user.role==='admin',cost=giftCost(gift,admin,options.paid),xp=cost?giftXp[gift]:0;
  if(cost){
  const r=await c.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2 RETURNING balance',[user.id,cost]);
  if(!r.rowCount)throw Error('Yetersiz bakiye');
  }
  const id=crypto.randomUUID();
- await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id,gift_key) VALUES($1,$2,$3,$4,$2,$5)',[id,user.id,-cost,admin?'admin_gift':'gift',gift]);
- const result={id,gift,cost};
+ await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id,gift_key,gift_xp) VALUES($1,$2,$3,$4,$2,$5,$6)',[id,user.id,-cost,admin?'admin_gift':'gift',gift,xp]);
+ const result={id,gift,cost,xp};
  await deliver(result,c);
  return result;
  });
 }
-module.exports={submit,review,spend,gifts,packages};
+module.exports={submit,review,spend,gifts,giftXp,giftCost,packages};

@@ -134,22 +134,23 @@ function renderGift(event) {
     catalog.replaceChildren();
     for (const [id, name] of Object.entries(giftNames)) {
       const cost = data.admin || id === 'rose' ? 0 : data.gifts[id];
+      const xp = cost ? data.giftXp[id] : 0;
       const button = node('button');
-      button.append(giftPicture(id),document.createTextNode(name + ' · ' + (cost ? cost + ' jeton' : 'Ücretsiz')));
+      button.append(giftPicture(id),document.createTextNode(name + ' · ' + (cost ? cost + ' jeton' : 'Ücretsiz') + ' · '+xp+' XP'));
       button.onclick = event => {
         if (event.detail && touch?.moved) return;
         operation(async () => {
         if (!room) throw Error('Önce canlı yayına bağlanın');
         if (cost && BigInt(data.balance) < BigInt(cost)) throw Error('Yetersiz bakiye. Aşağıdan jeton yükleyebilirsiniz.');
-        if (cost && !await confirmGift(name + ' · ' + cost + ' jeton')) return;
+        if (cost && !await confirmGift(name + ' · ' + cost + ' jeton · +'+xp+' XP')) return;
         if (!room || !dialog.open) return;
-        const result = await api('/send', { room: code, gift: id });
+        const result = await api('/send', { room: code, gift: id, price:cost });
         dialog.close();
         renderGift(result.event);
         if (result.event.progress && typeof result.event.member === 'string')
           liveLevels.set(result.event.member,result.event.progress);
         const reached = result.event.progress?.level > data.progress?.level;
-        status(reached ? 'Seviye ' + result.event.progress.level + ' açıldı!' : 'Hediye gönderildi');
+        status(reached ? 'Seviye ' + result.event.progress.level + ' açıldı!' : 'Hediye gönderildi'+(result.xp?' · +'+result.xp+' XP':''));
         });
       };
       catalog.append(button);

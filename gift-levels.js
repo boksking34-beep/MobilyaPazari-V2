@@ -45,7 +45,7 @@ const rewards = Object.freeze({
 });
 const maxLevel = Math.max(...Object.keys(rewards).map(Number));
 const costs = Object.fromEntries(Object.entries(gifts).map(([gift, cost]) => [-cost, gift]));
-costs[0] = 'rose';
+Object.assign(costs,{0:'rose','-10':'heart','-50':'diamond','-100':'money','-250':'crown','-500':'rocket','-1000':'lion','-2500':'car'});
 
 const vipThresholds=[10,30,50,70,90,110,140,180];
 const vipRewards=[
@@ -61,7 +61,10 @@ const vipRewards=[
 const vipEmojis=[['✨','🤗'],['🥳','😎'],['💎','🌟'],['🦋','🎈'],['🐅','🦁'],['⚡','🔱'],['🌠','🛸'],['🦅','🏅']];
 
 function progress(giftCount) {
-  const xp = 10 * Number(giftCount || 0);
+  return progressFromXp(10 * Number(giftCount || 0));
+}
+
+function progressFromXp(xp) {
   const level = Math.min(maxLevel, 1 + Math.floor(xp / 100));
   return { xp, level, maxLevel, next: Object.keys(rewards).map(Number).find(required => required > level) || null };
 }
@@ -70,16 +73,17 @@ async function readLevel(db, userId, { showcase = false, admin = false } = {}) {
   const result = await db.query(`
     WITH gifts_by_day AS (
       SELECT delta, (created_at AT TIME ZONE 'Europe/Istanbul')::date AS sent_day, count(*) AS quantity
-      FROM gift_ledger WHERE user_id=$1 AND reason='gift'
+      FROM gift_ledger WHERE user_id=$1 AND reason='gift' AND gift_xp IS NULL
       GROUP BY delta, sent_day
     )
-    SELECT COALESCE(sum(CASE WHEN delta=0 THEN least(quantity,3) ELSE quantity END),0) AS earned,
+    SELECT COALESCE(sum(CASE WHEN delta=0 THEN least(quantity,3) ELSE quantity END),0) * 10
+      + COALESCE((SELECT sum(gift_xp) FROM gift_ledger WHERE user_id=$1 AND reason='gift'),0) AS earned_xp,
       (SELECT badge FROM gift_badges WHERE user_id=$1) AS badge
     FROM gifts_by_day
   `, [userId]);
   const row = result.rows[0] || {};
   const data = admin ? {xp:null,level:maxLevel,maxLevel,next:null,badge:row.badge||'imperial'} :
-    { ...progress(row.earned), badge: row.badge || null };
+    { ...progressFromXp(Number(row.earned_xp || 0)), badge: row.badge || null };
   if (showcase && data.level >= 40) {
     const history = await db.query(`SELECT gift_key,delta,count(*) AS quantity FROM gift_ledger
       WHERE user_id=$1 AND (reason='gift' OR ($2 AND reason='admin_gift' AND gift_key IS NOT NULL))

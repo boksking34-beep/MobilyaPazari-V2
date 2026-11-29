@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DataPacket_Kind } = require('livekit-server-sdk');
-const { spend, submit, review, gifts, packages } = require('./gift-wallet');
+const { spend, submit, review, gifts, giftXp, giftCost, packages } = require('./gift-wallet');
 const { readLevel, setBadge, rewards, badges, badgeLevels } = require('./gift-levels');
 const { liveKitRoomService } = require('./live-guests');
 
@@ -61,7 +61,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
 
     if (req.method === 'GET' && action === '/voice-catalog') {
       const wallet=await db.query('SELECT balance FROM gift_wallets WHERE user_id=$1',[user.id]);
-      return reply(200,{gifts,balance:wallet.rows[0]?.balance || '0',admin});
+      return reply(200,{gifts,giftXp,balance:wallet.rows[0]?.balance || '0',admin});
     }
     if (req.method === 'GET' && !action) {
       const [wallet, orders, progress] = await Promise.all([
@@ -70,7 +70,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         level(user.id,{admin}),
       ]);
       return reply(200, {
-        gifts, balance: wallet.rows[0]?.balance || '0', admin, payment, progress,
+        gifts, giftXp, balance: wallet.rows[0]?.balance || '0', admin, payment, progress,
         packages: [...packages].map(coins => ({ coins, amountKurus: coins * 50 })),
         orders: orders.rows,
       });
@@ -138,7 +138,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       if (voiceRoom && (typeof b.recipient !== 'string' || !uuid.test(b.recipient))) {
         return reply(400,{error:'Odadaki bir alıcıyı seç.'});
       }
-      if (voiceRoom && b.price !== gifts[b.gift]) {
+      const charge = giftCost(b.gift,admin,voiceRoom);
+      if ((voiceRoom && b.price!==gifts[b.gift]) || (!voiceRoom && (charge>0||b.price!==undefined) && b.price!==charge)) {
         return reply(409,{error:'Hediye fiyatı değişti. Menüyü yeniden aç.'});
       }
       const timestamp = Date.now();
@@ -165,9 +166,9 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         }
 
         let event;
-        const result = await spend(db, user, b.gift, async ({ id }, transaction) => {
+        const result = await spend(db, user, b.gift, async ({ id, xp }, transaction) => {
           const progress = await readLevel(transaction,user.id,{admin});
-          event = { progress, id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
+          event = { progress, id, xp, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
           if (voiceRoom) {
             event.recipient = (recipient.name || 'Üye').slice(0,80);
             event.recipientId = recipient.identity;
@@ -190,7 +191,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           cooldowns.set(user.id, until);
           setTimeout(() => { if (cooldowns.get(user.id) === until) cooldowns.delete(user.id); }, until - Date.now()).unref();
         }
-        return reply(200, { event, cost: result.cost });
+        return reply(200, { event, cost: result.cost, xp:result.xp });
       } catch (error) {
         if (error.message === 'Yetersiz bakiye') return reply(409, { error: error.message });
         throw error;

@@ -47,7 +47,7 @@ function createMemberSocial({db,account,body,initializeWallet}) {
       if(marker.rowCount)await connection.query(`
         WITH daily AS (
           SELECT user_id,delta,(created_at AT TIME ZONE 'Europe/Istanbul')::date AS day,count(*) AS quantity
-          FROM gift_ledger WHERE reason='gift' GROUP BY user_id,delta,day
+          FROM gift_ledger WHERE reason='gift' AND gift_xp IS NULL GROUP BY user_id,delta,day
         ), previous_levels AS (
           SELECT user_id,1+floor(sum(CASE WHEN delta=0 THEN least(quantity,3) ELSE quantity END)/10) AS level
           FROM daily GROUP BY user_id

@@ -608,13 +608,14 @@ async function openGifts() {
     for(const [id,price] of Object.entries(data.gifts)) {
       if(!Object.hasOwn(giftNames,id))continue;
       const label=giftNames[id];
+      const xp=data.admin?0:data.giftXp[id];
       const tile=button('',async()=>{
         if(giftBusy||connection!==room||!dialog.open)return;
         const select=el('giftRecipient');
         const recipient=select.value;
         const recipientName=select.selectedOptions[0]?.textContent;
         if(!recipient){error.textContent='Bir alıcı seç.';return}
-        if(!data.admin&&!confirm(recipientName+' için '+label+' · '+price+' jeton harcansın mı?'))return;
+        if(!data.admin&&!confirm(recipientName+' için '+label+' · '+price+' jeton · +'+xp+' XP. Gönderilsin mi?'))return;
         giftBusy=true;
         error.textContent='';
         try {
@@ -622,6 +623,7 @@ async function openGifts() {
           if(connection!==room)return;
           dialog.close();
           showGift(result.event);
+          if(result.xp)status('Hediye gönderildi · +'+result.xp+' XP');
         } catch(failure){error.textContent=failure.message}
         finally{giftBusy=false}
       });
@@ -629,7 +631,7 @@ async function openGifts() {
       const title=document.createElement('strong');
       title.textContent=label;
       const cost=document.createElement('small');
-      cost.textContent=data.admin?'Ücretsiz':price+' jeton';
+      cost.textContent=(data.admin?'Ücretsiz':price+' jeton')+' · '+xp+' XP';
       tile.append(giftArtNode(id),title,cost);
       choices.append(tile);
     }
