@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const { AccessToken, TrackSource } = require('livekit-server-sdk');
 
 const roomPattern = /^voice-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -17,7 +18,7 @@ function createVoiceRooms({ account, body, db, service }) {
       if (state.lastSeen < now - 3_600_000) rooms.delete(key);
     }
     if (rooms.get(room)?.hostSid !== host.sid) {
-      rooms.set(room, { hostSid: host.sid, requests: new Map(), removed: new Set() });
+      rooms.set(room, { hostSid: host.sid, requests: new Map(), removed: new Set(), chat: [], chatTimes: new Map() });
     }
     const state = rooms.get(room);
     state.lastSeen = now;
@@ -66,7 +67,7 @@ function createVoiceRooms({ account, body, db, service }) {
     if (req.method !== 'POST' || req.headers.origin !== siteOrigin) {
       return reply(403, { error: 'Bu işleme izin verilmiyor.' });
     }
-    const { action, room, target } = await body(req) || {};
+    const { action, room, target, message } = await body(req) || {};
     if (typeof room !== 'string' || !roomPattern.test(room)) {
       return reply(400, { error: 'Geçersiz oda.' });
     }
@@ -108,7 +109,23 @@ function createVoiceRooms({ account, body, db, service }) {
       return reply(200, {
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
+        chat: state.chat,
       });
+    }
+    if (action === 'chat') {
+      const text = typeof message === 'string' ? message.trim() : '';
+      if (!text || text.length > 300) return reply(400, { error: 'Mesaj 1–300 karakter olmalı.' });
+      const now = Date.now();
+      const last = state.chatTimes.get(self.identity) || 0;
+      if (now - last < 1200) return reply(429, { error: 'Tekrar yazmadan önce biraz bekle.' });
+      state.chatTimes.set(self.identity, now);
+      if (state.chatTimes.size > 250) {
+        for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
+      }
+      const event = { id: randomUUID(), member: self.identity, name: self.name || 'Üye', text };
+      state.chat.push(event);
+      if (state.chat.length > 50) state.chat.shift();
+      return reply(201, event);
     }
     if (action === 'request') {
       if (self.permission?.canPublish) return reply(409, { error: 'Zaten mikrofon koltuğundasın.' });

@@ -41,6 +41,25 @@ summary{cursor:pointer;font-weight:650;padding:3px 1px}summary::marker{color:#d5
 .controls button{font-size:12px;min-height:40px}.controls #mic,.controls #request,#open{background:#8b4dab;border-color:#e0b0f2}.controls #leave{background:#512637;border-color:#e899b566}
 small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-align:middle;accent-color:#cb95e9}
 @media(min-width:640px){main{padding:22px}.stage{padding:18px 20px}.seats{gap:12px 6px}.seat{min-height:69px}.chair{width:54px}.seat-name{font-size:12px}}
+.avatar{position:relative;display:inline-grid;place-items:center;isolation:isolate;width:34px;height:34px;overflow:hidden;border-radius:50%;background:#543168;border:1px solid #dfb5f6;color:#fff;font-weight:800;font-size:11px;flex:none}
+.avatar img,.avatar video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.chair .avatar{align-self:start;margin-top:1px;width:31px;height:31px}
+.seat-host .avatar{width:37px;height:37px;border-color:#f6d79b}
+.seat.speaking .avatar{border-color:#9bf5c4}
+#listeners{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:5px}
+#listeners .listener{display:flex;flex-direction:column;gap:4px;text-align:center;min-width:0;padding:6px 0}
+.listener button{font-size:11px;padding:4px 7px}
+#roomChat{padding:10px 12px;border-top:1px solid var(--border)}
+#chatLog{max-height:168px;min-height:64px;overflow:auto;margin:6px 0;font-size:13px}
+#chatLog li{display:flex;align-items:flex-start;gap:7px;padding:4px 0;overflow-wrap:anywhere}
+#chatLog .avatar{width:25px;height:25px;font-size:9px}
+#chatLog strong{color:#ebcef8}
+#chatForm{display:flex;gap:6px}#chatInput{min-width:0;flex:1;padding:9px;border:1px solid var(--border);border-radius:12px;background:#251832;color:inherit;font:inherit}
+#chatForm button{font-size:12px}#giftButton{background:#744327;border-color:#d5986e}
+#giftDialog{width:min(460px,calc(100% - 24px));max-height:80dvh;background:#241630;color:var(--ink);border:1px solid var(--border);border-radius:18px;padding:14px}
+#giftDialog::backdrop{background:#0c0617b3}#giftDialog header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#giftChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+#giftChoices button{padding:8px 4px;font-size:12px}#giftNotice{color:var(--gold);padding:4px 0}
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/voice-room.js"></script>
@@ -62,7 +81,7 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </div>
 <div class="room-tools">
 <div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
-<details><summary id="listenerCount">Dinleyiciler</summary><ul id="listeners"></ul></details>
+<details open><summary id="listenerCount">Dinleyiciler</summary><ul id="listeners"></ul></details>
 <details id="requestsPanel" hidden open><summary id="requestCount">Mikrofon istekleri</summary><ul id="requests"></ul></details>
 <details><summary>Oda müziği</summary>
 <label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
@@ -73,6 +92,15 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </div>
 </details>
 </div>
+<div id="roomChat">
+<h3>Oda sohbeti</h3>
+<ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>
+<p id="giftNotice" role="status" hidden></p>
+<form id="chatForm">
+<input id="chatInput" type="text" placeholder="Mesaj yaz…" aria-label="Oda mesajı" maxlength="300" autocomplete="off" required>
+<button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button>
+</form>
+</div>
 <div class="actions controls">
 <button id="mic" hidden>Mikrofonu aç</button>
 <button id="request" hidden>Mikrofon iste</button>
@@ -82,4 +110,9 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 </div>
 <div id="tracks" hidden></div>
 </section>
+<dialog id="giftDialog">
+<header><h2>Hediye gönder</h2><form method="dialog"><button aria-label="Hediye menüsünü kapat">✕</button></form></header>
+<p id="giftRecipient"></p><p id="giftBalance"></p><p id="giftError" role="status"></p>
+<div id="giftChoices"></div>
+</dialog>
 </main></body></html>

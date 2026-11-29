@@ -9,6 +9,15 @@ let musicBusy = false;
 let requested = false;
 let selectedMember = null;
 let rosterKey = '';
+const avatars = new Map();
+const chatSeen = new Map();
+const giftSeen = new Set();
+const giftNames = {
+  rose: '🌹 Gül', heart: '💜 Kalp', diamond: '💎 Elmas', money: '💸 Para',
+  crown: '👑 Taç', rocket: '🚀 Roket', lion: '🦁 Aslan', car: '🏎️ Araba', jet: '✈️ Jet',
+};
+let giftBusy = false;
+let giftNoticeTimer;
 
 async function api(path, data) {
   const response = await fetch(path, data ? {
@@ -85,7 +94,12 @@ function render(room) {
       seatNode(others[index], false, owner, !canSpeak && !requested)
     ));
     el('listeners').replaceChildren(...(listeners.length ? listeners.map(participant => {
-      const row = item(displayName(participant));
+      const row = item('');
+      row.className = 'listener';
+      const name = document.createElement('span');
+      name.className = 'seat-name';
+      name.textContent = name.title = displayName(participant);
+      row.append(avatar(participant.identity, name.textContent), name);
       if (owner) row.append(button('Çıkar', () => remove(participant)));
       return row;
     }) : [item('Şu anda dinleyici yok.')]));
@@ -113,9 +127,6 @@ function seatNode(participant, host, canManage, canRequest) {
   if (participant) row.dataset.member = participant.identity;
   const name = participant ? displayName(participant) : 'Boş';
   const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
-  const initials = participant
-    ? name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr')
-    : '+';
   let chair;
   if (participant && canManage) {
     chair = button('', () => {
@@ -136,8 +147,8 @@ function seatNode(participant, host, canManage, canRequest) {
   const mark = document.createElement('span');
   mark.className = 'chair-mark';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = initials;
-  chair.append(mark);
+  mark.textContent = '+';
+  chair.append(participant ? avatar(participant.identity, name) : mark);
   const caption = document.createElement('span');
   caption.className = 'seat-name';
   caption.textContent = name;
@@ -150,6 +161,105 @@ function seatNode(participant, host, canManage, canRequest) {
     row.append(role);
   }
   return row;
+}
+
+function avatar(id, name) {
+  const avatar = document.createElement('span');
+  avatar.className = 'avatar';
+  avatar.setAttribute('aria-hidden', 'true');
+  avatar.textContent = name.trim().split(/\s+/).slice(0, 2)
+    .map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr') || 'Ü';
+  if (!/^[a-f0-9-]{36}$/i.test(id || '')) return avatar;
+  if (!avatars.has(id)) {
+    if (avatars.size >= 100) avatars.delete(avatars.keys().next().value);
+    avatars.set(id, api('/live-avatar?id=' + encodeURIComponent(id))
+      .then(data => data.avatar).catch(() => null));
+  }
+  avatars.get(id).then(source => {
+    if (typeof source !== 'string') return;
+    const image = /^data:image\/(?:jpeg|png|webp|gif);base64,/i.test(source);
+    const video = /^data:video\/(?:mp4|webm);base64,/i.test(source);
+    if (!image && !video) return;
+    const media = document.createElement(image ? 'img' : 'video');
+    if (image) media.alt = '';
+    else { media.muted = true; media.autoplay = true; media.loop = true; media.playsInline = true; }
+    media.addEventListener('error', () => media.remove(), { once: true });
+    media.src = source;
+    avatar.append(media);
+  });
+  return avatar;
+}
+
+function showChat(messages, forceScroll = false) {
+  const log = el('chatLog');
+  const follow = forceScroll || log.scrollHeight - log.scrollTop - log.clientHeight < 35;
+  for (const event of messages) {
+    if (chatSeen.has(event.id)) continue;
+    const row = item('');
+    const name = document.createElement('strong');
+    name.textContent = event.name + ' ';
+    const content = document.createElement('span');
+    content.append(name, document.createTextNode(event.text));
+    row.append(avatar(event.member, event.name), content);
+    chatSeen.set(event.id, row);
+    log.append(row);
+    if (chatSeen.size > 50) {
+      const first = chatSeen.keys().next().value;
+      chatSeen.get(first).remove();
+      chatSeen.delete(first);
+    }
+  }
+  if (follow) log.scrollTop = log.scrollHeight;
+}
+
+function showGift(event) {
+  if (event?.type !== 'gift' || !Object.hasOwn(giftNames, event.gift) ||
+      typeof event.id !== 'string' || giftSeen.has(event.id)) return;
+  giftSeen.add(event.id);
+  if (giftSeen.size > 60) giftSeen.delete(giftSeen.keys().next().value);
+  const notice = el('giftNotice');
+  notice.textContent = (event.sender || 'Üye') + ' gönderdi · ' + giftNames[event.gift];
+  notice.hidden = false;
+  notice.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 240);
+  clearTimeout(giftNoticeTimer);
+  giftNoticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+}
+
+async function openGifts() {
+  const room = connection;
+  if (!room) return;
+  const dialog = el('giftDialog');
+  const error = el('giftError');
+  const choices = el('giftChoices');
+  error.textContent = '';
+  choices.replaceChildren();
+  el('giftBalance').textContent = 'Bakiye yükleniyor…';
+  const owner = room.remoteParticipants.get(room.name.slice(6));
+  el('giftRecipient').textContent = isOwner(room) ? 'Üyeler oda sahibine hediye gönderebilir.' : 'Alıcı · ' + displayName(owner || {});
+  if (!dialog.open) dialog.showModal();
+  try {
+    const data = await api('/live-gifts');
+    if (connection !== room || !dialog.open) return;
+    el('giftBalance').textContent = 'Bakiye · ' + data.balance + ' jeton';
+    if (isOwner(room)) return;
+    for (const [id, listedPrice] of Object.entries(data.gifts)) {
+      const price = data.admin || id === 'rose' ? 0 : listedPrice;
+      const label = giftNames[id] || id;
+      choices.append(button(label + ' · ' + (price ? price + ' jeton' : 'Ücretsiz'), async () => {
+        if (giftBusy || connection !== room) return;
+        if (price && !confirm(label + ' göndermek için ' + price + ' jeton harcansın mı?')) return;
+        giftBusy = true;
+        error.textContent = '';
+        try {
+          const result = await api('/live-gifts/send', { room: room.name, gift: id });
+          if (connection !== room) return;
+          dialog.close();
+          showGift(result.event);
+        } catch (failure) { error.textContent = failure.message; }
+        finally { giftBusy = false; }
+      }));
+    }
+  } catch (failure) { error.textContent = failure.message; }
 }
 
 async function remove(participant) {
@@ -235,6 +345,14 @@ function disconnected(room, message) {
   requested = false;
   selectedMember = null;
   rosterKey = '';
+  avatars.clear();
+  chatSeen.clear();
+  giftSeen.clear();
+  clearTimeout(giftNoticeTimer);
+  el('chatLog').replaceChildren();
+  el('chatForm').reset();
+  el('giftNotice').hidden = true;
+  if (el('giftDialog').open) el('giftDialog').close();
   el('tracks').replaceChildren();
   el('room').hidden = true;
   el('directory').hidden = false;
@@ -251,6 +369,10 @@ async function join(name) {
     const { Room, RoomEvent } = window.LivekitClient;
     room = new Room();
     room.on(RoomEvent.TrackSubscribed, attach);
+    room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+      if (connection !== room || participant || topic !== 'alsat360.gift') return;
+      try { showGift(JSON.parse(new TextDecoder().decode(payload))); } catch {}
+    });
     room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(node => node.remove()));
     room.on(RoomEvent.ParticipantDisconnected, participant => {
       if (participant.identity === name.slice(6)) room.disconnect().catch(() => {});
@@ -298,6 +420,7 @@ async function refresh() {
     if (room) {
       const state = await action('state');
       if (connection !== room) return;
+      showChat(state.chat || []);
       requested = state.requested;
       el('requestCount').textContent = 'Mikrofon istekleri · ' + state.requests.length;
       el('requests').replaceChildren(...state.requests.map(request => {
@@ -326,6 +449,24 @@ async function refresh() {
   } finally { refreshing = false; }
 }
 
+el('giftButton').onclick = openGifts;
+el('chatForm').onsubmit = async event => {
+  event.preventDefault();
+  const room = connection;
+  const input = el('chatInput');
+  const send = event.submitter || event.currentTarget.querySelector('button[type=submit]');
+  const message = input.value.trim();
+  if (!room || !message || send.disabled) return;
+  send.disabled = true;
+  try {
+    const result = await api('/voice/control', { action: 'chat', room: room.name, message });
+    if (connection === room) {
+      if (input.value.trim() === message) input.value = '';
+      showChat([result], true);
+    }
+  } catch (error) { status(error.message); }
+  finally { send.disabled = false; }
+};
 el('open').onclick = () => join('voice-' + user.id);
 el('leave').onclick = async () => {
   const room = connection;

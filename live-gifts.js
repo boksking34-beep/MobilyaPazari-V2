@@ -7,6 +7,7 @@ const { liveKitRoomService } = require('./live-guests');
 
 const origin = 'https://mobilya-pazari-v2.onrender.com';
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const voiceRoomPattern = /^voice-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const roomPattern = /^seller-[a-zA-Z0-9-]{1,80}$/;
 const schema = fs.readFileSync(path.join(__dirname, 'live-gifts.sql'), 'utf8');
 
@@ -126,7 +127,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     }
 
     if (action === '/send') {
-      if (typeof b.room !== 'string' || !roomPattern.test(b.room) ||
+      const voiceRoom = typeof b.room === 'string' && voiceRoomPattern.test(b.room);
+      if (typeof b.room !== 'string' || (!voiceRoom && !roomPattern.test(b.room)) ||
           typeof b.gift !== 'string' || !Object.hasOwn(gifts, b.gift))
         return reply(400, { error: 'Geçersiz hediye veya yayın' });
       const timestamp = Date.now();
@@ -137,12 +139,18 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         const client = service();
         if (!client) return reply(503, { error: 'Yayın altyapısı hazır değil' });
         const participants = await client.listParticipants(b.room);
-        const host = participants.find(p => p.identity === 'host-' + b.room.slice(7));
+        const host = participants.find(p => p.identity === (voiceRoom ? b.room.slice(6) : 'host-' + b.room.slice(7)));
         const sender = participants.find(p => {
+          if (voiceRoom) return p.identity === String(user.id);
           try { return JSON.parse(p.metadata || '{}').member === String(user.id); }
           catch { return false; }
         });
-        if (!host || !sender) return reply(409, { error: 'Hediye göndermek için aktif yayına bağlanın' });
+        if (!host || !sender) return reply(409, { error: 'Hediye göndermek için aktif odaya veya yayına bağlanın' });
+        if (voiceRoom) {
+          if (host.identity === sender.identity) return reply(409, { error: 'Kendi odana hediye gönderemezsin' });
+          const activeHost = await db.query('SELECT 1 FROM users WHERE id=$1 AND NOT blocked', [host.identity]);
+          if (!activeHost.rowCount) return reply(409, { error: 'Sesli oda artık açık değil' });
+        }
 
         let event;
         const result = await spend(db, user, b.gift, async ({ id }, transaction) => {
@@ -150,7 +158,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           event = { progress, id, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
           await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
         });
-        announcements.push({
+        if (!voiceRoom) announcements.push({
           id: event.id, gift: event.gift, sender: event.sender,
           recipient: (host.name || 'Yayıncı').slice(0, 80), at: Date.now(),
         });
