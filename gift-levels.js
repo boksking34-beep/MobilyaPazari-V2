@@ -1,12 +1,19 @@
 const { gifts } = require('./gift-wallet');
 
-const badges = Object.freeze({ emerald: 'Zümrüt', violet: 'Mor', gold: 'Altın' });
+const badgeThemes = [[60,"ruby","Yakut"],[70,"sapphire","Safir"],[80,"copper","Bakır"],[90,"jade","Yeşim"],[100,"platinum","Platin"],[110,"amethyst","Ametist"],[120,"aurora","Kuzey Işıkları"],[130,"flame","Alev"],[140,"ocean","Okyanus"],[150,"obsidian","Obsidyen"],[160,"solar","Güneş"],[170,"galaxy","Galaksi"],[180,"imperial","İmparator"]];
+const badges = Object.freeze({ emerald: 'Zümrüt', violet: 'Mor', gold: 'Altın',
+  ...Object.fromEntries(badgeThemes.map(([,key,name])=>[key,name])),
+});
+const badgeLevels = Object.freeze({emerald:50,violet:50,gold:50,
+  ...Object.fromEntries(badgeThemes.map(([level,key])=>[key,level])),
+});
 const rewards = Object.freeze({
   10: 'Canlı sohbet rozeti',
   20: 'Profil çerçevesi',
   30: 'Yayına giriş animasyonu',
   40: 'Hediye vitrini',
   50: 'Kişiselleştirilebilir sohbet rozeti',
+  ...Object.fromEntries(badgeThemes.map(([level,,name])=>[level,name+' rozet teması'])),
 });
 const maxLevel = Math.max(...Object.keys(rewards).map(Number));
 const costs = Object.fromEntries(Object.entries(gifts).map(([gift, cost]) => [-cost, gift]));
@@ -30,7 +37,7 @@ async function readLevel(db, userId, { showcase = false, admin = false } = {}) {
     FROM gifts_by_day
   `, [userId]);
   const row = result.rows[0] || {};
-  const data = admin ? {xp:null,level:maxLevel,maxLevel,next:null,badge:row.badge||'gold'} :
+  const data = admin ? {xp:null,level:maxLevel,maxLevel,next:null,badge:row.badge||'imperial'} :
     { ...progress(row.earned), badge: row.badge || null };
   if (showcase && data.level >= 40) {
     const history = await db.query(`SELECT gift_key,delta,count(*) AS quantity FROM gift_ledger
@@ -49,10 +56,10 @@ async function readLevel(db, userId, { showcase = false, admin = false } = {}) {
 async function setBadge(db, userId, badge, admin = false) {
   if (!Object.hasOwn(badges, badge)) return null;
   const before = await readLevel(db, userId,{admin});
-  if (before.level < 50) return null;
+  if (before.level < badgeLevels[badge]) return null;
   await db.query(`INSERT INTO gift_badges(user_id,badge) VALUES($1,$2)
     ON CONFLICT(user_id) DO UPDATE SET badge=EXCLUDED.badge`, [userId,badge]);
   return { ...before, badge };
 }
 
-module.exports = { progress, readLevel, setBadge, rewards, badges };
+module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels };

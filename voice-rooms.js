@@ -173,7 +173,7 @@ function createVoiceRooms({ account, body, db, service, level }) {
       if (!profile) return reply(403, { error: 'Üye girişi gerekli.' });
       const progress = await level(user.id,{admin}).catch(()=>null);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: String(user.id), name: admin ? 'ARAS' : profile.name, ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 50 : 0)}),
+        identity: String(user.id), name: admin ? 'ARAS' : profile.name, ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge}),
       });
       token.addGrant({
         room, roomJoin: true, canSubscribe: true, canPublish: isOwner,
@@ -282,9 +282,10 @@ function createVoiceRooms({ account, body, db, service, level }) {
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      let memberLevel = admin ? 50 : 0;
-      try { memberLevel = JSON.parse(self.metadata || '{}').level ?? memberLevel; } catch {}
-      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, text, ...(reaction ? {reaction:true,at:now} : {}) };
+      let memberLevel = admin ? 180 : 0;
+      let badge;
+      try { const metadata=JSON.parse(self.metadata || '{}'); memberLevel=metadata.level ?? memberLevel; badge=metadata.badge; } catch {}
+      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, text, ...(reaction ? {reaction:true,at:now} : {}) };
       state.chat.push(event);
       if (state.chat.length > 50) state.chat.shift();
       return reply(201, event);

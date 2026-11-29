@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DataPacket_Kind } = require('livekit-server-sdk');
 const { spend, submit, review, gifts, packages } = require('./gift-wallet');
-const { readLevel, setBadge, rewards, badges } = require('./gift-levels');
+const { readLevel, setBadge, rewards, badges, badgeLevels } = require('./gift-levels');
 const { liveKitRoomService } = require('./live-guests');
 
 const origin = 'https://mobilya-pazari-v2.onrender.com';
@@ -42,7 +42,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       if (!uuid.test(id || '')) return reply(400, {error:'Geçersiz profil'});
       const member = (await db.query('SELECT role FROM users WHERE id=$1 AND NOT blocked',[id])).rows[0];
       if (!member) return reply(404, {error:'Üye bulunamadı'});
-      return reply(200, {...await level(id,{showcase:true,admin:member.role==='admin'}),rewards,badges});
+      return reply(200, {...await level(id,{showcase:true,admin:member.role==='admin'}),rewards,badges,badgeLevels});
     }
     if (pathname === '/live-gifts/announcements') {
       if (req.method !== 'GET') return reply(405, { error: 'Geçersiz işlem' });
@@ -98,7 +98,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       if (typeof b.badge !== 'string' || !Object.hasOwn(badges,b.badge))
         return reply(400,{error:'Geçersiz rozet'});
       const updated = await setBadge(db,user.id,b.badge,admin);
-      return updated ? reply(200,updated) : reply(403,{error:'Rozet seçimi 50. seviyede açılır'});
+      return updated ? reply(200,updated) : reply(403,{error:'Bu rozet Lv. '+badgeLevels[b.badge]+' seviyesinde açılır'});
     }
     if (action === '/topup') {
       if (!payment) return reply(503, { error: 'Havale bilgileri henüz tanımlı değil' });

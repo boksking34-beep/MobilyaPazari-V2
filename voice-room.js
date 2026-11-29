@@ -109,17 +109,21 @@ async function roomPhoto(file,maxSide) {
     return canvas.toDataURL('image/jpeg',.76);
   } finally { image.close(); }
 }
+function participantBadge(participant) {
+  try { return JSON.parse(participant?.metadata || '{}').badge; } catch { return null; }
+}
 function participantLevel(participant) {
   try {
     const level = JSON.parse(participant?.metadata || '{}').level;
     if (Number.isInteger(level) && level >= 0) return level;
   } catch {}
-  return isAdminParticipant(participant) ? 50 : 0;
+  return isAdminParticipant(participant) ? 180 : 0;
 }
-function nameBadges(container, level, admin) {
+function nameBadges(container, level, admin, theme) {
   const badge = document.createElement('span');
   badge.className = 'voiceLevel' + (admin ? ' gold' : '');
-  badge.textContent = 'Lv. ' + (Number.isInteger(level) ? level : (admin ? 50 : 0));
+  if (theme) badge.dataset.badge = theme;
+  badge.textContent = 'Lv. ' + (Number.isInteger(level) ? level : (admin ? 180 : 0));
   container.append(badge);
   if (admin) {
     const role = document.createElement('span');
@@ -218,7 +222,7 @@ function render(room) {
       identity.className='voiceIdentity';
       identity.append(name);
       if (isAdminParticipant(participant)) name.classList.add('gold-name');
-      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant));
+      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant));
       row.append(avatar(participant.identity, name.textContent), identity);
       if (owner) row.append(button('Mikrofona davet et', async () => {
         await action('invite',participant.identity);
@@ -290,7 +294,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const identity = document.createElement('span');
   identity.className = 'voiceIdentity';
   identity.append(caption);
-  if (participant) nameBadges(identity,participantLevel(participant),isAdminParticipant(participant));
+  if (participant) nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant));
   row.append(chair, identity);
   if (host) {
     const role = document.createElement('span');
@@ -403,7 +407,7 @@ function showChat(messages, forceScroll = false) {
     const row = item('');
     const name = document.createElement('strong');
     name.textContent = event.admin ? 'ARAS' : event.name;
-    nameBadges(name,event.level,event.admin);
+    nameBadges(name,event.level,event.admin,event.badge);
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
     const message = document.createElement('span');

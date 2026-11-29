@@ -91,6 +91,7 @@
       if (name) {
         const badge = element('span','Lv. ' + data.level);
         badge.className = 'profileNameLevel';
+        if (data.badge) badge.dataset.badge = data.badge;
         name.append(' ',badge);
         if (admin) {
           const role = element('span','♛ YÖNETİM');
@@ -121,7 +122,12 @@
       if (own && data.level >= 50) {
         const label = element('label','Sohbet rozeti');
         const select = element('select');
-        for (const [key,name] of Object.entries(data.badges)) select.add(new Option(name,key));
+        for (const [key,name] of Object.entries(data.badges)) {
+          const required = data.badgeLevels[key];
+          const option = new Option(name + ' · Lv. ' + required,key);
+          option.disabled = data.level < required;
+          select.add(option);
+        }
         select.value = data.badge || 'emerald';
         label.append(select);
         const button = element('button','Rozeti kaydet');
@@ -135,6 +141,8 @@
               method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({badge:select.value}),
             });
             if (!result.ok) throw Error((await result.json()).error);
+            const badge = name?.querySelector('.profileNameLevel');
+            if (badge) badge.dataset.badge = select.value;
             status.textContent = 'Sohbet rozeti kaydedildi.';
           } catch (error) {
             status.textContent = error.message;

@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS gift_ledger (
 CREATE INDEX IF NOT EXISTS gift_ledger_member_history ON gift_ledger(user_id, created_at) WHERE reason = 'gift';
 CREATE TABLE IF NOT EXISTS gift_badges (
  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
- badge text NOT NULL CHECK (badge IN ('emerald','violet','gold'))
+ badge text NOT NULL
 );
 ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS gift_key text;
+
+ALTER TABLE gift_badges DROP CONSTRAINT IF EXISTS gift_badges_badge_check;

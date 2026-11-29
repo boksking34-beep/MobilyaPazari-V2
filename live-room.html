@@ -77,6 +77,20 @@ body.onair #giftVideoScene video{position:absolute;inset:0;width:100%;height:100
   font-size: 14px;
 }
 .liveChatFramedAvatar img { position: absolute; inset: 0; }
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="ruby"]{background:#8e224d;color:#ffe4ec}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="sapphire"]{background:#204b8e;color:#e1f0ff}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="copper"]{background:#924c2f;color:#fff0db}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="jade"]{background:#15695c;color:#d4fff0}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="platinum"]{background:linear-gradient(115deg,#3b485d,#67788b);color:#fff}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="amethyst"]{background:linear-gradient(120deg,#633285,#913985);color:#fcf0ff}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="aurora"]{background:linear-gradient(120deg,#145e6c,#5b3b89);color:#e4fafa}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="flame"]{background:linear-gradient(120deg,#8d1d36,#ae5223);color:#fff0d4}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="ocean"]{background:linear-gradient(120deg,#16417c,#13766c);color:#e8fcff}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="obsidian"]{background:linear-gradient(120deg,#292230,#514353);color:#fff0cf}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="solar"]{background:linear-gradient(120deg,#89452b,#ab6c26);color:#fff8db}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="galaxy"]{background:linear-gradient(120deg,#222960,#884380);color:#f4efff}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="imperial"]{background:linear-gradient(120deg,#6c4016,#9a6621,#67391f);color:#fff9d7}
+:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="violet"]{background:#512b83;color:#efe2ff}:is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-badge="gold"]{background:#79531c;color:#fff0c6}
 </style>
 <main id="lobby">
 <a href="/">← AlSat360</a>
@@ -138,6 +152,7 @@ function updateHostName() {
   el('sellerName').textContent = host?.name || '';
   badge.hidden = !progress;
   badge.textContent = progress ? 'Lv. ' + progress.level : '';
+  badge.dataset.badge = progress?.badge || '';
 }
 function showLevelEntry(participant) {
   const progress = earnedLevel(participant);
@@ -156,7 +171,7 @@ function chatAvatar(img,participant){try{const id=JSON.parse(participant?.metada
 const badge=document.createElement('span');
 badge.className='giftLevelBadge';
 if(progress.level<10)badge.classList.add('basic');
-if(progress.level>=50&&['emerald','violet','gold'].includes(progress.badge))badge.classList.add(progress.badge);
+if(progress.level>=50&&progress.badge)badge.dataset.badge=progress.badge;
 badge.textContent='Lv. '+progress.level;label.firstChild.after(' ',badge);
 }const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ff828a';n.append(img,label,msg);
 window.giftProfile?.frameAvatar?.(img, progress?.level);
