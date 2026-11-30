@@ -18,7 +18,17 @@ p,small{color:#d4c9e2}.error{color:#ffc3c7}
 </head>
 <body><main>
 <a href="/">← PartyGo ana sayfa</a>
-<h1>Çevrimiçi üyeler ve yayın izleme</h1>
+<h1>Yönetim · Yayın izleme ve duyurular</h1>
+<section>
+<h2>Oda duyurusu</h2>
+<form id="roomNoticeForm">
+<label for="roomNoticeText">Duyuru mesajı</label>
+<textarea id="roomNoticeText" maxlength="400" required rows="3" style="display:block;width:100%;margin:8px 0;padding:8px;font:inherit"></textarea>
+<p>Tüm sesli oda ve canlı yayın sohbetlerinde 5 dakika görünür.</p>
+<button>Yayınla</button>
+<p id="roomNoticeStatus" role="status"></p>
+</form>
+</section>
 <section>
 <h2>Açık yayınlar</h2>
 <p>Görünmez modda aynı anda en fazla 4 yayın izleyebilirsin. Yayınlar sessiz başlar. Görünmez izlemeyi kapatmak için İzlemeyi durdur’a dokun.</p>
@@ -34,6 +44,25 @@ p,small{color:#d4c9e2}.error{color:#ffc3c7}
 </section>
 </main>
 <script>
+const noticeForm=document.getElementById('roomNoticeForm');
+noticeForm.onsubmit=async event=>{
+  event.preventDefault();
+  const field=document.getElementById('roomNoticeText');
+  const status=document.getElementById('roomNoticeStatus');
+  const button=noticeForm.querySelector('button');
+  const message=field.value.trim();
+  if(!message||button.disabled)return;
+  button.disabled=true;field.disabled=true;status.textContent='';
+  try{
+    const response=await fetch('/room-notices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.error);
+    field.value='';
+    status.textContent='Duyuru tüm odalarda yayınlandı.';
+  }catch(error){status.textContent=error.message}
+  finally{button.disabled=false;field.disabled=false}
+};
+
 const get=id=>document.getElementById(id);
 const watching=new Map();
 let broadcasts=[], refreshing=false, authorizationLost=false;

@@ -240,7 +240,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .directoryRoomCover.directoryRoomPermanent{object-fit:contain}
 .directoryRoomLink strong{display:block;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .directoryRoomLink small{display:block;color:#d2bce4;font-size:11px;margin-top:2px}
-</style><link rel="stylesheet" href="/level-tiers.css">
+#roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}</style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
 <script defer src="/gift-topup-client.js"></script>
@@ -335,7 +335,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </section>
 <div id="roomChatContent">
 <h3>Oda sohbeti</h3>
-<ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>
+<div id="roomNotices" data-active-class="in-room" role="status" hidden></div><ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>
 <p id="giftNotice" role="status" hidden></p>
 <form id="chatForm">
 <input id="chatInput" type="text" placeholder="Mesaj yaz…" aria-label="Oda mesajı" maxlength="300" autocomplete="off" required>
@@ -380,4 +380,4 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </details>
 <div id="giftChoices"></div>
 </dialog>
-</main></body></html>
+</main><script src="/room-notice-client.js" defer></script></body></html>
