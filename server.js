@@ -198,7 +198,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     return reply(503,{error:'Yayıncı işlemi tamamlanamadı.'});
   }
 }if(req.method==='GET'&&url==='/sesli-odalar'){
-  res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=()');
+  res.setHeader('Permissions-Policy','camera=(), microphone=(self), autoplay=(self), geolocation=()');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   return res.end(voiceRoomPage);

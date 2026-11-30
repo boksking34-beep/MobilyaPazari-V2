@@ -497,6 +497,7 @@ function paintAudioControls(room) {
 function applyRoomAudio(room) {
   for (const audio of el('tracks').querySelectorAll('audio')) audio.muted = !roomAudioOn;
   if (music?.monitor) music.monitor.gain.value = roomAudioOn ? Number(el('volume').value)/100 : 0;
+  updateMediaSession(room);
   paintAudioControls(room);
 }
 const playful = {
@@ -868,9 +869,37 @@ async function playMusic(first=musicQueue[0]){
   }
 }
 
+function updateMediaSession(room){
+  if(!navigator.mediaSession)return;
+  if(room&&roomAudioOn&&typeof MediaMetadata==='function'){
+    const title=el('roomName').textContent||'Sesli oda';
+    if(navigator.mediaSession.metadata?.title!==title)
+      navigator.mediaSession.metadata=new MediaMetadata({title,artist:'PartyGo · Sesli oda'});
+    navigator.mediaSession.playbackState='playing';
+  }else{
+    navigator.mediaSession.metadata=null;
+    navigator.mediaSession.playbackState='none';
+  }
+}
+
+function minimizeRoom(minimized){
+  if(!connection)return;
+  el('room').hidden=minimized;
+  el('minimizedRoom').hidden=!minimized;
+  if(minimized){
+    el('minimizedRoomName').textContent=el('roomName').textContent;
+    el('restoreRoom').focus();
+  }else{
+    el('leave').focus();
+  }
+}
+
 function disconnected(room, message) {
   if (connection !== room) return;
   connection = null;
+  el('minimizedRoom').hidden=true;
+  if(el('leaveRoomDialog').open)el('leaveRoomDialog').close();
+  updateMediaSession(null);
   window.partygoRoomInvitations?.setRoom('');
   roomAudioOn = false;
   el('emojiTray').hidden = true;
@@ -934,6 +963,9 @@ async function join(name, invisible=false, previous=null) {
         render(room);
       });
     }
+    room.on(RoomEvent.Reconnected,()=>{
+      if(connection===room&&!document.hidden)resumeRoomAudio();
+    });
     room.on(RoomEvent.Disconnected, () => disconnected(room, 'Oda bağlantısı kapandı.'));
     let token;
     try { token = await api('/voice/control',{action:'join',room:name,invisible}); }
@@ -979,7 +1011,7 @@ async function join(name, invisible=false, previous=null) {
 }
 
 async function refresh() {
-  if (!user || refreshing || joining || document.hidden) return;
+  if (!user || refreshing || joining || document.hidden || connection?.state==='reconnecting') return;
   refreshing = true;
   const room = connection;
   try {
@@ -1102,13 +1134,31 @@ el('voiceInvisible').onclick=()=>{
   const room=connection;
   if(user?.role==='admin'&&room)join(room.name,!room.invisible,room);
 };
-el('leave').onclick = async () => {
-  const room = connection;
-  if (!room) return;
-  try {
-    if (isOwner(room) && !isFeedback(room) && !room.invisible) await action('close');
+const leaveRoomDialog=el('leaveRoomDialog');
+const openLeaveOptions=()=>{
+  if(connection&&!leaveRoomDialog.open)leaveRoomDialog.showModal();
+};
+el('leave').onclick=openLeaveOptions;
+el('minimizedLeave').onclick=openLeaveOptions;
+el('cancelLeaveRoom').onclick=()=>leaveRoomDialog.close();
+el('hideRoom').onclick=()=>{
+  leaveRoomDialog.close();
+  minimizeRoom(true);
+};
+el('restoreRoom').onclick=()=>minimizeRoom(false);
+el('confirmLeaveRoom').onclick=async()=>{
+  const room=connection;
+  const confirm=el('confirmLeaveRoom');
+  if(!room||confirm.disabled)return;
+  confirm.disabled=true;
+  try{
+    if(isOwner(room)&&!isFeedback(room)&&!room.invisible)await action('close');
     await room.disconnect();
-  } catch (error) { status(error.message); }
+    disconnected(room,'');
+  }catch(error){
+    leaveRoomDialog.close();
+    status(error.message);
+  }finally{confirm.disabled=false}
 };
 async function updateRoom(action, values) {
   if (!connection) return;
@@ -1198,8 +1248,18 @@ el('play').onclick=()=>playMusic();
 el('nextMusic').onclick=()=>{if(music)advanceMusic(music)};
 renderMusic();
 el('stopMusic').onclick = stopMusic;
-addEventListener('pagehide', () => { stopMusic(); connection?.disconnect().catch(() => {}); });
-document.addEventListener('visibilitychange', refresh);
+async function resumeRoomAudio(){
+  const room=connection;
+  if(room&&roomAudioOn){
+    await room.startAudio().catch(()=>{});
+    if(room===connection)applyRoomAudio(room);
+  }
+  refresh();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)resumeRoomAudio();
+});
+addEventListener('pageshow',resumeRoomAudio);
 setInterval(refresh, 3500);
 async function presence() {
   if (user && !document.hidden) await fetch('/presence', { method: 'POST' }).catch(() => {});
