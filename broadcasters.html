@@ -17,7 +17,7 @@ progress{width:100%;accent-color:#cf9cfa}li{margin:5px 0}li button{margin:3px}p{
 <div id="panel" hidden>
 <section><h2>Dönemlik hediye kotası</h2><strong id="score"></strong><progress id="goal" aria-label="Dönem kotası ilerlemesi"></progress>
 <p id="quotaDates"></p><p>Jetonlu hediyeler tam, Yönetim hediyeleri yarı değerinde sayılır. Dönemler İstanbul saatiyle ayın 1’inde ve 16’sında başlar.</p></section>
-<section><h2 id="guildName">Ajans</h2><ul id="members"></ul>
+<section><h2 id="guildName">Ajans</h2><p id="familyLink" hidden><a href="/ajans-aile">💬 Ajans aile grubunu aç</a></p><ul id="members"></ul>
 <p id="applicationStatus" role="status"></p>
 <p id="guildRegistration" hidden></p>
 <form id="createGuild" hidden><input id="guildTitle" required minlength="3" maxlength="32" placeholder="Ajans adı" aria-label="Ajans adı">
@@ -142,6 +142,8 @@ async function refresh(){
  el('quotaDates').textContent=dateLabel(data.start)+' – '+dateLabel(data.end);
  el('guildName').textContent=guild?guild.emblem+' '+guild.name+' · ID '+guild.public_id:'Ajans';
  el('members').hidden=!guild;
+ el('familyLink').hidden=!guild;
+ if(guild)el('familyLink').firstElementChild.href='/ajans-aile?group='+encodeURIComponent(guild.id);
  if(guild)list('members',data.members.map(m=>row(m.name+' · '+format.format(m.points)+' puan')),'Aktif üye yok.');
  const pending=data.application?.status==='pending';
  el('createGuild').hidden=Boolean(guild)||pending||Boolean(data.registration);

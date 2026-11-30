@@ -102,6 +102,9 @@ const voiceRooms=createVoiceRooms({account,body,db,service:liveKitRoomService,le
 const {createBroadcasters,broadcasterName,memberRoleBadges}=require('./broadcasters');
 const broadcasters=createBroadcasters({db,account,body,initialize:liveGifts.initialize});
 const broadcasterPage=fs.readFileSync(path.join(__dirname,'broadcasters.html'));
+const {createAgencyFamily}=require('./agency-family');
+const agencyFamily=createAgencyFamily({db,account,initialize:liveGifts.initialize,origin:'https://mobilya-pazari-v2.onrender.com'});
+const agencyFamilyPage=fs.readFileSync(path.join(__dirname,'agency-family.html'));
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'));
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));
@@ -172,6 +175,15 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   const id=new URL(req.url,'http://localhost').searchParams.get('id')||'';
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return reply(400,{badges:[]});
   return reply(200,{badges:await rolesFor(id)});
+}if(req.method==='GET'&&url==='/ajans-aile'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  return res.end(agencyFamilyPage);
+}if(url.startsWith('/agency-family/')){
+  try{return await agencyFamily(req,res,url,reply)}
+  catch(error){
+    console.error('Ajans aile grubu:',error.code||error.name);
+    return reply(503,{error:'Aile grubu geçici olarak açılamadı.'});
+  }
 }if(url==='/broadcaster'){
   try{return await broadcasters(req,reply)}
   catch(error){

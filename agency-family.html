@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajans Aile Grubu · PartyGo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171126;color:#faf5ff;font:16px system-ui}
+main{max-width:680px;margin:auto;padding:20px}
+a{color:#e2ccff}
+h1{margin:16px 0 8px}
+ol{list-style:none;padding:0;max-height:55dvh;overflow:auto;overflow-anchor:none}
+li,form{background:#292039;border:1px solid #49365e;border-radius:14px;padding:12px;margin:8px 0}
+li p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+li img{display:block;max-width:100%;max-height:340px;border-radius:9px;margin:8px 0}
+small{color:#ddcde8}
+textarea,input,button{font:inherit;color:inherit}
+textarea{display:block;width:100%;background:#171126;border:1px solid #80639d;border-radius:9px;padding:10px;margin:8px 0}
+input{display:block;max-width:100%;margin:8px 0 12px}
+button{background:#58329a;border:1px solid #af8bee;border-radius:9px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.55}
+</style>
+<main>
+<a href="/yayinci">← Yayıncı paneli</a>
+<h1 id="title">Ajans aile grubu</h1>
+<p id="access" role="status">Grup açılıyor…</p>
+<ol id="messages" aria-label="Aile grubu mesajları"></ol>
+<form id="composer" hidden>
+<label for="message">Mesaj</label>
+<textarea id="message" rows="2" maxlength="2000"></textarea>
+<label for="photo">Fotoğraf ekle</label>
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+<button id="send">Gönder</button>
+</form>
+<p id="feedback" role="status"></p>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const feedback = el('feedback');
+const list = el('messages');
+const dates = new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Istanbul'});
+let group = new URL(location.href).searchParams.get('group');
+let busy = false;
+let signature;
+let accessLost = false;
+
+async function api(path, data) {
+  const response = await fetch('/agency-family/' + path, data ? {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  } : {cache:'no-store'});
+  const result = await response.json();
+  if (!response.ok) {
+    const error = new Error(result.error);
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+function render(thread) {
+  const atBottom = list.scrollHeight - list.clientHeight - list.scrollTop < 48;
+  const oldScroll = list.scrollTop;
+  list.replaceChildren();
+  for (const message of thread.messages) {
+    const entry = document.createElement('li');
+    const sender = document.createElement('strong');
+    sender.textContent = message.sender + (message.owner ? ' · Ajans sahibi' : '');
+    const time = document.createElement('small');
+    time.textContent = ' · ' + dates.format(new Date(message.created_at));
+    entry.append(sender,time);
+    if (message.message) {
+      const text = document.createElement('p');
+      text.textContent = message.message;
+      entry.append(text);
+    }
+    if (message.photo) {
+      const image = document.createElement('img');
+      image.src = '/agency-family/photo?id=' + encodeURIComponent(message.id);
+      image.alt = 'Grupta paylaşılan fotoğraf';
+      if (atBottom) image.addEventListener('load', () => { list.scrollTop = list.scrollHeight; });
+      entry.append(image);
+    }
+    if (thread.owner) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Sil';
+      remove.onclick = async () => {
+        if (!confirm('Bu mesaj aile grubundan silinsin mi?')) return;
+        remove.disabled = true;
+        try {
+          await api('delete',{group,id:message.id});
+          await refresh();
+        } catch (error) { feedback.textContent = error.message; }
+        finally { remove.disabled = false; }
+      };
+      entry.append(remove);
+    }
+    list.append(entry);
+  }
+  list.scrollTop = atBottom ? list.scrollHeight : oldScroll;
+}
+
+async function refresh() {
+  if (busy || accessLost) return;
+  busy = true;
+  try {
+    const thread = await api('thread' + (group ? '?group=' + encodeURIComponent(group) : ''));
+    group = thread.id;
+    el('title').textContent = thread.name + ' · Aile grubu';
+    el('access').textContent = thread.messages.length ? '' : 'İlk mesajı sen gönder.';
+    el('composer').hidden = false;
+    const next = JSON.stringify(thread);
+    if (next !== signature) {
+      render(thread);
+      signature = next;
+    }
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      list.replaceChildren();
+      el('composer').reset();
+      el('composer').hidden = true;
+      el('title').textContent = 'Ajans aile grubu';
+      accessLost = true;
+    }
+    el('access').textContent = error.message;
+  } finally { busy = false; }
+}
+
+async function encodePhoto(file) {
+  if (file.size > 15000000) throw new Error('En fazla 15 MB boyutunda fotoğraf seç.');
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); }
+  catch { throw new Error('Fotoğraf açılamadı. JPG, PNG veya WebP seç.'); }
+  try {
+    const scale = Math.min(1,1440 / Math.max(bitmap.width,bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1,Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1,Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    for (const quality of [.82,.65,.48]) {
+      const encoded = canvas.toDataURL('image/jpeg',quality).split(',')[1];
+      if (encoded && encoded.length <= 666660) return encoded;
+    }
+    throw new Error('Daha küçük bir fotoğraf seç.');
+  } finally { bitmap.close(); }
+}
+
+el('composer').onsubmit = async event => {
+  event.preventDefault();
+  const button = el('send');
+  if (button.disabled || accessLost) return;
+  const message = el('message').value.trim();
+  const file = el('photo').files[0];
+  if (!message && !file) return;
+  button.disabled = true;
+  el('message').disabled = true;
+  el('photo').disabled = true;
+  feedback.textContent = '';
+  try {
+    const photo = file ? await encodePhoto(file) : null;
+    await api('send',{group,message,photo});
+    event.target.reset();
+    await refresh();
+  } catch (error) { feedback.textContent = error.message; }
+  finally {
+    button.disabled = false;
+    el('message').disabled = false;
+    el('photo').disabled = false;
+  }
+};
+
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); },3500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</html>
