@@ -1,5 +1,6 @@
 (() => {
-  const dialog = el('roomGamesDialog');
+  const consolePanel = el('roomGameConsole');
+  const toggle = el('roomGamesOpen');
   const board = el('roomGamesBoard');
   const ctx = board.getContext('2d');
   const actions = el('roomGameActions');
@@ -166,44 +167,50 @@
   }
 
   async function request(gameAction,extra) {
-    if (busy || !dialog.open || !room || room!==connection) return;
+    if (busy || consolePanel.hidden || !room || room!==connection) return;
     const activeRoom=room;
     busy=true;
     try {
       const response=await api('/voice/control',{action:'game',room:activeRoom.name,gameAction,
         gameId:game?.id,revision:game?.revision,...extra});
-      if (room!==activeRoom || connection!==activeRoom || !dialog.open) return;
+      if (room!==activeRoom || connection!==activeRoom || consolePanel.hidden) return;
       if ('game' in response && (response.game || game || gameAction!=='read' || !actions.children.length)) {
         game=response.game;
         render();
       }
     } catch(error) {
-      if (room===activeRoom && dialog.open) status.textContent=error.message;
+      if (room===activeRoom && !consolePanel.hidden) status.textContent=error.message;
     } finally {
       busy=false;
     }
   }
 
   inputs.forEach(input=>input.addEventListener('input',()=>{if (!aim.hidden) drawCarrom()}));
-  el('roomGamesOpen').onclick=()=>{
-    if (!connection || dialog.open) return;
+  toggle.onclick=()=>{
+    if (!connection || !consolePanel.hidden) return;
     room=connection;
     game=null;
     actions.replaceChildren();
     aim.hidden=true;
     board.hidden=true;
     status.textContent='Masa kontrol ediliyor…';
-    dialog.showModal();
+    consolePanel.hidden=false;
+    toggle.hidden=true;
+    toggle.setAttribute('aria-expanded','true');
     request('read');
   };
-  dialog.addEventListener('close',()=>{
+  function collapse() {
+    consolePanel.hidden=true;
+    toggle.hidden=false;
+    toggle.setAttribute('aria-expanded','false');
     room=null;
     if (animation!==null) cancelAnimationFrame(animation);
     animation=null;
-  });
+  }
+  el('roomGamesClose').onclick=()=>{collapse();toggle.focus()};
   setInterval(()=>{
-    if (!dialog.open) return;
-    if (connection!==room) { dialog.close(); return; }
+    if (consolePanel.hidden) return;
+    if (connection!==room) { collapse(); return; }
     request('read');
   },1200);
 })();

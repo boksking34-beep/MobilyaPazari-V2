@@ -66,9 +66,19 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 .seat-locked .chair{opacity:.65}.seat-number{color:#e0cde9;font-size:10px}
 .seat-actions{padding:8px 12px}.seat-actions:empty{display:none}
 #guildApplication:not([hidden]){display:table;margin:8px auto;padding:7px 12px;border-radius:12px;background:#39274e;color:#f1d6ff;text-decoration:none}
-#roomGamesDialog{width:min(94vw,450px);max-height:88dvh;color:#faf1ff;background:#1f1530;border:1px solid #795795;border-radius:16px;padding:12px}
-#roomGamesDialog::backdrop{background:#080410c9}
-#roomGamesBoard:not([hidden]){display:block;width:min(100%,50dvh);height:auto;margin:8px auto;border-radius:8px}
+#roomGameConsole{color:#faf1ff;background:#30204465;border:1px solid #c39ae94a;border-radius:14px;padding:8px 10px;backdrop-filter:blur(8px)}
+#roomGameConsole[hidden]{display:none}
+#roomGameConsole header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#roomGameConsole button,#roomGamesOpen{min-height:36px;padding:5px 9px;background:#78519d42;border-color:#c39ae950}
+#roomGamesOpen{margin-bottom:4px}
+#roomGameStatus{font-size:13px;margin:4px 0}
+#roomGamesBoard:not([hidden]){display:block;width:min(100%,32dvh,270px);height:auto;margin:5px auto;border-radius:8px}
+#roomGameActions:not(:empty){margin-top:5px}
+@media (min-width:760px){
+ #roomChat:has(#roomGameConsole:not([hidden])){display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);align-items:end;gap:12px}
+ #roomGameConsole{grid-column:1;grid-row:1}
+ #roomChatContent{grid-column:2;grid-row:1}
+}
 #roomGameAim label{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #roomGameAim input{width:62%}
 #roomSettings select,#roomPassword{font:inherit;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px;padding:7px;max-width:100%}
@@ -273,9 +283,9 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <button id="listenerStrip" type="button" aria-label="Dinleyici listesini aç">
 <span id="listenerFaces" aria-hidden="true"></span><span id="listenerTotal">0 dinleyici</span>
 </button>
-<button id="roomGamesOpen" type="button">🎲 Ludo ve Carrom</button>
-<dialog id="roomGamesDialog">
-<div class="actions"><strong id="roomGameTitle">Oda oyunları</strong><form method="dialog"><button aria-label="Oyun ekranını kapat">Kapat</button></form></div>
+<div id="roomChat">
+<section id="roomGameConsole" aria-labelledby="roomGameTitle" hidden>
+<header><strong id="roomGameTitle">Oda oyunları</strong><button type="button" id="roomGamesClose">Küçült</button></header>
 <p id="roomGameStatus" role="status"></p>
 <canvas id="roomGamesBoard" width="360" height="360" aria-label="Oyun tahtası" hidden></canvas>
 <div id="roomGameAim" hidden>
@@ -284,8 +294,9 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <label>Atış gücü <input id="carromPower" type="range" min="10" max="100" value="75"></label>
 </div>
 <div id="roomGameActions" class="actions"></div>
-</dialog>
-<div id="roomChat">
+</section>
+<div id="roomChatContent">
+<button id="roomGamesOpen" type="button" aria-controls="roomGameConsole" aria-expanded="false">🎲 Ludo ve Carrom</button>
 <h3>Oda sohbeti</h3>
 <ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>
 <p id="giftNotice" role="status" hidden></p>
@@ -297,6 +308,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <label id="reactionTargetField">Kime? <select id="reactionTarget"></select></label>
 <label id="reactionEffectField" hidden>Tepki efekti <select id="reactionEffect"></select></label>
 <div id="emojiChoices" class="actions"></div>
+</div>
 </div>
 </div>
 <div id="tracks" hidden></div>
