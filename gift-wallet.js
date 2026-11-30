@@ -31,17 +31,23 @@ function giftCost(gift,admin,paid){
 }
 async function spend(db,user,gift,deliver=async()=>{},options={}){
  if(!user||!Object.hasOwn(gifts,gift))throw Error('Geçersiz hediye');
+ const quantity=options.quantity??1;
+ if(!Number.isInteger(quantity)||quantity<1||quantity>20)throw Error('Geçersiz hediye adedi');
  return transaction(db,async c=>{
- const admin=user.role==='admin',cost=giftCost(gift,admin,options.paid),xp=cost?giftXp[gift]:0;
- if(cost){
- const r=await c.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2 RETURNING balance',[user.id,cost]);
- if(!r.rowCount)throw Error('Yetersiz bakiye');
- }
- const id=crypto.randomUUID();
- await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id,gift_key,gift_xp,uses_level_curve,uses_hard_curve) VALUES($1,$2,$3,$4,$2,$5,$6,true,true)',[id,user.id,-cost,admin?'admin_gift':'gift',gift,xp]);
- const result={id,gift,cost,xp};
- await deliver(result,c);
- return result;
+  const admin=user.role==='admin',cost=giftCost(gift,admin,options.paid),xp=cost?giftXp[gift]:0;
+  const total=cost*quantity;
+  if(total){
+   const r=await c.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2 RETURNING balance',[user.id,total]);
+   if(!r.rowCount)throw Error('Yetersiz bakiye');
+  }
+  let last;
+  for(let index=0;index<quantity;index++){
+   const id=crypto.randomUUID();
+   await c.query('INSERT INTO gift_ledger(id,user_id,delta,reason,actor_id,gift_key,gift_xp,uses_level_curve,uses_hard_curve) VALUES($1,$2,$3,$4,$2,$5,$6,true,true)',[id,user.id,-cost,admin?'admin_gift':'gift',gift,xp]);
+   last={id,gift,cost,xp};
+   await deliver(last,c,index);
+  }
+  return {...last,cost:total,xp:xp*quantity};
  });
 }
 module.exports={submit,review,spend,gifts,giftXp,giftCost,packages};

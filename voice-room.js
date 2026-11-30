@@ -608,15 +608,22 @@ function giftArtNode(id) {
   art.setAttribute('aria-hidden','true');
   return art;
 }
+function micGiftCount(room) {
+  const owner=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
+  return [room.localParticipant,...room.remoteParticipants.values()].filter(p=>
+    /^[a-f0-9-]{36}$/i.test(p.identity)&&(p.identity===owner||p.permissions?.canPublish)).length;
+}
 function paintGiftRecipients(room) {
   const select=el('giftTarget');
   const selection=select.value;
   const members=[room.localParticipant,...room.remoteParticipants.values()].filter(p=>/^[a-f0-9-]{36}$/i.test(p.identity));
-  select.replaceChildren(...members.map(person=>new Option(
-    person === room.localParticipant ? 'Kendime · '+displayName(person) : displayName(person),person.identity
-  )));
+  const options=members.map(person=>new Option(
+    person===room.localParticipant?'Kendime · '+displayName(person):displayName(person),person.identity));
+  const count=micGiftCount(room);
+  if(count)options.push(new Option('Tüm mikrofonlara gönder · '+count+' kişi','all-mics'));
+  select.replaceChildren(...options);
   const owner=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
-  if(members.some(person=>person.identity===selection))select.value=selection;
+  if(options.some(option=>option.value===selection))select.value=selection;
   else if(members.some(person=>person.identity===owner))select.value=owner;
 }
 const voiceGiftTopup=window.setupGiftTopup({
@@ -660,11 +667,16 @@ async function openGifts() {
         const recipient=select.value;
         const recipientName=select.selectedOptions[0]?.textContent;
         if(!recipient){error.textContent='Bir alıcı seç.';return}
-        if(!data.admin&&!confirm(recipientName+' için '+label+' · '+price+' jeton · +'+xp+' XP. Gönderilsin mi?'))return;
+        const allMics=recipient==='all-mics';
+        const count=allMics?micGiftCount(room):1;
+        if(!count){error.textContent='Dolu mikrofon koltuğu yok.';return}
+        const total=data.admin?0:price*count;
+        if((allMics||!data.admin)&&!confirm(recipientName+' için '+label+
+          ' · Toplam '+total+' jeton · +'+xp*count+' XP. Gönderilsin mi?'))return;
         giftBusy=true;
         error.textContent='';
         try {
-          const result=await api('/live-gifts/send',{room:room.name,gift:id,recipient,price});
+          const result=await api('/live-gifts/send',{room:room.name,gift:id,recipient,price,count});
           if(connection!==room)return;
           dialog.close();
           showGift(result.event);

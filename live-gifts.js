@@ -137,7 +137,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       if (typeof b.room !== 'string' || (!voiceRoom && !roomPattern.test(b.room)) ||
           typeof b.gift !== 'string' || !Object.hasOwn(gifts, b.gift))
         return reply(400, { error: 'Geçersiz hediye veya yayın' });
-      if (voiceRoom && (typeof b.recipient !== 'string' || !uuid.test(b.recipient))) {
+      const allMics=voiceRoom&&b.recipient==='all-mics';
+      if (voiceRoom && !allMics && (typeof b.recipient !== 'string' || !uuid.test(b.recipient))) {
         return reply(400,{error:'Odadaki bir alıcıyı seç.'});
       }
       const charge = giftCost(b.gift,admin,voiceRoom);
@@ -152,47 +153,56 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         const client = service();
         if (!client) return reply(503, { error: 'Yayın altyapısı hazır değil' });
         const participants = await client.listParticipants(b.room);
-        const host = participants.find(p => p.identity === (voiceRoom ? b.room.slice(6) : 'host-' + b.room.slice(7)));
+        const visibleHostId=permanent?null:b.room.slice(6);
+        const host = participants.find(p => p.identity === (voiceRoom ? visibleHostId : 'host-' + b.room.slice(7)));
+        const hiddenHost=voiceRoom&&participants.some(p=>p.identity==='voice-monitor-'+visibleHostId);
         const sender = participants.find(p => {
           if (voiceRoom) return p.identity === String(user.id);
           try { return JSON.parse(p.metadata || '{}').member === String(user.id); }
           catch { return false; }
         });
-        if ((!host && !permanent) || !sender) return reply(409, { error: 'Hediye göndermek için aktif odaya veya yayına bağlanın' });
-        const recipient = voiceRoom ? participants.find(p=>p.identity===b.recipient) : host;
+        if ((!host && !permanent && !hiddenHost) || !sender)
+          return reply(409,{error:'Hediye göndermek için aktif odaya veya yayına bağlanın'});
+        const recipients=allMics ? participants.filter(p=>uuid.test(p.identity)&&(p===host||p.permission?.canPublish)) :
+          [voiceRoom ? participants.find(p=>p.identity===b.recipient) : host].filter(Boolean);
         if (voiceRoom) {
-          if (!recipient) return reply(409,{error:'Seçtiğin kişi artık odada değil.'});
-          const ids=[...new Set(host ? [host.identity,recipient.identity] : [recipient.identity])];
+          if (!recipients.length) return reply(409,{error:allMics?'Dolu mikrofon koltuğu yok.':'Seçtiğin kişi artık odada değil.'});
+          if (allMics && (recipients.length>20 || b.count!==recipients.length))
+            return reply(409,{error:'Mikrofon koltukları değişti. Alıcı sayısını kontrol edip tekrar dene.'});
+          const ids=[...new Set([...(visibleHostId?[visibleHostId]:[]),...recipients.map(p=>p.identity)])];
           const active=await db.query('SELECT id FROM users WHERE id=ANY($1::uuid[]) AND NOT blocked',[ids]);
-          if (active.rowCount!==ids.length) return reply(409,{error:'Oda veya seçtiğin kişi artık erişilebilir değil.'});
+          if(active.rowCount!==ids.length)return reply(409,{error:'Oda veya seçtiğin kişiler artık erişilebilir değil.'});
         }
 
         let event;
-        const result = await spend(db, user, b.gift, async ({ id, xp, cost }, transaction) => {
-          const progress = await readLevel(transaction,user.id,{admin});
-          event = { progress, id, xp, type: 'gift', gift: b.gift, sender: (sender.name || 'Üye').slice(0, 80), member: String(user.id) };
+        const result = await spend(db, user, b.gift, async ({id,xp,cost},transaction,index)=>{
+          const recipient=recipients[index];
           const publisherId=voiceRoom ? (recipient===host||recipient.permission?.canPublish ? recipient.identity : null) : host.identity.slice(5);
           const quota=admin ? gifts[b.gift]/2 : cost;
-          if (publisherId && quota>0) {
+          if(publisherId&&quota>0){
             await transaction.query(`INSERT INTO broadcaster_quota(gift_id,recipient,points,guild_id)
               VALUES($1,$2,$3,(SELECT guild_id FROM broadcaster_guild_members WHERE user_id=$2))`,[id,publisherId,quota]);
           }
-          if (voiceRoom) {
-            event.recipient = (recipient.name || 'Üye').slice(0,80);
-            event.recipientId = recipient.identity;
-            await transaction.query('INSERT INTO voice_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,recipient.identity]);
-          } else {
-            await client.sendData(b.room, Buffer.from(JSON.stringify(event)), DataPacket_Kind.RELIABLE, { topic: 'alsat360.gift' });
+          if(voiceRoom)await transaction.query('INSERT INTO voice_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,recipient.identity]);
+          if(index!==recipients.length-1)return;
+          const progress=await readLevel(transaction,user.id,{admin});
+          event={progress,id,xp:xp*recipients.length,type:'gift',gift:b.gift,sender:(sender.name||'Üye').slice(0,80),member:String(user.id)};
+          if(allMics)event.recipient='Tüm mikrofonlar ('+recipients.length+' kişi)';
+          else if(voiceRoom){
+            event.recipient=(recipient.name||'Üye').slice(0,80);
+            event.recipientId=recipient.identity;
+          }else{
+            await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'});
           }
-        },{paid:voiceRoom});
+        },{paid:voiceRoom,quantity:recipients.length});
         if (voiceRoom) {
           await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'})
             .catch(error=>console.error('Voice gift delivery:',error.code || error.message));
         }
-        const announceVoice = voiceRoom && await db.query(
+        const announceVoice = voiceRoom && (permanent || await db.query(
           'SELECT password_hash IS NOT NULL AS locked FROM voice_room_settings WHERE owner_id=$1',
-          [host.identity]
-        ).then(result=>!result.rows[0]?.locked).catch(()=>false);
+          [visibleHostId]
+        ).then(result=>!result.rows[0]?.locked).catch(()=>false));
         if (!voiceRoom || announceVoice) announcements.push({
           id:event.id, gift:event.gift, sender:event.sender, source:voiceRoom?'voice':'live',
           recipient:voiceRoom?event.recipient:(host.name || 'Yayıncı').slice(0,80), at:Date.now(),
