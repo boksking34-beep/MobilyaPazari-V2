@@ -364,7 +364,7 @@ async function openPerson(participant,canManage,hasSeat=false) {
   ban.hidden=user.role!=='admin'||isAdminParticipant(participant)||id===user.id;
   ban.disabled=false;
   ban.onclick=async()=>{
-    if(ban.hidden||ban.disabled||!confirm(displayName(participant)+' AlSat360’dan banlansın mı?'))return;
+    if(ban.hidden||ban.disabled||!confirm(displayName(participant)+' PartyGo’dan banlansın mı?'))return;
     ban.disabled=true;
     try{await action('ban',id);card.close();status('Üye banlandı.');await refresh()}
     catch(error){feedback.textContent=error.message}

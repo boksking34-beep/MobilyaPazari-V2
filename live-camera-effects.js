@@ -17,7 +17,7 @@
     const filter = filters[key];
     let source, frameTimer;
     const output = {
-      name: 'AlSat360 camera color',
+      name: 'PartyGo camera color',
       async init({ track }) {
         if (!supported()) throw Error('Bu tarayıcı kamera efektini yayına aktaramıyor.');
         source = document.createElement('video');

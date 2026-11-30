@@ -169,7 +169,7 @@ function renderGift(event) {
       dialog.showModal();
     }
     if (!member) {
-      message.textContent = 'Hediye göndermek için AlSat360 hesabınıza giriş yapın.';
+      message.textContent = 'Hediye göndermek için PartyGo hesabınıza giriş yapın.';
       return;
     }
     operation(loadPanel);
