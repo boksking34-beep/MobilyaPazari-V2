@@ -117,6 +117,11 @@ function carromShot(game, { position, angle, power }) {
   return true;
 }
 
+function seatPlayer(game, participant) {
+  const color = [0, 2, 1, 3].find(option => !game.players.some(player => player.color === option));
+  game.players.push({id:participant.identity,name:participant.name||'Üye',color,score:0,tokens:[-1,-1,-1,-1]});
+}
+
 function playRoomGame(roomState, participant, owner, online, data, reply) {
   const id = participant.identity;
   const game = roomState.game;
@@ -128,6 +133,8 @@ function playRoomGame(roomState, participant, owner, online, data, reply) {
   if (action === 'open') {
     if (game || !['ludo','carrom'].includes(data.kind)) return reply(409,{error:'Önce mevcut oyunu kapat.'});
     roomState.game={id:randomUUID(),kind:data.kind,players:[],turn:0,die:null,revision:0,started:false};
+    seatPlayer(roomState.game,participant);
+    if (data.kind==='carrom') roomState.game.pieces=carromPieces();
     return reply(201,{game:roomState.game});
   }
   if (!game || data.gameId!==game.id || data.revision!==game.revision)
@@ -139,16 +146,14 @@ function playRoomGame(roomState, participant, owner, online, data, reply) {
   if (action === 'join') {
     if (game.started || game.players.some(p=>p.id===id) || game.players.length >= (game.kind==='ludo'?4:2))
       return reply(409,{error:'Bu masaya şu anda katılamazsın.'});
-    game.players.push({id,name:participant.name||'Üye',score:0,tokens:[-1,-1,-1,-1]});
+    seatPlayer(game,participant);
   } else if (action === 'leave' && !game.started) {
     game.players=game.players.filter(p=>p.id!==id);
   } else if (action === 'start' && !game.started) {
     const players=game.players.filter(p=>online.some(member=>member.identity===p.id));
     if (players.length<2) return reply(409,{error:'Başlamak için odada en az iki kayıtlı oyuncu bulunmalı.'});
     game.players=players;
-    players.forEach((player,index)=>{player.color=players.length===2?index*2:index});
     game.started=true;
-    if (game.kind==='carrom') game.pieces=carromPieces();
   } else {
     if (!game.started || game.winner || game.players[game.turn].id!==id)
       return reply(409,{error:'Şu anda hamle yapamazsın.'});

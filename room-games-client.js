@@ -103,7 +103,7 @@
   function render() {
     actions.replaceChildren();
     aim.hidden=true;
-    board.hidden=!game?.started;
+    board.hidden=!game;
     el('roomGameTitle').textContent=game?(game.kind==='ludo'?'Ludo':'Carrom'):'Oda oyunları';
     if (animation!==null) cancelAnimationFrame(animation);
     animation=null;
@@ -120,7 +120,11 @@
     if (!game.started) {
       const capacity=game.kind==='ludo'?4:2;
       const names=game.players.map(player=>player.name).join(', ');
-      status.textContent=game.players.length+'/'+capacity+' oyuncu'+(names?' · '+names:'');
+      const waiting=game.players.length<2?'Maç için masada en az iki oyuncu olmalı.':
+        (isOwner(room)?'Hazırsanız Oyunu başlat’a dokun.':'Oda sahibinin oyunu başlatması bekleniyor.');
+      status.textContent=game.players.length+'/'+capacity+' oyuncu'+(names?' · '+names:'')+' — '+waiting;
+      if (game.kind==='ludo') drawLudo();
+      else drawCarrom();
       if (index<0 && game.players.length<capacity) add('Masaya katıl','join');
       if (index>=0) add('Masadan ayrıl','leave');
       if (isOwner(room) && game.players.length>=2) add('Oyunu başlat','start');
