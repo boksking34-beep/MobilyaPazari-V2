@@ -608,24 +608,47 @@ function giftArtNode(id) {
   art.setAttribute('aria-hidden','true');
   return art;
 }
-function micGiftCount(room) {
+const giftRecipients=new Set();
+function giftMembers(room) {
   const owner=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
-  return [room.localParticipant,...room.remoteParticipants.values()].filter(p=>
-    /^[a-f0-9-]{36}$/i.test(p.identity)&&(p.identity===owner||p.permissions?.canPublish)).length;
+  const members=[room.localParticipant,...room.remoteParticipants.values()].filter(p=>/^[a-f0-9-]{36}$/i.test(p.identity));
+  const hasMic=p=>p.identity===owner||p.permissions?.canPublish===true;
+  return members.sort((a,b)=>Number(hasMic(b))-Number(hasMic(a))).map(person=>({person,mic:hasMic(person)}));
 }
 function paintGiftRecipients(room) {
-  const select=el('giftTarget');
-  const selection=select.value;
-  const members=[room.localParticipant,...room.remoteParticipants.values()].filter(p=>/^[a-f0-9-]{36}$/i.test(p.identity));
-  const options=members.map(person=>new Option(
-    person===room.localParticipant?'Kendime · '+displayName(person):displayName(person),person.identity));
-  const count=micGiftCount(room);
-  if(count)options.push(new Option('Tüm mikrofonlara gönder · '+count+' kişi','all-mics'));
-  select.replaceChildren(...options);
-  const owner=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
-  if(options.some(option=>option.value===selection))select.value=selection;
-  else if(members.some(person=>person.identity===owner))select.value=owner;
+  const members=giftMembers(room);
+  const list=el('giftRecipientList');
+  for(const id of giftRecipients)if(!members.some(({person})=>person.identity===id))giftRecipients.delete(id);
+  const update=()=>{
+    for(const card of list.children)card.setAttribute('aria-pressed',String(giftRecipients.has(card.dataset.recipient)));
+    el('giftRecipientSummary').textContent=giftRecipients.size?giftRecipients.size+' alıcı seçildi':'Bir veya birkaç alıcı seç.';
+  };
+  list.replaceChildren(...members.map(({person,mic})=>{
+    const name=displayName(person);
+    const card=button('',()=>{
+      if(giftRecipients.has(person.identity))giftRecipients.delete(person.identity);
+      else if(giftRecipients.size<20)giftRecipients.add(person.identity);
+      else {el('giftError').textContent='En fazla 20 alıcı seçebilirsin.';return}
+      update();
+    });
+    card.className='giftRecipientCard';
+    card.dataset.recipient=person.identity;
+    const label=document.createElement('span');
+    label.textContent=(mic?'🎙 ':'')+name+(person===room.localParticipant?' (sen)':'');
+    label.title=name;
+    card.append(avatar(person.identity,name),label);
+    return card;
+  }));
+  const all=el('giftPickAll');
+  all.disabled=!members.some(member=>member.mic);
+  all.onclick=()=>{
+    giftRecipients.clear();
+    for(const {person,mic} of members)if(mic)giftRecipients.add(person.identity);
+    update();
+  };
+  update();
 }
+el('giftDialog').addEventListener('close',()=>giftRecipients.clear());
 const voiceGiftTopup=window.setupGiftTopup({
   el,
   api:(path,data)=>api('/live-gifts'+path,data),
@@ -663,20 +686,18 @@ async function openGifts() {
       const xp=data.admin?0:data.giftXp[id];
       const tile=button('',async()=>{
         if(giftBusy||connection!==room||!dialog.open)return;
-        const select=el('giftTarget');
-        const recipient=select.value;
-        const recipientName=select.selectedOptions[0]?.textContent;
-        if(!recipient){error.textContent='Bir alıcı seç.';return}
-        const allMics=recipient==='all-mics';
-        const count=allMics?micGiftCount(room):1;
-        if(!count){error.textContent='Dolu mikrofon koltuğu yok.';return}
+        const selected=giftMembers(room).filter(({person})=>giftRecipients.has(person.identity));
+        const count=selected.length;
+        if(!count){error.textContent='Bir alıcı seç.';return}
+        const recipients=selected.map(({person})=>person.identity);
+        const names=selected.map(({person})=>displayName(person)).join(', ');
         const total=data.admin?0:price*count;
-        if((allMics||!data.admin)&&!confirm(recipientName+' için '+label+
-          ' · Toplam '+total+' jeton · +'+xp*count+' XP. Gönderilsin mi?'))return;
+        if(!confirm(names+' için '+label+' · '+count+' alıcı · Toplam '+total+
+          ' jeton · +'+xp*count+' XP. Gönderilsin mi?'))return;
         giftBusy=true;
         error.textContent='';
         try {
-          const result=await api('/live-gifts/send',{room:room.name,gift:id,recipient,price,count});
+          const result=await api('/live-gifts/send',{room:room.name,gift:id,recipients,price});
           if(connection!==room)return;
           dialog.close();
           showGift(result.event);

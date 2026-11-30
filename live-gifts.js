@@ -138,9 +138,10 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           typeof b.gift !== 'string' || !Object.hasOwn(gifts, b.gift))
         return reply(400, { error: 'Geçersiz hediye veya yayın' });
       const allMics=voiceRoom&&b.recipient==='all-mics';
-      if (voiceRoom && !allMics && (typeof b.recipient !== 'string' || !uuid.test(b.recipient))) {
-        return reply(400,{error:'Odadaki bir alıcıyı seç.'});
-      }
+      const selected=voiceRoom&&!allMics ? (b.recipients ?? [b.recipient]) : [];
+      if(voiceRoom&&!allMics&&(!Array.isArray(selected)||selected.length<1||selected.length>20||
+        selected.some(id=>typeof id!=='string'||!uuid.test(id))||new Set(selected).size!==selected.length))
+        return reply(400,{error:'Odadan 1–20 farklı alıcı seç.'});
       const charge = giftCost(b.gift,admin,voiceRoom);
       if ((voiceRoom && b.price!==gifts[b.gift]) || (!voiceRoom && (charge>0||b.price!==undefined) && b.price!==charge)) {
         return reply(409,{error:'Hediye fiyatı değişti. Menüyü yeniden aç.'});
@@ -164,9 +165,10 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         if ((!host && !permanent && !hiddenHost) || !sender)
           return reply(409,{error:'Hediye göndermek için aktif odaya veya yayına bağlanın'});
         const recipients=allMics ? participants.filter(p=>uuid.test(p.identity)&&(p===host||p.permission?.canPublish)) :
-          [voiceRoom ? participants.find(p=>p.identity===b.recipient) : host].filter(Boolean);
+          voiceRoom ? selected.map(id=>participants.find(p=>p.identity===id)).filter(Boolean) : [host];
         if (voiceRoom) {
-          if (!recipients.length) return reply(409,{error:allMics?'Dolu mikrofon koltuğu yok.':'Seçtiğin kişi artık odada değil.'});
+          if(!recipients.length||(!allMics&&recipients.length!==selected.length))
+            return reply(409,{error:allMics?'Dolu mikrofon koltuğu yok.':'Seçtiğin alıcılardan biri odadan ayrıldı. Alıcıları tekrar seç.'});
           if (allMics && (recipients.length>20 || b.count!==recipients.length))
             return reply(409,{error:'Mikrofon koltukları değişti. Alıcı sayısını kontrol edip tekrar dene.'});
           const ids=[...new Set([...(visibleHostId?[visibleHostId]:[]),...recipients.map(p=>p.identity)])];
@@ -188,7 +190,10 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           const progress=await readLevel(transaction,user.id,{admin});
           event={progress,id,xp:xp*recipients.length,type:'gift',gift:b.gift,sender:(sender.name||'Üye').slice(0,80),member:String(user.id)};
           if(allMics)event.recipient='Tüm mikrofonlar ('+recipients.length+' kişi)';
-          else if(voiceRoom){
+          else if(voiceRoom&&recipients.length>1){
+            const names=recipients.slice(0,2).map(p=>(p.name||'Üye').slice(0,28));
+            event.recipient=names.join(', ')+(recipients.length>2?' +'+(recipients.length-2):'');
+          }else if(voiceRoom){
             event.recipient=(recipient.name||'Üye').slice(0,80);
             event.recipientId=recipient.identity;
           }else{

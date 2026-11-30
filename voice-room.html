@@ -204,7 +204,14 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .seat[data-member]{position:relative}
 .roomReaction.playful{font-size:31px}
 #chatLog .reactionTargetName{font-size:11px;color:#e7c7fb}
-#giftTarget{width:100%;margin-top:4px;padding:8px;color:inherit;background:#39254b;border:1px solid var(--border);border-radius:8px}
+#giftRecipientList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:180px;overflow:auto;padding:2px;margin:5px 0}
+#giftRecipientList .giftRecipientCard{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 7px;background:#d4b2f319;border-color:#d4b2f340;text-align:left}
+#giftRecipientList .giftRecipientCard[aria-pressed="true"]{background:#ad76e451;border-color:#dcb9ff}
+.giftRecipientCard .avatar{width:32px;height:32px;flex:0 0 32px}
+.giftRecipientCard span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#giftRecipientSummary{font-size:12px;color:#dbc4ef;margin:4px 0}
+#giftPickAll{padding:5px 9px;background:#d4b2f319;border-color:#d4b2f340;font-size:12px}
+
 #giftTopup:not([hidden]){margin:8px 0 12px;padding:8px 10px;background:#3e2a4f;border:1px solid var(--border);border-radius:10px}
 #giftTopup summary{font-weight:700;cursor:pointer}
 #giftTopupForm,#giftPaymentInfo dl{display:grid;gap:8px}
@@ -352,7 +359,9 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </dialog>
 <dialog id="giftDialog">
 <header><h2>Hediye gönder</h2><form method="dialog"><button aria-label="Hediye menüsünü kapat">✕</button></form></header>
-<label for="giftTarget">Alıcı <select id="giftTarget"></select></label><p id="giftBalance"></p><p id="giftError" role="status"></p>
+<div class="actions"><strong>Alıcılar</strong><button id="giftPickAll" type="button">Tüm mikrofonlara gönder</button></div>
+<div id="giftRecipientList" role="group" aria-label="Hediye alıcıları"></div>
+<p id="giftRecipientSummary" role="status">Alıcı seç</p><p id="giftBalance"></p><p id="giftError" role="status"></p>
 <details id="giftTopup" hidden>
 <summary>🪙 Jeton al</summary>
 <div id="giftPaymentInfo">
