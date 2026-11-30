@@ -240,7 +240,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .directoryRoomCover.directoryRoomPermanent{object-fit:contain}
 .directoryRoomLink strong{display:block;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .directoryRoomLink small{display:block;color:#d2bce4;font-size:11px;margin-top:2px}
-#roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}</style><link rel="stylesheet" href="/level-tiers.css">
+#roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}body.in-room [data-room-inbox]{display:none}.roomInviteToggle{flex:0 0 auto;min-width:38px;height:38px;margin:0;padding:0 6px;border-radius:11px;border:1px solid #ffffff35;background:transparent;color:white;font-size:16px;line-height:1}#roomName{min-width:0}</style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
 <script defer src="/gift-topup-client.js"></script>
@@ -260,7 +260,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </section>
 <section id="room" hidden>
 <div class="stage">
-<div class="stageHeading"><button type="button" data-room-invite hidden>Arkadaş davet et</button><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
+<div class="stageHeading"><button class="roomInviteToggle" type="button" data-room-invitations aria-label="Davetler" aria-haspopup="dialog" hidden>✉</button><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
 <button id="roomGamesOpen" type="button" aria-label="Oda oyunları" aria-controls="roomGamesMenu" aria-expanded="false">🎮</button>
 <div id="roomGamesMenu" aria-label="Oyun seçenekleri" hidden>
 <button id="roomChooseLudo" type="button">Ludo</button>
