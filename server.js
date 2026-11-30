@@ -115,6 +115,9 @@ const monitorPage = fs.readFileSync(path.join(__dirname,'admin-monitor.html'));
 const {createRoomNotices}=require('./room-notices');
 const roomNotices=createRoomNotices({db,account,origin:'https://mobilya-pazari-v2.onrender.com'});
 const roomNoticeClient=fs.readFileSync(path.join(__dirname,'room-notice-client.js'));
+const {createRoomInvitations}=require('./room-invitations');
+const roomInvitations=createRoomInvitations({db,account,body,service:liveKitRoomService,memberSocial,origin:'https://mobilya-pazari-v2.onrender.com'});
+const roomInvitationClient=fs.readFileSync(path.join(__dirname,'room-invitation-client.js'));
 const liveRoomPage = fs.readFileSync(path.join(__dirname, 'live-room.html'), 'utf8');
 setInterval(() => liveGuests.sweep().catch(() => {}), 5000).unref();
 let presenceReady;
@@ -236,6 +239,15 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   }catch{return reply(503,{error:'Durum geçici olarak alınamadı'});}
 }if(req.method==='POST'&&url==='/presence'){
   try{return await recordPresence(req,reply)}catch{return reply(503,{error:'Çevrimiçi durum kaydedilemedi'})}
+}if(req.method==='GET'&&url==='/room-invitation-client.js'){
+  res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
+  return res.end(roomInvitationClient);
+}if(url==='/room-invitations'){
+  try{return await roomInvitations(req,reply)}
+  catch(error){
+    console.error('Oda daveti:',error.code||error.name);
+    return reply(503,{error:'Oda daveti işlemi tamamlanamadı.'});
+  }
 }if(req.method==='GET'&&url==='/room-notice-client.js'){
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
   return res.end(roomNoticeClient);
