@@ -13,18 +13,26 @@
     node.onclick=async()=>{
       node.disabled=true;feedback.textContent='';
       try{await action()}
-      catch(error){feedback.textContent=error.message;node.disabled=false}
+      catch(error){feedback.textContent=error.message}
+      finally{node.disabled=false}
     };
     return node;
   }
   dialog.append(title,button('Kapat',()=>dialog.close()),feedback,list);
   document.body.append(dialog);
   const inboxButtons=[...document.querySelectorAll('[data-room-inbox]')];
-  const outgoing=[...document.querySelectorAll('[data-room-invite]')];
+  const combined=[...document.querySelectorAll('[data-room-invitations]')];
+  const actions=document.createElement('nav');
+  actions.setAttribute('aria-label','Davet işlemleri');
+  const receivedButton=button('Gelen davetler',()=>openInbox(true));
+  const sendButton=button('Arkadaş davet et',()=>openSend(true));
+  actions.append(receivedButton,sendButton);
+  actions.hidden=true;
+  dialog.insertBefore(actions,feedback);
   const indicator=button('Yeni oda daveti',()=>{show('inbox','Oda davetleri');renderInbox();refresh();indicator.disabled=false});
   indicator.hidden=true;
   indicator.style.cssText+=';position:fixed;top:calc(64px + env(safe-area-inset-top));right:12px;z-index:1001;box-shadow:0 3px 16px #0008';
-  if(inboxButtons.length)document.body.append(indicator);
+  if(inboxButtons.length&&!combined.length)document.body.append(indicator);
   let mode='';
   async function api(path,data){
     const response=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
@@ -33,7 +41,7 @@
     if(!response.ok)throw Error(result.error);
     return result;
   }
-  const invitations=(data)=>api('/room-invitations',data);
+  const invitations=data=>api('/room-invitations',data);
   function href(room){
     return (room.startsWith('voice-')?'/sesli-odalar?room=':'/canli?room=')+encodeURIComponent(room);
   }
@@ -52,7 +60,7 @@
     }
   }
   async function refresh(){
-    if(loading||document.hidden||!inboxButtons.length)return;
+    if(loading||document.hidden||(!inboxButtons.length&&!combined.length))return;
     loading=true;
     try{
       inbox=await invitations();
@@ -62,6 +70,11 @@
       for(const node of inboxButtons){
         node.hidden=false;node.textContent='✉ Oda davetleri'+(inbox.length?' ('+inbox.length+')':'');
       }
+      for(const node of combined){
+        node.hidden=false;
+        node.textContent=inbox.length?'✉ '+inbox.length:'✉';
+        node.setAttribute('aria-label',inbox.length?'Davetler, '+inbox.length+' gelen davet':'Davetler');
+      }
       if(mode==='inbox'&&dialog.open){
         const next=JSON.stringify(inbox);
         if(next!==renderedInbox)renderInbox();
@@ -69,20 +82,29 @@
     }catch(error){
       if(error.status===401){
         indicator.hidden=true;
-        for(const node of inboxButtons)node.hidden=true;
+        for(const node of [...inboxButtons,...combined])node.hidden=true;
         if(mode==='inbox'&&dialog.open)dialog.close();
       }else if(mode==='inbox'&&dialog.open)feedback.textContent=error.message;
     }finally{loading=false}
   }
-  function show(which,heading){
+  function show(which,heading,useCombined=false){
+    actions.hidden=!useCombined;
+    sendButton.disabled=!activeRoom;
+    receivedButton.setAttribute('aria-pressed',String(which==='inbox'));
+    sendButton.setAttribute('aria-pressed',String(which==='send'));
     mode=which;title.textContent=heading;feedback.textContent='';list.replaceChildren();
     if(!dialog.open)dialog.showModal();
   }
-  for(const node of inboxButtons)node.onclick=()=>{show('inbox','Oda davetleri');renderInbox();refresh()};
-  for(const node of outgoing)node.onclick=async()=>{
+  function openInbox(useCombined=false){
+    show('inbox',useCombined?'Davetler':'Oda davetleri',useCombined);
+    renderInbox();refresh();
+  }
+  for(const node of inboxButtons)node.onclick=()=>openInbox();
+  for(const node of combined)node.onclick=()=>openInbox(true);
+  async function openSend(useCombined=false){
     const room=activeRoom;
     if(!room)return;
-    show('send','Arkadaşını davet et');
+    show('send',useCombined?'Davetler':'Arkadaşını davet et',useCombined);
     list.textContent='Arkadaşlar yükleniyor…';
     try{
       const friends=(await api('/member-social/friends')).filter(friend=>friend.state==='friends');
@@ -95,11 +117,11 @@
         feedback.textContent=result.sent?friend.name+' davet edildi.':'Bu arkadaşına zaten oda daveti gönderdin.';
       }));
     }catch(error){list.replaceChildren();feedback.textContent=error.message}
-  };
+  }
   window.partygoRoomInvitations={setRoom(name){
     if(activeRoom!==name&&mode==='send'&&dialog.open)dialog.close();
     activeRoom=name;
-    for(const node of outgoing)node.hidden=!name;
+    sendButton.disabled=!name;
     if(!sessionChecked)refresh();
   }};
   document.addEventListener('visibilitychange',refresh);
