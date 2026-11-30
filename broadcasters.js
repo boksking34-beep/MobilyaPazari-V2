@@ -12,6 +12,7 @@ function period(day) {
 const current=period(today);
 const previous=period('('+current.start+')-1');
 const inPeriod=(column,dates)=>column+'>=('+dates.start+') AND '+column+'<('+dates.end+')';
+const managementName=name=>name.toLocaleLowerCase('tr-TR').replaceAll('ı','i').normalize('NFC')==='izmir';
 const publicCode=/^\d{1,12}$/;
 const origin='https://mobilya-pazari-v2.onrender.com';
 const guildId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -50,10 +51,10 @@ function createBroadcasters({db,account,body,initialize}) {
       const code=params.get('guild');
       const admin=user.role==='admin';
       if(code!==null) {
-        if(!admin)return reply(403,{error:'Yalnızca Yönetim tüm loncaları inceleyebilir.'});
-        if(!publicCode.test(code))return reply(400,{error:'Geçerli lonca ID’sini gir.'});
-        const guild=(await db.query('SELECT id,name,emblem,public_id FROM broadcaster_guilds WHERE public_id=$1',[code])).rows[0];
-        if(!guild)return reply(404,{error:'Lonca bulunamadı.'});
+        if(!admin)return reply(403,{error:'Yalnızca Yönetim tüm ajansları inceleyebilir.'});
+        if(!publicCode.test(code))return reply(400,{error:'Geçerli ajans ID’sini gir.'});
+        const guild=(await db.query('SELECT id,name,emblem,public_id,management FROM broadcaster_guilds WHERE public_id=$1',[code])).rows[0];
+        if(!guild)return reply(404,{error:'Ajans bulunamadı.'});
         const dates=params.get('previous')==='1'?previous:current;
         const members=await quotaMembers(db,guild.id,dates);
         const dateRange=(await db.query(`SELECT (${dates.start})::text AS start,((${dates.end})-1)::text AS end`)).rows[0];
@@ -69,7 +70,7 @@ function createBroadcasters({db,account,body,initialize}) {
           LEFT JOIN broadcaster_quota q ON q.guild_id=g.id AND ${inPeriod('q.quota_day',current)}
           GROUP BY g.id ORDER BY points DESC,g.name LIMIT 30`),
       ]);
-      const directory=admin?(await db.query('SELECT public_id,name FROM broadcaster_guilds ORDER BY name,public_id')).rows:[];
+      const directory=admin?(await db.query('SELECT public_id,name,management FROM broadcaster_guilds ORDER BY name,public_id')).rows:[];
       const guild=membership.rows[0];
       const ownsGuild=guild?.owner_id===user.id;
       const members=guild ? await quotaMembers(db,guild.id,current) : [];
@@ -88,46 +89,52 @@ function createBroadcasters({db,account,body,initialize}) {
         db.query(`SELECT g.public_id,g.name FROM broadcaster_guild_registration r
           LEFT JOIN broadcaster_guilds g ON g.id=r.guild_id WHERE r.user_id=$1`,[user.id]),
       ]);
-      return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild}:null,
-        registration:registration.rows[0],application:application.rows[0],applications:applications.rows,style:style.rows[0],members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
+      const [exit,ownerExits,adminExits]=await Promise.all([
+        db.query('SELECT status FROM broadcaster_guild_exits WHERE user_id=$1 AND guild_id=$2',[user.id,guild?.id||null]),
+        ownsGuild ? db.query(`SELECT u.id,u.public_id,COALESCE(u.username,'uye'||u.public_id::text) AS name,e.guild_id,e.request_id
+          FROM broadcaster_guild_exits e JOIN users u ON u.id=e.user_id
+          WHERE e.guild_id=$1 AND e.status='owner_pending' ORDER BY e.requested_at`,[guild.id]) : {rows:[]},
+        admin ? db.query(`SELECT u.id,u.public_id,COALESCE(u.username,'uye'||u.public_id::text) AS name,e.guild_id,e.request_id,g.name AS agency
+          FROM broadcaster_guild_exits e JOIN users u ON u.id=e.user_id JOIN broadcaster_guilds g ON g.id=e.guild_id
+          WHERE e.status='admin_pending' ORDER BY e.requested_at`) : {rows:[]},
+      ]);
+      return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild,management:guild.management}:null,
+        exit:exit.rows[0],ownerExits:ownerExits.rows,adminExits:adminExits.rows,registration:registration.rows[0],application:application.rows[0],applications:applications.rows,style:style.rows[0],members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return reply(403,{error:'İşleme izin verilmiyor.'});
     const b=await body(req)||{};
     if(b.action==='request-join'){
       const code=String(b.code||'').trim();
-      if(!publicCode.test(code))return reply(400,{error:'Geçerli bir lonca ID’si gir.'});
+      if(!publicCode.test(code))return reply(400,{error:'Geçerli bir ajans ID’si gir.'});
       const result=await db.query(`INSERT INTO broadcaster_guild_requests(guild_id,user_id)
         SELECT id,$2 FROM broadcaster_guilds WHERE public_id=$1
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=$2)
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_registration r WHERE r.user_id=$2 AND r.guild_id<>broadcaster_guilds.id)
         ON CONFLICT DO NOTHING RETURNING guild_id`,[code,user.id]);
-      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'İstek gönderilemedi. Lonca ID’sini ve mevcut lonca kaydını kontrol et.'});
+      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'İstek gönderilemedi. Ajans ID’sini ve mevcut ajans kaydını kontrol et.'});
     }
-    if(['approve-request','reject-request','admin-add','admin-remove','admin-rename'].includes(b.action)) {
+    if(['approve-request','reject-request','admin-add','admin-rename'].includes(b.action)) {
       const admin=user.role==='admin';
       if(b.action.startsWith('admin-')&&!admin)return reply(403,{error:'Yönetim yetkisi gerekli.'});
       const code=String(b.code||'').trim();
-      if(!publicCode.test(code))return reply(400,{error:'Geçersiz lonca ID’si.'});
-      const guild=(await db.query('SELECT id,owner_id FROM broadcaster_guilds WHERE public_id=$1',[code])).rows[0];
-      if(!guild)return reply(404,{error:'Lonca bulunamadı.'});
-      if(!admin&&guild.owner_id!==user.id)return reply(403,{error:'Bu işlem lonca başkanına özel.'});
+      if(!publicCode.test(code))return reply(400,{error:'Geçersiz ajans ID’si.'});
+      const guild=(await db.query('SELECT id,owner_id,management FROM broadcaster_guilds WHERE public_id=$1',[code])).rows[0];
+      if(!guild)return reply(404,{error:'Ajans bulunamadı.'});
+      if(!admin&&guild.owner_id!==user.id)return reply(403,{error:'Bu işlem ajans başkanına özel.'});
       if(b.action==='admin-rename'){
+        if(guild.management)return reply(409,{error:'İZMİR, Yönetim ajansının sabit adıdır.'});
         const name=typeof b.name==='string'?b.name.trim():'';
-        if(name.length<3||name.length>32)return reply(400,{error:'Lonca adı 3–32 karakter olmalı.'});
+        if(managementName(name))return reply(409,{error:'İZMİR adı Yönetim ajansına ayrılmıştır.'});
+        if(name.length<3||name.length>32)return reply(400,{error:'Ajans adı 3–32 karakter olmalı.'});
         await db.query('UPDATE broadcaster_guilds SET name=$2 WHERE id=$1',[guild.id,name]);
         return reply(200,{ok:true});
       }
       const publicId=String(b.publicId||'').trim();
       if(!publicCode.test(publicId))return reply(400,{error:'Üyenin profil ID’sini gir.'});
-      if(b.action==='admin-remove'){
-        const removed=await db.query(`DELETE FROM broadcaster_guild_members m USING users u
-          WHERE m.guild_id=$1 AND u.public_id::text=$2 AND u.id=m.user_id AND u.id<>$3 RETURNING m.user_id`,[guild.id,publicId,guild.owner_id]);
-        return removed.rowCount?reply(200,{ok:true}):reply(409,{error:'Üye bulunamadı veya lonca başkanı.'});
-      }
       if(b.action==='admin-add'){
         const result=await db.query(`INSERT INTO broadcaster_guild_members(user_id,guild_id)
           SELECT id,$1 FROM users WHERE public_id::text=$2 AND NOT blocked ON CONFLICT DO NOTHING RETURNING user_id`,[guild.id,publicId]);
-        return result.rowCount?reply(200,{ok:true}):reply(409,{error:'Üye bulunamadı veya zaten bir loncada.'});
+        return result.rowCount?reply(200,{ok:true}):reply(409,{error:'Üye bulunamadı veya zaten bir ajansda.'});
       }
       if(b.action==='reject-request'){
         await db.query(`DELETE FROM broadcaster_guild_requests r USING users u
@@ -142,13 +149,14 @@ function createBroadcasters({db,account,body,initialize}) {
     }
     if(b.action==='create'){
       const name=typeof b.name==='string'?b.name.trim():'';
+      if(managementName(name))return reply(409,{error:'İZMİR adı Yönetim ajansına ayrılmıştır.'});
       if(name.length<3||name.length>32||!emblems.has(b.emblem))return reply(400,{error:'3–32 karakterli ad ve bir simge seç.'});
       const result=await db.query(`INSERT INTO broadcaster_guild_applications(id,user_id,name,emblem)
         SELECT $1,$2,$3,$4 WHERE NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=$2)
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_registration WHERE user_id=$2)
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guilds WHERE owner_id=$2 OR lower(name)=lower($3))
         ON CONFLICT DO NOTHING RETURNING id`,[randomUUID(),user.id,name,b.emblem]);
-      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Bekleyen başvurun, lonca üyeliğin veya aynı adda bir lonca olabilir.'});
+      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Bekleyen başvurun, ajans üyeliğin veya aynı adda bir ajans olabilir.'});
     }
     if(['approve-application','reject-application'].includes(b.action)){
       if(user.role!=='admin')return reply(403,{error:'Yönetim yetkisi gerekli.'});
@@ -161,6 +169,7 @@ function createBroadcasters({db,account,body,initialize}) {
         const result=await db.query(`WITH accepted AS (
           UPDATE broadcaster_guild_applications a SET status='approved'
           FROM users u WHERE a.id=$1 AND a.status='pending' AND u.id=a.user_id AND NOT u.blocked
+          AND lower(translate(a.name,'İIı','iii'))<>'izmir'
           AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members WHERE user_id=a.user_id)
           AND NOT EXISTS(SELECT 1 FROM broadcaster_guilds WHERE owner_id=a.user_id)
           RETURNING a.id,a.user_id,a.name,a.emblem
@@ -172,7 +181,7 @@ function createBroadcasters({db,account,body,initialize}) {
         return result.rowCount?reply(200,{ok:true}):reply(409,{error:'Başvuru artık onaylanamıyor. Üyelik ve hesap durumunu kontrol et.'});
       }catch(error){
         if(error.code!=='23505'||error.constraint==='broadcaster_guild_registration_pkey')throw error;
-        return reply(409,{error:'Lonca adı kullanımda veya başvuran başka bir loncaya katılmış.'});
+        return reply(409,{error:'Ajans adı kullanımda veya başvuran başka bir ajansya katılmış.'});
       }
     }
     if(b.action==='name-style'){
@@ -190,9 +199,38 @@ function createBroadcasters({db,account,body,initialize}) {
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=u.id)
         AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_registration r WHERE r.user_id=u.id AND r.guild_id<>g.id)
         ON CONFLICT DO NOTHING RETURNING user_id`,[user.id,publicId]);
-      return invited.rowCount?reply(200,{ok:true}):reply(409,{error:'Davet gönderilemedi. Üye zaten davetli veya bir loncada olabilir.'});
+      return invited.rowCount?reply(200,{ok:true}):reply(409,{error:'Davet gönderilemedi. Üye zaten davetli veya bir ajansda olabilir.'});
     }
-    if(!guildId.test(b.guild||''))return reply(400,{error:'Geçersiz lonca.'});
+    if(b.action==='exit-request'){
+      if(!guildId.test(b.guild||''))return reply(400,{error:'Geçersiz ajans.'});
+      const result=await db.query(`INSERT INTO broadcaster_guild_exits(user_id,guild_id,request_id,status)
+        SELECT m.user_id,m.guild_id,$3,'owner_pending' FROM broadcaster_guild_members m
+        JOIN broadcaster_guilds g ON g.id=m.guild_id
+        WHERE m.user_id=$1 AND m.guild_id=$2 AND g.owner_id<>m.user_id AND NOT g.management
+        ON CONFLICT(user_id) DO UPDATE SET guild_id=EXCLUDED.guild_id,request_id=EXCLUDED.request_id,status='owner_pending',
+          requested_at=now(),owner_approved_by=NULL
+        WHERE broadcaster_guild_exits.status IN ('approved','rejected') RETURNING user_id`,[user.id,b.guild,randomUUID()]);
+      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Ayrılma isteği gönderilemedi. Bekleyen isteğini ve ajans üyeliğini kontrol et.'});
+    }
+    if(b.action==='exit-decision'){
+      if(!['owner','admin'].includes(b.stage)||typeof b.approve!=='boolean'
+        ||!guildId.test(b.request||'')||!guildId.test(b.member||'')||!guildId.test(b.guild||''))return reply(400,{error:'Geçersiz karar.'});
+      if(b.stage==='admin'&&user.role!=='admin')return reply(403,{error:'Yönetim yetkisi gerekli.'});
+      const {rows:[result]}=await db.query('SELECT decide_broadcaster_guild_exit($1,$2,$3,$4,$5,$6) AS ok',
+        [user.id,b.member,b.guild,b.request,b.stage,b.approve]);
+      return result.ok?reply(200,{ok:true}):reply(409,{error:'Karar kaydedilemedi. Yetkini ve başvurunun güncel durumunu kontrol et.'});
+    }
+    if(b.action==='admin-transfer'){
+      if(user.role!=='admin')return reply(403,{error:'Yönetim yetkisi gerekli.'});
+      const publicId=String(b.publicId||'').trim(),code=String(b.code||'').trim();
+      if(!publicCode.test(publicId)||!publicCode.test(code))return reply(400,{error:'Yayıncı ve hedef ajans ID’lerini gir.'});
+      const {rows:[result]}=await db.query(`SELECT transfer_broadcaster_guild(u.id,source.id,destination.id) AS ok
+        FROM users u CROSS JOIN broadcaster_guilds source CROSS JOIN broadcaster_guilds destination
+        WHERE u.public_id::text=$1 AND NOT u.blocked AND source.management
+        AND destination.public_id=$2 AND NOT destination.management`,[publicId,code]);
+      return result?.ok?reply(200,{ok:true}):reply(409,{error:'Transfer yapılamadı. Yayıncının İZMİR üyeliğini ve hedef ajansı kontrol et.'});
+    }
+    if(!guildId.test(b.guild||''))return reply(400,{error:'Geçersiz ajans.'});
     if(b.action==='accept'){
       const joined=await db.query(`WITH invite AS (DELETE FROM broadcaster_guild_invites WHERE guild_id=$1 AND user_id=$2 RETURNING guild_id)
         INSERT INTO broadcaster_guild_members(user_id,guild_id) SELECT $2,guild_id FROM invite RETURNING user_id`,[b.guild,user.id]);
@@ -201,11 +239,6 @@ function createBroadcasters({db,account,body,initialize}) {
     if(b.action==='decline'){
       await db.query('DELETE FROM broadcaster_guild_invites WHERE guild_id=$1 AND user_id=$2',[b.guild,user.id]);
       return reply(200,{ok:true});
-    }
-    if(b.action==='leave'){
-      const left=await db.query(`DELETE FROM broadcaster_guild_members m USING broadcaster_guilds g
-        WHERE m.user_id=$2 AND m.guild_id=$1 AND g.id=m.guild_id AND g.owner_id<>$2 RETURNING m.user_id`,[b.guild,user.id]);
-      return left.rowCount?reply(200,{ok:true}):reply(409,{error:'Lonca başkanı bu işlemle ayrılamaz.'});
     }
     return reply(400,{error:'Geçersiz işlem.'});
   };

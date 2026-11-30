@@ -11,34 +11,42 @@ input,select,button{font:inherit;color:inherit;background:#3e2853;border:1px sol
 button{cursor:pointer}button:disabled{opacity:.5}form{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 progress{width:100%;accent-color:#cf9cfa}li{margin:5px 0}li button{margin:3px}p{margin:6px 0}
 </style></head>
-<body><main><a href="/">← AlSat360 ana sayfa</a><h1>Yayıncı paneli ve loncalar</h1>
+<body><main><a href="/">← AlSat360 ana sayfa</a><h1>Yayıncı paneli ve ajanslar</h1>
 <p id="status" role="status"></p>
 <div id="panel" hidden>
 <section><h2>Dönemlik hediye kotası</h2><strong id="score"></strong><progress id="goal" aria-label="Dönem kotası ilerlemesi"></progress>
 <p id="quotaDates"></p><p>Jetonlu hediyeler tam, Yönetim hediyeleri yarı değerinde sayılır. Dönemler İstanbul saatiyle ayın 1’inde ve 16’sında başlar.</p></section>
-<section><h2 id="guildName">Lonca</h2><ul id="members"></ul>
+<section><h2 id="guildName">Ajans</h2><ul id="members"></ul>
 <p id="applicationStatus" role="status"></p>
 <p id="guildRegistration" hidden></p>
-<form id="createGuild" hidden><input id="guildTitle" required minlength="3" maxlength="32" placeholder="Lonca adı" aria-label="Lonca adı">
-<select id="guildEmblem" aria-label="Lonca simgesi"><option>🦁</option><option>🦅</option><option>🐉</option><option>⚡</option><option>💎</option><option>🔥</option></select><button>Başvuru gönder</button></form>
-<form id="joinGuild" hidden><input id="joinCode" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Lonca ID’si" aria-label="Lonca ID’si"><button>Kayıt isteği gönder</button></form>
+<form id="createGuild" hidden><input id="guildTitle" required minlength="3" maxlength="32" placeholder="Ajans adı" aria-label="Ajans adı">
+<select id="guildEmblem" aria-label="Ajans simgesi"><option>🦁</option><option>🦅</option><option>🐉</option><option>⚡</option><option>💎</option><option>🔥</option></select><button>Başvuru gönder</button></form>
+<form id="joinGuild" hidden><input id="joinCode" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Ajans ID’si" aria-label="Ajans ID’si"><button>Kayıt isteği gönder</button></form>
 <div id="joinRequests" hidden><h3>Kayıt istekleri</h3><ul id="requestRows"></ul></div>
 <form id="inviteMember" hidden><input id="memberId" required inputmode="numeric" pattern="[0-9]{1,10}" placeholder="Üye profil ID’si" aria-label="Üye profil ID’si"><button>Davet gönder</button></form>
-<button id="leaveGuild" type="button" hidden>Loncadan ayrıl</button>
-<div id="invitations" hidden><h3>Lonca davetleri</h3><ul id="invites"></ul></div>
+<p id="exitStatus" role="status"></p>
+<button id="leaveGuild" type="button" hidden>Ayrılma isteği gönder</button>
+<div id="ownerExitPanel" hidden><h3>Ajans sahibi onayı bekleyen ayrılma istekleri</h3><ul id="ownerExits"></ul></div>
+<div id="invitations" hidden><h3>Ajans davetleri</h3><ul id="invites"></ul></div>
 </section>
 <section><h2>Yayıncı adı</h2>
 <form id="nameStyle"><select id="nameEmoji" aria-label="Yayıncı adı emojisi"><option value="">Emoji yok</option><option>🦁</option><option>🦅</option><option>🐉</option><option>⚡</option><option>💎</option><option>🔥</option></select>
-<label><input id="showGuildLogo" type="checkbox"> Lonca simgesini göster</label><button>Kaydet</button></form></section>
-<section><h2>Dönemlik lonca sıralaması</h2><ol id="ranking"></ol></section>
+<label><input id="showGuildLogo" type="checkbox"> Ajans simgesini göster</label><button>Kaydet</button></form></section>
+<section><h2>Dönemlik ajans sıralaması</h2><ol id="ranking"></ol></section>
 <section id="adminGuilds" hidden>
-<h2>Yönetim · Lonca başvuruları</h2><ul id="guildApplications"></ul>
-<h2>Lonca kotaları</h2>
-<form id="searchGuild"><input id="searchCode" list="guildDirectory" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Lonca ID’si" aria-label="Lonca ID’si">
+<h2>Yönetim · Ajans başvuruları</h2><ul id="guildApplications"></ul>
+<h2>Yönetim onayı bekleyen ayrılma istekleri</h2><ul id="adminExits"></ul>
+<h2>İZMİR ajansından transfer</h2>
+<form id="transferForm">
+<input id="transferMember" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Yayıncı profil ID’si" aria-label="Yayıncı profil ID’si">
+<select id="transferAgency" required aria-label="Hedef ajans"></select><button>Transfer et</button>
+</form>
+<h2>Ajans kotaları</h2>
+<form id="searchGuild"><input id="searchCode" list="guildDirectory" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Ajans ID’si" aria-label="Ajans ID’si">
 <datalist id="guildDirectory"></datalist><select id="searchPeriod" aria-label="Kota dönemi"><option value="0">Bu dönem</option><option value="1">Önceki dönem</option></select><button>Listeyi aç</button></form>
 <div id="adminGuildDetail" hidden>
 <h3 id="adminGuildTitle"></h3><p id="adminGuildDates"></p><ul id="adminGuildRows"></ul>
-<form id="adminRename"><input id="adminGuildName" minlength="3" maxlength="32" required aria-label="Yeni lonca adı"><button>Adı kaydet</button></form>
+<form id="adminRename"><input id="adminGuildName" minlength="3" maxlength="32" required aria-label="Yeni ajans adı"><button>Adı kaydet</button></form>
 <form id="adminAdd"><input id="adminMemberId" inputmode="numeric" required pattern="[0-9]{1,12}" placeholder="Üye profil ID’si" aria-label="Üye profil ID’si"><button>Üyeyi ekle</button></form>
 </div>
 </section>
@@ -67,6 +75,16 @@ function button(label,action){
 function list(id,values,empty){
  el(id).replaceChildren(...(values.length?values:[row(empty)]));
 }
+function exitRow(request,stage){
+ const isAdmin=stage==='admin';
+ const entry=row(request.name+' · ID '+request.public_id+(isAdmin?' · '+request.agency:''));
+ const decision={action:'exit-decision',member:request.id,guild:request.guild_id,request:request.request_id,stage};
+ entry.append(button('Onayla',()=>{
+   if(isAdmin&&!confirm(request.name+' İZMİR ajansına aktarılsın mı?'))return;
+   act({...decision,approve:true},isAdmin?'Yayıncı İZMİR ajansına aktarıldı.':'İstek Yönetim onayına gönderildi.');
+ }),button('Reddet',()=>act({...decision,approve:false},'Ayrılma isteği reddedildi.')));
+ return entry;
+}
 async function refresh(){
  const data=await api();
  guild=data.guild;
@@ -74,17 +92,17 @@ async function refresh(){
  el('score').textContent=format.format(data.points)+' / '+format.format(data.goal)+' puan'+(Number(data.points)>=data.goal?' · Hedef tamamlandı':'');
  el('goal').max=data.goal;el('goal').value=Math.min(data.goal,Number(data.points));
  el('quotaDates').textContent=dateLabel(data.start)+' – '+dateLabel(data.end);
- el('guildName').textContent=guild?guild.emblem+' '+guild.name+' · ID '+guild.public_id:'Lonca';
+ el('guildName').textContent=guild?guild.emblem+' '+guild.name+' · ID '+guild.public_id:'Ajans';
  el('members').hidden=!guild;
  if(guild)list('members',data.members.map(m=>row(m.name+' · '+format.format(m.points)+' puan')),'Aktif üye yok.');
  const pending=data.application?.status==='pending';
  el('createGuild').hidden=Boolean(guild)||pending||Boolean(data.registration);
  el('guildRegistration').hidden=!data.registration||Boolean(guild);
  if(data.registration)el('guildRegistration').textContent=data.registration.public_id
-   ? 'İlk lonca kaydın '+data.registration.name+' (ID '+data.registration.public_id+'). Yalnızca bu loncaya yeniden katılabilirsin.'
-   : 'Hesabın ilk lonca kaydına bağlı.';
+   ? 'İlk ajans kaydın '+data.registration.name+' (ID '+data.registration.public_id+'). Yalnızca bu ajansya yeniden katılabilirsin.'
+   : 'Hesabında bir ajans kaydı var.';
  el('applicationStatus').textContent=pending?'“'+data.application.name+'” başvurusu yönetim onayı bekliyor.':
-   data.application?.status==='rejected'?'Son lonca başvurun reddedildi.':'';
+   data.application?.status==='rejected'?'Son ajans başvurun reddedildi.':'';
  if(!styleLoaded){
   el('nameEmoji').value=data.style?.emoji||'';
   el('showGuildLogo').checked=data.style?.show_guild||false;
@@ -95,28 +113,42 @@ async function refresh(){
  el('adminGuilds').hidden=!data.admin;
  if(data.admin)list('guildApplications',data.applications.map(application=>{
   const entry=row(application.emblem+' '+application.name+' · '+application.applicant+' · ID '+application.public_id);
-  entry.append(button('Onayla',()=>act({action:'approve-application',id:application.id},'Başvuru onaylandı ve lonca kuruldu.')),
+  entry.append(button('Onayla',()=>act({action:'approve-application',id:application.id},'Başvuru onaylandı ve ajans kuruldu.')),
     button('Reddet',()=>act({action:'reject-application',id:application.id},'Başvuru reddedildi.')));
   return entry;
- }),'Bekleyen lonca başvurusu yok.');
- if(data.admin)el('guildDirectory').replaceChildren(...data.directory.map(team=>new Option(team.name,team.public_id)));
+ }),'Bekleyen ajans başvurusu yok.');
+ if(data.admin){
+  el('guildDirectory').replaceChildren(...data.directory.map(team=>new Option(team.name,team.public_id)));
+  list('adminExits',data.adminExits.map(request=>exitRow(request,'admin')),'Yönetim onayı bekleyen ayrılma isteği yok.');
+  const target=el('transferAgency'),selected=target.value;
+  target.replaceChildren(new Option('Hedef ajansı seç',''),...data.directory
+    .filter(team=>!team.management).map(team=>new Option(team.name+' · ID '+team.public_id,team.public_id)));
+  if([...target.options].some(option=>option.value===selected))target.value=selected;
+ }
+ el('ownerExitPanel').hidden=!guild?.owner||guild.management;
+ list('ownerExits',data.ownerExits.map(request=>exitRow(request,'owner')),'Ayrılma isteği yok.');
+ const exitState=data.exit?.status;
+ el('exitStatus').textContent=exitState==='owner_pending'?'Ayrılma isteğin ajans sahibi onayını bekliyor.':
+   exitState==='admin_pending'?'Ajans sahibi onayladı. Ayrılma isteğin Yönetim onayını bekliyor.':
+   exitState==='rejected'?'Son ayrılma isteğin reddedildi.':'';
+
  if(!data.admin){adminCode=null;el('adminGuildDetail').hidden=true;}
  if(guild?.owner)list('requestRows',data.requests.map(request=>{
   const entry=row(request.name+' · ID '+request.public_id+' ');
   const subject={code:String(guild.public_id),publicId:String(request.public_id)};
-  entry.append(button('Kaydet',()=>act({action:'approve-request',...subject},'Yayıncı loncaya kaydedildi.')),
+  entry.append(button('Kaydet',()=>act({action:'approve-request',...subject},'Yayıncı ajansya kaydedildi.')),
     button('Reddet',()=>act({action:'reject-request',...subject},'Kayıt isteği reddedildi.')));
   return entry;
  }),'Bekleyen kayıt isteği yok.');
  el('inviteMember').hidden=!guild?.owner;
- el('leaveGuild').hidden=!guild||guild.owner;
+ el('leaveGuild').hidden=!guild||guild.owner||guild.management||['owner_pending','admin_pending'].includes(exitState);
  el('invitations').hidden=Boolean(guild)||!data.invites.length;
  list('invites',data.invites.map(invite=>{
    const entry=row(invite.emblem+' '+invite.name+' · ID '+invite.public_id+' ');
-   entry.append(button('Kabul et',()=>act({action:'accept',guild:invite.id},'Loncaya katıldın.')),
+   entry.append(button('Kabul et',()=>act({action:'accept',guild:invite.id},'Ajansya katıldın.')),
      button('Reddet',()=>act({action:'decline',guild:invite.id},'Davet reddedildi.')));
    return entry;
- }),'Lonca daveti yok.');
+ }),'Ajans daveti yok.');
  list('ranking',data.ranking.map(team=>{
    const entry=row(team.emblem+' '+team.name+' · ID '+team.public_id+' · '+format.format(team.points)+' puan');
    if(data.admin)entry.append(button('Kota listesi',()=>{
@@ -124,7 +156,7 @@ async function refresh(){
      loadAdmin(String(team.public_id)).catch(error=>notice(error.message));
    }));
    return entry;
- }),'Henüz lonca yok.');
+ }),'Henüz ajans yok.');
 }
 function dateLabel(value) {
  return value.split('-').reverse().join('.');
@@ -137,11 +169,12 @@ async function loadAdmin(code) {
  el('adminGuildTitle').textContent=data.guild.emblem+' '+data.guild.name+' · ID '+adminCode;
  el('adminGuildDates').textContent=dateLabel(data.period.start)+' – '+dateLabel(data.period.end)+' · '+format.format(data.members.reduce((sum,m)=>sum+Number(m.points),0))+' toplam puan';
  el('adminGuildName').value=data.guild.name;
+ el('adminRename').hidden=data.guild.management;
  list('adminGuildRows',data.members.map(m=>{
    const entry=row(m.name+' · ID '+m.public_id+' · '+format.format(m.points)+' puan'+(m.owner?' · Başkan':m.active?'':' · Eski üye'));
-   if(m.active&&!m.owner)entry.append(button('Üyeyi çıkar',()=>{
-     if(confirm(m.name+' loncadan çıkarılsın mı?'))
-       adminAct({action:'admin-remove',publicId:String(m.public_id)},'Üye loncadan çıkarıldı.');
+   if(data.guild.management && m.active && !m.owner)entry.append(button('Transfer seç',()=>{
+     el('transferMember').value=m.public_id;
+     el('transferAgency').focus();
    }));
    return entry;
  }),'Bu dönem için üye veya kota kaydı yok.');
@@ -158,9 +191,9 @@ el('searchGuild').onsubmit=event=>{
  event.preventDefault();
  loadAdmin(el('searchCode').value.trim()).catch(error=>notice(error.message));
 };
-el('adminRename').onsubmit=event=>{event.preventDefault();adminAct({action:'admin-rename',name:el('adminGuildName').value},'Lonca adı güncellendi.')};
-el('adminAdd').onsubmit=event=>{event.preventDefault();adminAct({action:'admin-add',publicId:el('adminMemberId').value},'Üye loncaya eklendi.')};
-el('joinGuild').onsubmit=event=>{event.preventDefault();act({action:'request-join',code:el('joinCode').value},'Kayıt isteği lonca başkanına gönderildi.')};
+el('adminRename').onsubmit=event=>{event.preventDefault();adminAct({action:'admin-rename',name:el('adminGuildName').value},'Ajans adı güncellendi.')};
+el('adminAdd').onsubmit=event=>{event.preventDefault();adminAct({action:'admin-add',publicId:el('adminMemberId').value},'Üye ajansya eklendi.')};
+el('joinGuild').onsubmit=event=>{event.preventDefault();act({action:'request-join',code:el('joinCode').value},'Kayıt isteği ajans başkanına gönderildi.')};
 async function act(data,message){
  if(busy)return;
  busy=true;
@@ -171,7 +204,16 @@ async function act(data,message){
 el('createGuild').onsubmit=event=>{event.preventDefault();act({action:'create',name:el('guildTitle').value,emblem:el('guildEmblem').value},'Başvuru yönetim onayına gönderildi.')};
 el('nameStyle').onsubmit=event=>{event.preventDefault();act({action:'name-style',emoji:el('nameEmoji').value,showGuild:el('showGuildLogo').checked},'Yayıncı adı ayarları kaydedildi. Yeni oda veya yayın oturumunda görünür.')};
 el('inviteMember').onsubmit=event=>{event.preventDefault();act({action:'invite',publicId:el('memberId').value},'Davet gönderildi.')};
-el('leaveGuild').onclick=()=>{if(guild&&confirm('Loncadan ayrılsın mı? Yalnızca bu loncaya yeniden katılabilirsin.'))act({action:'leave',guild:guild.id},'Loncadan ayrıldın.')};
+el('leaveGuild').onclick=()=>{
+ if(guild&&confirm('Ayrılma isteğin önce ajans sahibine, sonra Yönetim’e gider. İkisi de onaylarsa İZMİR ajansına aktarılırsın.'))
+  act({action:'exit-request',guild:guild.id},'Ayrılma isteği ajans sahibine gönderildi.');
+};
+el('transferForm').onsubmit=event=>{
+ event.preventDefault();
+ const target=el('transferAgency');
+ if(confirm('Yayıncı '+target.selectedOptions[0].text+' ajansına aktarılsın mı?'))
+  act({action:'admin-transfer',publicId:el('transferMember').value,code:target.value},'Yayıncı hedef ajansa aktarıldı.');
+};
 refresh().catch(error=>notice(error.message));
 setInterval(()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})},10000);
 </script></body></html>

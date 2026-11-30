@@ -112,7 +112,7 @@ BEGIN
   ON CONFLICT(user_id) DO UPDATE SET guild_id=EXCLUDED.guild_id
     WHERE broadcaster_guild_registration.guild_id=EXCLUDED.guild_id;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Yayıncı yalnızca ilk kayıt olduğu loncaya üye olabilir.' USING ERRCODE='23505',
+    RAISE EXCEPTION 'Yayıncı yalnızca ilk kayıt olduğu ajansya üye olabilir.' USING ERRCODE='23505',
       CONSTRAINT='broadcaster_guild_registration_pkey';
   END IF;
   RETURN NEW;
@@ -121,3 +121,73 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE TRIGGER broadcaster_guild_registration_guard
 BEFORE INSERT OR UPDATE ON broadcaster_guild_members
 FOR EACH ROW EXECUTE FUNCTION enforce_broadcaster_guild_registration();
+
+ALTER TABLE broadcaster_guilds ADD COLUMN IF NOT EXISTS management boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS broadcaster_management_guild_idx
+  ON broadcaster_guilds(management) WHERE management;
+
+INSERT INTO broadcaster_guilds(id,owner_id,name,emblem,management)
+SELECT '9e9904c5-f528-49e7-a2dd-a62ee51b2f25',id,'İZMİR','⚓',true
+FROM users WHERE role='admin' AND public_id=1
+ON CONFLICT DO NOTHING;
+UPDATE broadcaster_guilds g SET name='İZMİR',management=true
+FROM users u WHERE u.id=g.owner_id AND u.role='admin' AND u.public_id=1
+  AND lower(g.name)=lower('İZMİR') AND NOT EXISTS(SELECT 1 FROM broadcaster_guilds WHERE management);
+INSERT INTO broadcaster_guild_members(user_id,guild_id)
+SELECT g.owner_id,g.id FROM broadcaster_guilds g WHERE g.management
+  AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=g.owner_id)
+  AND NOT EXISTS(SELECT 1 FROM broadcaster_guild_registration r WHERE r.user_id=g.owner_id AND r.guild_id<>g.id)
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS broadcaster_guild_exits (
+  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  guild_id uuid NOT NULL REFERENCES broadcaster_guilds(id) ON DELETE CASCADE,
+  request_id uuid NOT NULL,
+  status text NOT NULL CHECK (status IN ('owner_pending','admin_pending','rejected','approved')),
+  owner_approved_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  requested_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION transfer_broadcaster_guild(member_id uuid, source_id uuid, destination_id uuid)
+RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  IF source_id=destination_id OR NOT EXISTS(SELECT 1 FROM broadcaster_guilds WHERE id=destination_id) THEN
+    RETURN false;
+  END IF;
+  PERFORM 1 FROM broadcaster_guild_members m JOIN broadcaster_guilds g ON g.id=m.guild_id
+    WHERE m.user_id=member_id AND m.guild_id=source_id AND g.owner_id<>member_id FOR UPDATE OF m;
+  IF NOT FOUND THEN RETURN false; END IF;
+  UPDATE broadcaster_guild_registration SET guild_id=destination_id WHERE user_id=member_id;
+  UPDATE broadcaster_guild_members SET guild_id=destination_id WHERE user_id=member_id;
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION decide_broadcaster_guild_exit(actor_id uuid, member_id uuid, source_id uuid, decision_id uuid, stage text, approve boolean)
+RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE
+  request broadcaster_guild_exits%ROWTYPE;
+  management_id uuid;
+BEGIN
+  SELECT * INTO request FROM broadcaster_guild_exits e
+    WHERE e.user_id=member_id AND e.guild_id=source_id AND e.request_id=decision_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF stage='owner' AND request.status='owner_pending' AND EXISTS(
+    SELECT 1 FROM broadcaster_guilds WHERE id=source_id AND owner_id=actor_id AND NOT management
+  ) THEN
+    UPDATE broadcaster_guild_exits SET status=CASE WHEN approve THEN 'admin_pending' ELSE 'rejected' END,
+      owner_approved_by=CASE WHEN approve THEN actor_id END WHERE user_id=member_id;
+    RETURN true;
+  END IF;
+  IF stage='admin' AND request.status='admin_pending' AND request.owner_approved_by<>actor_id
+    AND EXISTS(SELECT 1 FROM users WHERE id=actor_id AND role='admin' AND NOT blocked) THEN
+    IF approve THEN
+      SELECT id INTO management_id FROM broadcaster_guilds WHERE management;
+      IF management_id IS NULL OR NOT transfer_broadcaster_guild(member_id,source_id,management_id) THEN RETURN false; END IF;
+    END IF;
+    UPDATE broadcaster_guild_exits SET status=CASE WHEN approve THEN 'approved' ELSE 'rejected' END WHERE user_id=member_id;
+    RETURN true;
+  END IF;
+  RETURN false;
+END;
+$$;
