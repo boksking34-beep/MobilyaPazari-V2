@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yayıncı paneli · AlSat360</title>
+<link rel="stylesheet" href="/level-tiers.css">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;color:#f5edf9;background:#140e1d;font:15px/1.5 system-ui}
@@ -34,6 +35,15 @@ progress{width:100%;accent-color:#cf9cfa}li{margin:5px 0}li button{margin:3px}p{
 <label><input id="showGuildLogo" type="checkbox"> Ajans simgesini göster</label><button>Kaydet</button></form></section>
 <section><h2>Dönemlik ajans sıralaması</h2><ol id="ranking"></ol></section>
 <section id="adminGuilds" hidden>
+<h2>Yönetim · Üye rozetleri</h2>
+<div id="roleBadgePreview"></div>
+<form id="badgeLookup">
+<input id="badgePublicId" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Üye profil ID’si" aria-label="Üye profil ID’si">
+<button>Üyeyi bul</button>
+</form>
+<div id="badgeMemberPanel" hidden>
+<p id="badgeMemberName"></p><ul id="badgeMemberRoles"></ul>
+</div>
 <h2>Yönetim · Ajans başvuruları</h2><ul id="guildApplications"></ul>
 <h2>Yönetim onayı bekleyen ayrılma istekleri</h2><ul id="adminExits"></ul>
 <h2>Yönetim · Doğrudan yayıncı transferi</h2>
@@ -53,6 +63,7 @@ progress{width:100%;accent-color:#cf9cfa}li{margin:5px 0}li button{margin:3px}p{
 </section>
 </div>
 </main>
+<script src="/role-badges-client.js"></script>
 <script>
 const el=id=>document.getElementById(id);
 const format=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:1});
@@ -86,6 +97,42 @@ function exitRow(request,stage){
  }),button('Reddet',()=>act({...decision,approve:false},'Ayrılma isteği reddedildi.')));
  return entry;
 }
+const badgeChoices={
+ presenter:'SUNUCU',
+ 'agency-owner':'Ajans Sahibi',
+ 'chief-assistant':'BaşAsistan',
+};
+window.roleBadges.show(el('roleBadgePreview'),Object.keys(badgeChoices));
+function renderBadgeMember(member){
+ el('badgeMemberPanel').hidden=false;
+ el('badgeMemberName').textContent=member.name+' · ID '+member.publicId;
+ list('badgeMemberRoles',Object.entries(badgeChoices).map(([badge,label])=>{
+  const enabled=member.badges.includes(badge);
+  const entry=row(label+' · '+(enabled?'Verildi':'Verilmedi'));
+  entry.append(button(enabled?'Geri al':'Rozeti ver',async()=>{
+   if(busy)return;
+   busy=true;
+   try{
+    const result=await api({action:'role-badge',badge,enabled:!enabled,publicId:String(member.publicId)});
+    renderBadgeMember({...member,badges:result.badges});
+    notice(label+(enabled?' rozeti geri alındı.':' rozeti verildi.'));
+   }catch(error){notice(error.message)}
+   finally{busy=false}
+  }));
+  return entry;
+ }),'');
+}
+el('badgeLookup').onsubmit=async event=>{
+ event.preventDefault();
+ if(busy)return;
+ busy=true;
+ el('badgeMemberPanel').hidden=true;
+ try{
+  renderBadgeMember(await api(null,'?'+new URLSearchParams({badgeMember:el('badgePublicId').value.trim()})));
+  notice('');
+ }catch(error){notice(error.message)}
+ finally{busy=false}
+};
 async function refresh(){
  const data=await api();
  guild=data.guild;

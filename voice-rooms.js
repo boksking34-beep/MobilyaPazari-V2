@@ -10,7 +10,7 @@ const seatLimit = 20;
 const { voicePerks } = require('./gift-levels');
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level, vipFor, displayName }) {
+function createVoiceRooms({ account, body, db, service, level, vipFor, displayName, rolesFor }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
@@ -175,7 +175,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       if (!profile) return reply(403, { error: 'Üye girişi gerekli.' });
       const progress = await level(user.id,{admin}).catch(()=>null);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge}),
+        identity: String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
       });
       token.addGrant({
         room, roomJoin: true, canSubscribe: true, canPublish: isOwner,
@@ -302,7 +302,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
+      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, roles:await rolesFor(user.id), text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
       state.chat.push(event);
       if (state.chat.length > 50) state.chat.shift();
       return reply(201, event);

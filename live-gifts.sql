@@ -226,3 +226,11 @@ BEGIN
   RETURN FOUND;
 END;
 $$;
+
+CREATE TABLE IF NOT EXISTS broadcaster_role_badges (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  badge text NOT NULL CHECK (badge IN ('presenter','agency-owner','chief-assistant')),
+  granted_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  granted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id,badge)
+);

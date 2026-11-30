@@ -115,6 +115,9 @@ async function roomPhoto(file,maxSide) {
 function participantBadge(participant) {
   try { return JSON.parse(participant?.metadata || '{}').badge; } catch { return null; }
 }
+function participantRoles(participant) {
+  try { return JSON.parse(participant?.metadata || '{}').roles; } catch { return []; }
+}
 function participantLevel(participant) {
   try {
     const level = JSON.parse(participant?.metadata || '{}').level;
@@ -122,7 +125,7 @@ function participantLevel(participant) {
   } catch {}
   return isAdminParticipant(participant) ? 180 : 0;
 }
-function nameBadges(container, level, admin, theme) {
+function nameBadges(container, level, admin, theme, roles) {
   const badge = document.createElement('span');
   badge.className = 'voiceLevel' + (admin ? ' gold' : '');
   if (theme) badge.dataset.badge = theme;
@@ -130,6 +133,7 @@ function nameBadges(container, level, admin, theme) {
   badge.textContent = 'Lv. ' + number;
   badge.dataset.levelTier = String(Math.min(180,Math.max(0,Math.floor(number/10)*10)));
   container.append(badge);
+  window.roleBadges?.show(container,roles);
   if (admin) {
     const role = document.createElement('span');
     role.className = 'voiceAdminBadge';
@@ -230,7 +234,7 @@ function render(room) {
       identity.className='voiceIdentity';
       identity.append(name);
       if (isAdminParticipant(participant)) name.classList.add('gold-name');
-      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant));
+      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
       const picture = avatar(participant.identity, name.textContent);
       if (participant !== local) {
         const open=button('',()=>openPerson(participant,canManage));
@@ -312,7 +316,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const identity = document.createElement('span');
   identity.className = 'voiceIdentity';
   identity.append(caption);
-  if (participant) nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant));
+  if (participant) nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
   row.append(chair, identity);
   if (host) {
     const role = document.createElement('span');
@@ -332,7 +336,7 @@ async function openPerson(participant,canManage,hasSeat=false) {
   profile.href='/#profil/'+encodeURIComponent(id);
   const name=document.createElement('strong');
   name.textContent=displayName(participant);
-  nameBadges(name,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant));
+  nameBadges(name,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
   profile.replaceChildren(avatar(id,displayName(participant)),name);
   const feedback=el('personFeedback');
   feedback.textContent='';
@@ -528,7 +532,7 @@ function showChat(messages, forceScroll = false) {
     const row = item('');
     const name = document.createElement('strong');
     name.textContent = event.admin ? 'ARAS' : event.name;
-    nameBadges(name,event.level,event.admin,event.badge);
+    nameBadges(name,event.level,event.admin,event.badge,event.roles);
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
     const message = document.createElement('span');

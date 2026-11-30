@@ -134,7 +134,7 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 </dialog>
 <dialog id="giftConfirm" aria-labelledby="giftConfirmText"><p id="giftConfirmText"></p><form method="dialog">
 <button value="cancel" autofocus>Vazgeç</button><button value="send">Hediyeyi gönder</button></form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script src="/live-camera-effects.js"></script><script src="/gift-profile-client.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script src="/live-camera-effects.js"></script><script src="/gift-profile-client.js"></script><script src="/role-badges-client.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
 const liveLevels = new Map();
 function earnedLevel(participant) {
   try {
@@ -174,7 +174,7 @@ badge.className='giftLevelBadge';
 if(progress.level<10)badge.classList.add('basic');
 if(progress.level>=50&&progress.badge)badge.dataset.badge=progress.badge;
 badge.textContent='Lv. '+progress.level;badge.dataset.levelTier=String(Math.min(180,Math.max(0,Math.floor(progress.level/10)*10)));label.firstChild.after(' ',badge);
-}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ff828a';n.append(img,label,msg);
+}try{window.roleBadges?.show(label,JSON.parse(participant?.metadata||'{}').roles)}catch{}const msg=document.createElement('span');msg.textContent=String(d.text||'').slice(0,180);if(admin)msg.style.color='#ff828a';n.append(img,label,msg);
 window.giftProfile?.frameAvatar?.(img, progress?.level);
 if (img.parentElement !== n) {
   const portrait = document.createElement('span');

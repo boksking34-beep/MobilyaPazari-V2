@@ -40,3 +40,13 @@
 }
 :is(.voiceLevel,.giftLevelBadge,.profileNameLevel)[data-level-tier="180"]::after{content:' ✦';color:#ffe28d}
 .levelProfileAvatar[data-level-tier="180"],.giftProfileLevel[data-level-tier="180"]{box-shadow:0 0 14px #e5ab4c66}
+
+.memberRoleBadges{display:inline-flex;flex-wrap:wrap;vertical-align:middle;align-items:center;gap:3px;margin-inline:4px}
+.memberRoleBadge{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border:1px solid #d9a958;border-radius:8px;background:#26182e;color:#ffe3aa;font:800 10px/1.25 system-ui;white-space:nowrap;box-shadow:0 0 6px #ecba6250}
+.memberRoleIcon{color:#ffcf69;font-size:13px}
+.memberRoleBadge[data-role-badge="presenter"] .memberRoleName{background:linear-gradient(105deg,#ffeb94,#fff6cc,#ecaaff,#8de8ff,#ffec88);color:transparent;background-clip:text;text-shadow:none;letter-spacing:.05em}
+.memberRoleBadge[data-role-badge="agency-owner"]{border-color:#e5b471;background:#392716;color:#ffe0a2}
+.memberRoleBadge[data-role-badge="chief-assistant"]{border-color:#bb91f3;background:#30214c;color:#ead7ff;box-shadow:0 0 6px #bc9af55c}
+.memberRoleBadge[data-role-badge="chief-assistant"] .memberRoleIcon{color:#d8baff}
+@media (forced-colors:active){.memberRoleBadge[data-role-badge="presenter"] .memberRoleName{background:none;color:CanvasText}}
+.memberRoleBadge[data-role-badge="presenter"] .memberRoleIcon{width:12px;height:14px;font-size:0;background:#ffcf69;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Crect x='5' y='1' width='6' height='10' rx='3'/%3E%3Cpath d='M2 8v1a6 6 0 0 0 12 0V8M8 15v2M5 17h6' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat}

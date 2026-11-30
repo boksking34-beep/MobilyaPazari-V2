@@ -41,6 +41,13 @@ async function broadcasterName(db, id, name) {
   return [style?.emoji,style?.show_guild && style.emblem,name].filter(Boolean).join(' ');
 }
 
+const roleBadges=new Set(['presenter','agency-owner','chief-assistant']);
+
+async function memberRoleBadges(db,id) {
+  const {rows}=await db.query('SELECT badge FROM broadcaster_role_badges WHERE user_id=$1 ORDER BY badge',[id]);
+  return rows.map(row=>row.badge);
+}
+
 function createBroadcasters({db,account,body,initialize}) {
   return async function handle(req,reply) {
     const user=await account(req);
@@ -50,6 +57,15 @@ function createBroadcasters({db,account,body,initialize}) {
       const params=new URL(req.url||'/broadcaster',origin).searchParams;
       const code=params.get('guild');
       const admin=user.role==='admin';
+      const badgeMember=params.get('badgeMember');
+      if(badgeMember!==null){
+        if(!admin)return reply(403,{error:'Yönetim yetkisi gerekli.'});
+        if(!publicCode.test(badgeMember))return reply(400,{error:'Geçerli bir profil ID’si gir.'});
+        const {rows:[member]}=await db.query(`SELECT id,public_id,COALESCE(username,'uye'||public_id::text) AS name
+          FROM users WHERE public_id::text=$1 AND NOT blocked`,[badgeMember]);
+        if(!member)return reply(404,{error:'Üye bulunamadı.'});
+        return reply(200,{name:member.name,publicId:member.public_id,badges:await memberRoleBadges(db,member.id)});
+      }
       if(code!==null) {
         if(!admin)return reply(403,{error:'Yalnızca Yönetim tüm ajansları inceleyebilir.'});
         if(!publicCode.test(code))return reply(400,{error:'Geçerli ajans ID’sini gir.'});
@@ -106,6 +122,18 @@ function createBroadcasters({db,account,body,initialize}) {
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return reply(403,{error:'İşleme izin verilmiyor.'});
     const b=await body(req)||{};
+    if(b.action==='role-badge'){
+      if(user.role!=='admin')return reply(403,{error:'Rozetleri yalnızca Yönetim verebilir veya geri alabilir.'});
+      const publicId=String(b.publicId||'').trim();
+      if(!publicCode.test(publicId)||!roleBadges.has(b.badge)||typeof b.enabled!=='boolean')
+        return reply(400,{error:'Geçerli bir üye ve rozet seç.'});
+      const {rows:[member]}=await db.query('SELECT id FROM users WHERE public_id::text=$1 AND NOT blocked',[publicId]);
+      if(!member)return reply(404,{error:'Üye bulunamadı.'});
+      if(b.enabled)await db.query(`INSERT INTO broadcaster_role_badges(user_id,badge,granted_by)
+        VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,[member.id,b.badge,user.id]);
+      else await db.query('DELETE FROM broadcaster_role_badges WHERE user_id=$1 AND badge=$2',[member.id,b.badge]);
+      return reply(200,{badges:await memberRoleBadges(db,member.id)});
+    }
     if(b.action==='request-join'){
       const code=String(b.code||'').trim();
       if(!publicCode.test(code))return reply(400,{error:'Geçerli bir ajans ID’si gir.'});
@@ -243,4 +271,4 @@ function createBroadcasters({db,account,body,initialize}) {
     return reply(400,{error:'Geçersiz işlem.'});
   };
 }
-module.exports={createBroadcasters,broadcasterName};
+module.exports={createBroadcasters,broadcasterName,memberRoleBadges};
