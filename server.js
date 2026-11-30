@@ -7,7 +7,7 @@ const derive=(p,s)=>new Promise((ok,no)=>crypto.scrypt(p,s,64,(e,k)=>e?no(e):ok(
 async function account(req){const t=(req.headers.cookie||'').match(/(?:^|;\s*)mp_session=([a-f0-9]{64})(?:;|$)/);if(!t)return null;return (await db.query('SELECT u.id,u.email,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND NOT u.blocked',[hash(t[1])])).rows[0]||null}
 async function body(req){let b='';for await(const c of req){b+=c;if(b.length>14000000)throw Error('İstek çok büyük')}return JSON.parse(b)}
 const attempts=new Map();const cleanupAttempts=setInterval(()=>{const now=Date.now();for(const [ip,a] of attempts)if(now-a[1]>600000)attempts.delete(ip)},600000);cleanupAttempts.unref();
-async function auth(req,res,url,reply){if(url==='/auth/me')return reply(200,{user:await account(req)});if(req.method!=='POST')return reply(405,{error:'Geçersiz işlem'});if(req.headers.origin!== 'https://mobilya-pazari-v2.onrender.com')return reply(403,{error:'Geçersiz kaynak'});if(url==='/auth/logout'){const t=(req.headers.cookie||'').match(/mp_session=([a-f0-9]{64})/);if(t)await db.query('DELETE FROM sessions WHERE token_hash=$1',[hash(t[1])]);res.setHeader('Set-Cookie','mp_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return reply(200,{ok:true})}
+async function auth(req,res,url,reply){if(url==='/auth/me')return reply(200,{user:await account(req)});if(req.method!=='POST')return reply(405,{error:'Geçersiz işlem'});if(req.headers.origin!== 'https://mobilya-pazari-v2.onrender.com')return reply(403,{error:'Geçersiz kaynak'});if(url==='/auth/logout'){const t=(req.headers.cookie||'').match(/mp_session=([a-f0-9]{64})/);if(t)await markPresenceLogout(hash(t[1]));res.setHeader('Set-Cookie','mp_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return reply(200,{ok:true})}
 const ip=String(req.headers['x-forwarded-for']||'').split(',').pop().trim()||req.socket.remoteAddress;const now=Date.now();let a=attempts.get(ip)||[0,now];if(now-a[1]>600000)a=[0,now];if(++a[0]>30)return reply(429,{error:'Daha sonra tekrar deneyin'});attempts.set(ip,a);
 const b=await body(req),email=String(b.email||'').trim().toLowerCase(),p=typeof b.password==='string'?b.password:'';
 if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return reply(400,{error:'Geçerli bir e-posta adresi gir.'});
@@ -64,7 +64,7 @@ async function liveSignal(req,url,reply){const u=await account(req);if(u?.role!=
 const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { createLiveGifts } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
-const liveGiftScripts = Object.fromEntries(['gift-effects.js','gift-topup-client.js','role-badges-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
+const liveGiftScripts = Object.fromEntries(['gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
 const paymentAdminPage = fs.readFileSync(path.join(__dirname,'payment-admin.html'));
 const giftVideoPaths = new Map(Object.keys(require('./gift-wallet').gifts)
@@ -117,19 +117,46 @@ let presenceReady;
 function initPresence(){
   return presenceReady ||= db.query(`CREATE TABLE IF NOT EXISTS member_presence (
     user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    last_seen timestamptz NOT NULL
-  )`).catch(error=>{presenceReady=null;throw error});
+    last_seen timestamptz NOT NULL,
+    online_since timestamptz
+  )`).then(()=>db.query('ALTER TABLE member_presence ADD COLUMN IF NOT EXISTS online_since timestamptz')).catch(error=>{presenceReady=null;throw error});
 }
 async function recordPresence(req,reply){
   if(req.headers.origin!=='https://mobilya-pazari-v2.onrender.com')return reply(403,{error:'Yetki yok'});
   const user=await account(req);
   if(!user)return reply(401,{error:'Giriş gerekli'});
   await initPresence();
-  await db.query(`INSERT INTO member_presence(user_id,last_seen) VALUES($1,now())
-    ON CONFLICT(user_id) DO UPDATE SET last_seen=EXCLUDED.last_seen
-    WHERE member_presence.last_seen<now()-interval '15 seconds'`,[user.id]);
+  await db.query(`INSERT INTO member_presence(user_id,last_seen,online_since) VALUES($1,now(),now())
+    ON CONFLICT(user_id) DO UPDATE SET last_seen=EXCLUDED.last_seen,
+      online_since=CASE WHEN member_presence.last_seen>now()-interval '90 seconds' AND member_presence.online_since IS NOT NULL
+        THEN member_presence.online_since ELSE EXCLUDED.online_since END
+    WHERE member_presence.last_seen<now()-interval '15 seconds' OR member_presence.online_since IS NULL`,[user.id]);
   return reply(200,{ok:true});
 }
+async function publicPresence(id){
+  await initPresence();
+  const {rows:[status]}=await db.query(`WITH presence AS (
+    SELECT p.last_seen,p.online_since,
+      p.online_since IS NOT NULL AND p.last_seen>now()-interval '90 seconds' AND EXISTS (
+        SELECT 1 FROM sessions s WHERE s.user_id=u.id AND s.expires_at>now()
+      ) AS online
+    FROM users u LEFT JOIN member_presence p ON p.user_id=u.id
+    WHERE u.id=$1 AND NOT u.blocked
+  )
+  SELECT COALESCE(online,false) AS online,
+    floor(extract(epoch FROM (now()-CASE WHEN online THEN COALESCE(online_since,last_seen)
+      ELSE last_seen END)))::bigint AS seconds FROM presence`,[id]);
+  return status||null;
+}
+async function markPresenceLogout(cookieHash){
+  const {rows:[session]}=await db.query('DELETE FROM sessions WHERE token_hash=$1 RETURNING user_id',[cookieHash]);
+  if(!session)return;
+  await initPresence().catch(()=>{});
+  await db.query(`UPDATE member_presence p SET online_since=NULL,
+    last_seen=CASE WHEN p.last_seen>now()-interval '90 seconds' THEN now() ELSE p.last_seen END
+    WHERE p.user_id=$1 AND NOT EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=p.user_id AND s.expires_at>now())`,[session.user_id]).catch(error=>console.error('Çıkış durumu:',error.code||error.message));
+}
+
 async function onlineMembers(){
   await initPresence();
   const {rows}=await db.query(`SELECT u.public_id,COALESCE(u.username,'uye'||u.public_id::text) AS name,
@@ -187,6 +214,13 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     return res.end(photo);
   })}
   catch{return reply(503,{error:'Sesli oda işlemi tamamlanamadı. Tekrar dene.'})}
+}if(req.method==='GET'&&url==='/presence'){
+  const id=new URL(req.url,'http://localhost').searchParams.get('id')||'';
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return reply(400,{error:'Geçersiz profil'});
+  try{
+    const status=await publicPresence(id);
+    return status?reply(200,status):reply(404,{error:'Üye bulunamadı'});
+  }catch{return reply(503,{error:'Durum geçici olarak alınamadı'});}
 }if(req.method==='POST'&&url==='/presence'){
   try{return await recordPresence(req,reply)}catch{return reply(503,{error:'Çevrimiçi durum kaydedilemedi'})}
 }if(req.method==='GET'&&(url==='/yonetim/izleme'||url==='/manage/online')){

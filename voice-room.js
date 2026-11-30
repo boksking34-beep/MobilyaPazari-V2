@@ -345,6 +345,7 @@ async function openPerson(participant,canManage,hasSeat=false) {
   const name=document.createElement('strong');
   name.textContent=displayName(participant);
   nameBadges(name,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
+  name.append(document.createElement('br'),window.memberPresence.badge(id,()=>card.open));
   profile.replaceChildren(avatar(id,displayName(participant)),name);
   const feedback=el('personFeedback');
   feedback.textContent='';

@@ -51,3 +51,7 @@
 .memberRoleBadge[data-role-badge="chief-assistant"] .memberRoleIcon{color:#d8baff}
 @media (forced-colors:active){.memberRoleBadge[data-role-badge="presenter"] .memberRoleName{background:none;color:CanvasText}}
 .memberRoleBadge[data-role-badge="presenter"] .memberRoleIcon{width:12px;height:14px;font-size:0;background:#ffcf69;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Crect x='5' y='1' width='6' height='10' rx='3'/%3E%3Cpath d='M2 8v1a6 6 0 0 0 12 0V8M8 15v2M5 17h6' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat}
+.memberPresence{display:inline-flex;align-items:center;gap:5px;margin:3px 0;font:650 12px/1.35 system-ui;color:#c7b5d6}
+.memberPresence[data-online]::before{content:"";width:7px;height:7px;border-radius:50%;background:#ad9ab9}
+.memberPresence[data-online="true"]{color:#a3f0c4}
+.memberPresence[data-online="true"]::before{background:#65df9e}
