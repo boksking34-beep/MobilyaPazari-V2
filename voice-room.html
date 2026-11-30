@@ -201,7 +201,14 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .seat[data-member]{position:relative}
 .roomReaction.playful{font-size:31px}
 #chatLog .reactionTargetName{font-size:11px;color:#e7c7fb}
-#giftRecipient{width:100%;margin-top:4px;padding:8px;color:inherit;background:#39254b;border:1px solid var(--border);border-radius:8px}
+#giftTarget{width:100%;margin-top:4px;padding:8px;color:inherit;background:#39254b;border:1px solid var(--border);border-radius:8px}
+#giftTopup:not([hidden]){margin:8px 0 12px;padding:8px 10px;background:#3e2a4f;border:1px solid var(--border);border-radius:10px}
+#giftTopup summary{font-weight:700;cursor:pointer}
+#giftTopupForm,#giftPaymentInfo dl{display:grid;gap:8px}
+#giftTopupForm label{display:grid;gap:4px}
+#giftTopupForm input,#giftTopupForm select{width:100%;min-width:0;box-sizing:border-box;color:inherit;background:#271837;border:1px solid var(--border);border-radius:8px;padding:7px}
+#giftPaymentInfo dd{margin:0 0 4px;overflow-wrap:anywhere;user-select:text}
+#giftOrders p{margin:4px 0;font-size:13px}
 #giftChoices .giftTile{display:grid;justify-items:center;align-content:start;gap:3px;overflow:hidden;padding:4px 4px 6px;background:#3e2a4f;border-color:#dabcfa4a}
 .giftArt{display:block;width:100%;aspect-ratio:1;border-radius:8px;background:#26152e url('/voice-gift-art.webp') no-repeat;background-size:300% 300%}
 #giftChoices small{color:#ffe098;font-size:11px}
@@ -217,6 +224,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
+<script defer src="/gift-topup-client.js"></script>
 <script defer src="/voice-room.js"></script>
 <script defer src="/room-games-client.js"></script>
 </head>
@@ -329,7 +337,23 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </dialog>
 <dialog id="giftDialog">
 <header><h2>Hediye gönder</h2><form method="dialog"><button aria-label="Hediye menüsünü kapat">✕</button></form></header>
-<label for="giftRecipient">Alıcı <select id="giftRecipient"></select></label><p id="giftBalance"></p><p id="giftError" role="status"></p>
+<label for="giftTarget">Alıcı <select id="giftTarget"></select></label><p id="giftBalance"></p><p id="giftError" role="status"></p>
+<details id="giftTopup" hidden>
+<summary>🪙 Jeton al</summary>
+<div id="giftPaymentInfo">
+<p id="giftBank"></p><dl>
+<div><dt>IBAN</dt><dd id="giftIban"></dd><button type="button" id="copyGiftIban">IBAN’ı kopyala</button></div>
+<div><dt>Hesap sahibi</dt><dd id="giftRecipient"></dd><button type="button" id="copyGiftRecipient">Hesap sahibini kopyala</button></div>
+</dl><p id="giftCopyStatus" role="status"></p>
+</div>
+<form id="giftTopupForm">
+<label>Paket <select id="giftPackage"></select></label>
+<p>Seçtiğin tutarı havale et. Banka işlemi doğrulanıp yönetici onaylayınca bakiye yüklenir.</p>
+<label>Banka işlem numarası <input id="giftReference" required minlength="4" maxlength="100" pattern="[A-Za-z0-9\-]+" autocomplete="off"></label>
+<label>Dekont görseli (isteğe bağlı) <input type="file" id="giftReceipt" accept="image/jpeg,image/png,image/webp"></label>
+<button>Ödeme bildir</button>
+</form><div id="giftOrders"></div>
+</details>
 <div id="giftChoices"></div>
 </dialog>
 </main></body></html>

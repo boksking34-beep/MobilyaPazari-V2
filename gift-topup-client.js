@@ -1,0 +1,66 @@
+'use strict';
+
+window.setupGiftTopup = function ({el, api, refresh, operation, message}) {
+  const formatMoney = new Intl.NumberFormat('tr-TR', {style:'currency',currency:'TRY'});
+  const orderStatus = {pending:'İnceleniyor',approved:'Onaylandı',rejected:'Reddedildi'};
+  const label = (coins, amount) => coins+' jeton · '+formatMoney.format(amount/100);
+
+  function render(data) {
+    el('giftTopup').hidden=!data.payment;
+    if(!data.payment)return;
+    el('giftBank').textContent=data.payment.bank;
+    el('giftIban').textContent=data.payment.iban;
+    el('giftRecipient').textContent=data.payment.recipient;
+    const select=el('giftPackage');
+    const selected=select.value;
+    select.replaceChildren(...data.packages.map(item=>new Option(label(item.coins,item.amountKurus),item.coins)));
+    if(data.packages.some(item=>String(item.coins)===selected))select.value=selected;
+    el('giftOrders').replaceChildren(...data.orders.map(order=>{
+      const row=document.createElement('p');
+      row.textContent=label(order.coins,order.amount_kurus)+' · '+orderStatus[order.status];
+      return row;
+    }));
+  }
+
+  async function copyPayment(field, name) {
+    const text=el(field);
+    if(!text.textContent)return;
+    try {
+      await navigator.clipboard.writeText(text.textContent);
+      el('giftCopyStatus').textContent=name+' kopyalandı.';
+    } catch {
+      const selection=window.getSelection();
+      const range=document.createRange();
+      range.selectNodeContents(text);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      el('giftCopyStatus').textContent=name+' seçildi. Telefonun kopyalama menüsünü kullanabilirsin.';
+    }
+  }
+
+  el('copyGiftIban').onclick=()=>copyPayment('giftIban','IBAN');
+  el('copyGiftRecipient').onclick=()=>copyPayment('giftRecipient','Hesap sahibi');
+  el('giftTopupForm').onsubmit=event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    operation(async()=>{
+      const file=el('giftReceipt').files[0];
+      let receipt=null;
+      if(file){
+        if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>1_400_000)
+          throw Error('1,4 MB altında JPG, PNG veya WebP yükleyin.');
+        receipt=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(Error('Dekont okunamadı.'));
+          reader.readAsDataURL(file);
+        });
+      }
+      await api('/topup',{coins:Number(el('giftPackage').value),reference:el('giftReference').value,receipt});
+      form.reset();
+      await refresh();
+      message.textContent='Ödeme bildirimin alındı. Yönetici onayı bekleniyor.';
+    });
+  };
+  return {render};
+};

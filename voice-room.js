@@ -581,7 +581,7 @@ function giftArtNode(id) {
   return art;
 }
 function paintGiftRecipients(room) {
-  const select=el('giftRecipient');
+  const select=el('giftTarget');
   const selection=select.value;
   const members=[room.localParticipant,...room.remoteParticipants.values()].filter(p=>/^[a-f0-9-]{36}$/i.test(p.identity));
   select.replaceChildren(...members.map(person=>new Option(
@@ -591,6 +591,21 @@ function paintGiftRecipients(room) {
   if(members.some(person=>person.identity===selection))select.value=selection;
   else if(members.some(person=>person.identity===owner))select.value=owner;
 }
+const voiceGiftTopup=window.setupGiftTopup({
+  el,
+  api:(path,data)=>api('/live-gifts'+path,data),
+  refresh:openGifts,
+  message:el('giftError'),
+  async operation(action) {
+    const submit=el('giftTopupForm').querySelector('button');
+    if(submit.disabled)return;
+    submit.disabled=true;
+    el('giftError').textContent='';
+    try{await action()}
+    catch(error){el('giftError').textContent=error.message}
+    finally{submit.disabled=false}
+  },
+});
 async function openGifts() {
   const room=connection;
   if(!room||giftBusy)return;
@@ -603,8 +618,9 @@ async function openGifts() {
   el('giftBalance').textContent='Bakiye yükleniyor…';
   if(!dialog.open)dialog.showModal();
   try {
-    const data=await api('/live-gifts/voice-catalog');
+    const data=await api('/live-gifts');
     if(connection!==room||!dialog.open)return;
+    voiceGiftTopup.render(data);
     el('giftBalance').textContent=data.admin?'Yönetim · Sınırsız hediye':'Bakiye · '+data.balance+' jeton';
     for(const [id,price] of Object.entries(data.gifts)) {
       if(!Object.hasOwn(giftNames,id))continue;
@@ -612,7 +628,7 @@ async function openGifts() {
       const xp=data.admin?0:data.giftXp[id];
       const tile=button('',async()=>{
         if(giftBusy||connection!==room||!dialog.open)return;
-        const select=el('giftRecipient');
+        const select=el('giftTarget');
         const recipient=select.value;
         const recipientName=select.selectedOptions[0]?.textContent;
         if(!recipient){error.textContent='Bir alıcı seç.';return}

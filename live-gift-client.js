@@ -60,7 +60,6 @@ function renderGift(event) {
     return accepted;
   }
   const formatMoney = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
-  const orderStatus = { pending: 'İnceleniyor', approved: 'Onaylandı', rejected: 'Reddedildi' };
 
   async function api(path = '', data) {
     const response = await fetch('/live-gifts' + path, data === undefined ? {} : {
@@ -156,23 +155,8 @@ function renderGift(event) {
       catalog.append(button);
 
     }
-    el('giftTopup').hidden = !data.payment;
+    topup.render(data);
     el('giftAdmin').hidden = !data.admin;
-    if (data.payment) {
-      el('giftBank').textContent = data.payment.bank;
-      el('giftIban').textContent = data.payment.iban;
-      el('giftRecipient').textContent = data.payment.recipient;
-      const select = el('giftPackage');
-      const selected = select.value;
-      select.replaceChildren(...data.packages.map(item => {
-        const option = node('option', item.coins + ' jeton · ' + formatMoney.format(item.amountKurus / 100));
-        option.value = item.coins;
-        return option;
-      }));
-      if (selected) select.value = selected;
-      el('giftOrders').replaceChildren(...data.orders.map(order =>
-        node('p', order.coins + ' jeton · ' + formatMoney.format(order.amount_kurus / 100) + ' · ' + orderStatus[order.status])));
-    }
     if (data.admin) await adminOrders();
   }
 
@@ -190,44 +174,7 @@ function renderGift(event) {
     }
     operation(loadPanel);
   };
-  async function copyPayment(field, label) {
-    const value = el(field).textContent;
-    if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      el('giftCopyStatus').textContent = label + ' kopyalandı.';
-    } catch {
-      const selection = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(el(field));
-      selection.removeAllRanges();
-      selection.addRange(range);
-      el('giftCopyStatus').textContent = label + ' seçildi. Telefonun kopyalama menüsünü kullanabilirsin.';
-    }
-  }
-  el('copyGiftIban').onclick = () => copyPayment('giftIban', 'IBAN');
-  el('copyGiftRecipient').onclick = () => copyPayment('giftRecipient', 'Hesap sahibi');
-  el('giftTopupForm').onsubmit = event => {
-    event.preventDefault();
-    operation(async () => {
-      const file = el('giftReceipt').files[0];
-      let receipt = null;
-      if (file) {
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 1_400_000)
-          throw Error('1,4 MB altında JPG, PNG veya WebP yükleyin.');
-        receipt = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(Error('Dekont okunamadı'));
-          reader.readAsDataURL(file);
-        });
-      }
-      await api('/topup', { coins: Number(el('giftPackage').value), reference: el('giftReference').value, receipt });
-      event.target.reset();
-      await loadPanel();
-      message.textContent = 'Ödeme bildirimin alındı. Yönetici onayı bekleniyor.';
-    });
-  };
+  const topup = window.setupGiftTopup({el, api, refresh:loadPanel, operation, message});
   mute.hidden = false;
   dialog.querySelector('header').after(mute);
   window.liveGiftEffects = { render: renderGift, controls(active) {
