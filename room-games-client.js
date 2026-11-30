@@ -1,6 +1,8 @@
 (() => {
   const consolePanel = el('roomGameConsole');
   const toggle = el('roomGamesOpen');
+  const menu = el('roomGamesMenu');
+  const gameNames = {ludo:'Ludo',carrom:'Carrom'};
   const board = el('roomGamesBoard');
   const ctx = board.getContext('2d');
   const actions = el('roomGameActions');
@@ -20,6 +22,7 @@
     step=>[step-51,7], step=>[7,step-51], step=>[65-step,7], step=>[7,65-step],
   ];
   let game = null;
+  let selectedKind = null;
   let room = null;
   let busy = false;
   let animation = null;
@@ -104,16 +107,22 @@
   function render() {
     actions.replaceChildren();
     aim.hidden=true;
-    board.hidden=!game;
-    el('roomGameTitle').textContent=game?(game.kind==='ludo'?'Ludo':'Carrom'):'Oda oyunları';
+    board.hidden=!game || game.kind!==selectedKind;
+    el('roomGameTitle').textContent=gameNames[selectedKind];
     if (animation!==null) cancelAnimationFrame(animation);
     animation=null;
     if (!game) {
-      status.textContent=isOwner(room)?'Ücretsiz bir oyun masası aç.':'Oda sahibinin masa açması bekleniyor.';
-      if (isOwner(room)) {
-        add('Ludo masası aç','open',{kind:'ludo'});
-        add('Carrom masası aç','open',{kind:'carrom'});
-      }
+      status.textContent=isOwner(room)?'Ücretsiz bir oyun masası aç.':'Oda sahibinin '+gameNames[selectedKind]+' masası açması bekleniyor.';
+      if (isOwner(room)) add(gameNames[selectedKind]+' masası aç','open',{kind:selectedKind});
+      return;
+    }
+    if (game.kind!==selectedKind) {
+      status.textContent='Odada '+gameNames[game.kind]+' masası açık.';
+      const show=document.createElement('button');
+      show.type='button';
+      show.textContent=gameNames[game.kind]+' masasına geç';
+      show.onclick=()=>{selectedKind=game.kind;render()};
+      actions.append(show);
       return;
     }
     const index=game.players.findIndex(player=>player.id===String(user.id));
@@ -186,29 +195,46 @@
   }
 
   inputs.forEach(input=>input.addEventListener('input',()=>{if (!aim.hidden) drawCarrom()}));
-  toggle.onclick=()=>{
-    if (!connection || !consolePanel.hidden) return;
+  function showMenu(open) {
+    menu.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open));
+  }
+  toggle.onclick=()=>showMenu(menu.hidden);
+  document.addEventListener('click',event=>{
+    if(!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target))showMenu(false);
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && !menu.hidden){showMenu(false);toggle.focus()}
+  });
+  function selectGame(kind) {
+    if (!connection) return;
+    showMenu(false);
+    selectedKind=kind;
     room=connection;
     game=null;
+    if (animation!==null) cancelAnimationFrame(animation);
+    animation=null;
     actions.replaceChildren();
     aim.hidden=true;
     board.hidden=true;
+    el('roomGameTitle').textContent=gameNames[kind];
     status.textContent='Masa kontrol ediliyor…';
     consolePanel.hidden=false;
-    toggle.hidden=true;
-    toggle.setAttribute('aria-expanded','true');
+    el('roomGamesClose').focus();
     request('read');
-  };
+  }
+  el('roomChooseLudo').onclick=()=>selectGame('ludo');
+  el('roomChooseCarrom').onclick=()=>selectGame('carrom');
   function collapse() {
     consolePanel.hidden=true;
-    toggle.hidden=false;
-    toggle.setAttribute('aria-expanded','false');
+    showMenu(false);
     room=null;
     if (animation!==null) cancelAnimationFrame(animation);
     animation=null;
   }
   el('roomGamesClose').onclick=()=>{collapse();toggle.focus()};
   setInterval(()=>{
+    if (!connection) showMenu(false);
     if (consolePanel.hidden) return;
     if (connection!==room) { collapse(); return; }
     request('read');

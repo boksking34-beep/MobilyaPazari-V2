@@ -70,7 +70,10 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 #roomGameConsole[hidden]{display:none}
 #roomGameConsole header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #roomGameConsole button,#roomGamesOpen{min-height:36px;padding:5px 9px;background:#78519d42;border-color:#c39ae950}
-#roomGamesOpen{margin-bottom:4px}
+#roomGamesOpen{font-size:20px;line-height:1;min-width:42px;min-height:42px}
+#roomGamesMenu{position:absolute;z-index:9;right:4px;top:100%;display:grid;gap:5px;min-width:132px;padding:6px;border:1px solid #c39ae950;border-radius:12px;background:#21162aef;box-shadow:0 6px 18px #0c061b80}
+#roomGamesMenu[hidden]{display:none}
+#roomGamesMenu button{text-align:left;min-height:40px}
 #roomGameStatus{font-size:13px;margin:4px 0}
 #roomGamesBoard:not([hidden]){display:block;width:min(100%,32dvh,270px);height:auto;margin:5px auto;border-radius:8px}
 #roomGameActions:not(:empty){margin-top:5px}
@@ -229,6 +232,11 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <section id="room" hidden>
 <div class="stage">
 <div class="stageHeading"><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
+<button id="roomGamesOpen" type="button" aria-label="Oda oyunları" aria-controls="roomGamesMenu" aria-expanded="false">🎮</button>
+<div id="roomGamesMenu" aria-label="Oyun seçenekleri" hidden>
+<button id="roomChooseLudo" type="button">Ludo</button>
+<button id="roomChooseCarrom" type="button">Carrom</button>
+</div>
 <details id="roomMenu"><summary aria-label="Oda menüsü">☰</summary><div class="roomMenuPanel">
 <details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="menuContent"><ul id="listeners"></ul></div></details>
 <details id="requestsPanel" hidden><summary id="requestCount">Mikrofon istekleri</summary><div class="menuContent"><ul id="requests"></ul></div></details>
@@ -296,7 +304,6 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <div id="roomGameActions" class="actions"></div>
 </section>
 <div id="roomChatContent">
-<button id="roomGamesOpen" type="button" aria-controls="roomGameConsole" aria-expanded="false">🎲 Ludo ve Carrom</button>
 <h3>Oda sohbeti</h3>
 <ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>
 <p id="giftNotice" role="status" hidden></p>
