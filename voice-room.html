@@ -249,7 +249,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <script defer src="/voice-room.js"></script>
 <script defer src="/room-games-client.js"></script>
 </head>
-<body><main>
+<body><main><button type="button" data-room-inbox hidden>Oda davetleri</button>
 <a href="/">← PartyGo ana sayfa</a>
 <h1>Sesli Odalar</h1>
 <p id="status" role="status">Oturum kontrol ediliyor…</p>
@@ -260,7 +260,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </section>
 <section id="room" hidden>
 <div class="stage">
-<div class="stageHeading"><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
+<div class="stageHeading"><button type="button" data-room-invite hidden>Arkadaş davet et</button><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
 <button id="roomGamesOpen" type="button" aria-label="Oda oyunları" aria-controls="roomGamesMenu" aria-expanded="false">🎮</button>
 <div id="roomGamesMenu" aria-label="Oyun seçenekleri" hidden>
 <button id="roomChooseLudo" type="button">Ludo</button>
@@ -292,8 +292,10 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <details><summary>Oda müziği</summary>
 <label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
 <div id="musicPanel" hidden>
-<label>Paylaşma hakkın olan bir ses dosyası seç <input id="musicFile" type="file" accept="audio/*"></label>
-<div class="actions"><button id="play">Müziği çal</button><button id="stopMusic" disabled>Müziği durdur</button></div>
+<label>Çalma listesine müzik ekle <input id="musicFile" type="file" accept="audio/*" multiple></label>
+<p id="musicCount" aria-live="polite">0 / 100 parça</p>
+<ol id="musicQueue" style="max-height:220px;overflow:auto;padding-left:24px"></ol>
+<div class="actions"><button id="play" disabled>Listeyi çal</button><button id="nextMusic" disabled>Sonraki</button><button id="stopMusic" disabled>Durdur</button></div>
 <small>En fazla 20 MB. Parçayı odadaki herkes dinleyebilir.</small>
 </div>
 </details>
@@ -380,4 +382,4 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 </details>
 <div id="giftChoices"></div>
 </dialog>
-</main><script src="/room-notice-client.js" defer></script></body></html>
+</main><script src="/room-invitation-client.js" defer></script><script src="/room-notice-client.js" defer></script></body></html>
