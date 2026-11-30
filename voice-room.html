@@ -34,7 +34,7 @@ ul,ol{padding:0;margin:0;list-style:none}.actions{display:flex;gap:7px;flex-wrap
 .seat[aria-current="true"] .chair{outline:2px solid #f7d9ff}
 .room-tools{padding:0 12px 12px}.room-tools details{border-top:1px solid var(--border);padding:9px 0}
 summary{cursor:pointer;font-weight:650;padding:3px 1px}summary::marker{color:#d5a8f3}
-#listeners li,#requests li,#rooms li{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px 0}
+#listeners li,#requests li{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:6px 0}
 #memberTools{padding:9px;margin:6px 0;border:1px solid var(--border);border-radius:12px;background:#352140}
 #memberTools strong{display:block;margin-bottom:6px;overflow-wrap:anywhere}
 .controls{position:sticky;bottom:0;z-index:2;padding:9px 10px max(10px,env(safe-area-inset-bottom));background:#261733;border-top:1px solid var(--border);justify-content:center}
@@ -147,7 +147,7 @@ body.in-room .controls{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 #room[data-cover]{background-image:linear-gradient(180deg,#150c20a6,#190e26c2 55%,#160d20f2),var(--room-cover)}
 #room[data-cover] .stage{background:none}
 #feedbackCover:not([hidden]){display:block;width:min(100%,540px);height:auto;margin:4px auto 10px;border-radius:14px}
-#roomAvatar,.directoryAvatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid #e3c6fa75;flex:none}
+#roomAvatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid #e3c6fa75;flex:none}
 #roomAppearanceForm{padding:3px 0 10px;border-bottom:1px solid var(--border)}
 #customRoomName{display:block;width:100%;padding:6px 8px;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px}
 .controls .roomIcon{width:42px;min-height:42px;padding:0;display:inline-grid;place-items:center;border-radius:50%}
@@ -222,6 +222,15 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .giftArt[data-gift="lion"]{background-position:0% 100%}
 .giftArt[data-gift="car"]{background-position:50% 100%}
 .giftArt[data-gift="jet"]{background-position:100% 100%}
+#rooms{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px auto 0;padding:0;max-width:560px}
+#rooms li{min-width:0}
+#rooms .directoryEmpty{grid-column:1/-1}
+#rooms .directoryRoomLink{display:block;width:100%;min-width:0;padding:0;text-align:left;background:none;border:0;border-radius:12px;box-shadow:none;color:inherit}
+#rooms .directoryRoomLink:focus-visible{outline:2px solid #f2cd85;outline-offset:3px}
+.directoryRoomCover{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#221731;box-shadow:inset 0 0 0 1px var(--border)}
+.directoryRoomCover.directoryRoomPermanent{object-fit:contain}
+.directoryRoomLink strong{display:block;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.directoryRoomLink small{display:block;color:#d2bce4;font-size:11px;margin-top:2px}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>

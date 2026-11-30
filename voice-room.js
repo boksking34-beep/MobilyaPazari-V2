@@ -875,20 +875,35 @@ async function refresh() {
     } else {
       const rows = await api('/voice/rooms');
       if (joining || connection) return;
-      el('rooms').replaceChildren(...(rows.length ? rows.map(row => {
-        const node = item('');
-        if (row.hasAvatar) {
-          const icon=document.createElement('img');
-          icon.className='directoryAvatar';
-          icon.alt='';
-          icon.loading='lazy';
-          icon.src=artUrl(row.room,'avatar',row.artVersion);
-          node.append(icon);
-        }
-        node.append(document.createTextNode((row.locked ? '🔒 ' : '') + (row.title || row.name) + ' · ' + row.listeners + ' kişi' + (row.permanent?' · Sürekli açık':'')));
-        node.append(button('Odaya gir', () => join(row.room)));
-        return node;
-      }) : [item('Şu anda açık oda yok.')]));
+      const list=el('rooms');
+      const signature=JSON.stringify(rows);
+      if(list.dataset.rooms===signature)return;
+      list.dataset.rooms=signature;
+      list.replaceChildren(...(rows.length ? rows.map(row=>{
+        const card=item('');
+        card.className='directoryRoom';
+        const enter=button('',()=>join(row.room));
+        enter.className='directoryRoomLink';
+        const title=row.title||row.name||'Sesli oda';
+        enter.setAttribute('aria-label',title+' odasına gir');
+        const cover=document.createElement('img');
+        cover.className='directoryRoomCover';
+        cover.alt='';
+        cover.loading='lazy';
+        cover.width=160;
+        cover.height=160;
+        const artKind=row.hasCover?'cover':row.hasAvatar?'avatar':null;
+        cover.src=artKind?artUrl(row.room,artKind,row.artVersion):'/voice-lounge.webp';
+        if(row.permanent)cover.classList.add('directoryRoomPermanent');
+        cover.addEventListener('error',()=>{cover.src='/voice-lounge.webp'},{once:true});
+        const name=document.createElement('strong');
+        name.textContent=(row.locked?'🔒 ':'')+title;
+        const detail=document.createElement('small');
+        detail.textContent=row.listeners+' kişi'+(row.permanent?' · Sürekli açık':'');
+        enter.append(cover,name,detail);
+        card.append(enter);
+        return card;
+      }) : [Object.assign(item('Şu anda açık oda yok.'),{className:'directoryEmpty'})]));
     }
   } catch (error) {
     if (room && connection === room && [401, 403, 404].includes(error.status)) {
