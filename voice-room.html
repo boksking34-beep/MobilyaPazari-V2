@@ -240,7 +240,11 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .directoryRoomCover.directoryRoomPermanent{object-fit:contain}
 .directoryRoomLink strong{display:block;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .directoryRoomLink small{display:block;color:#d2bce4;font-size:11px;margin-top:2px}
-#roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}body.in-room [data-room-inbox]{display:none}.roomInviteToggle{flex:0 0 auto;min-width:38px;height:38px;margin:0;padding:0 6px;border-radius:11px;border:1px solid #ffffff35;background:transparent;color:white;font-size:16px;line-height:1}#roomName{min-width:0}body.in-room #room[hidden],#minimizedRoom[hidden]{display:none}body.in-room #minimizedRoom h1{display:block}#minimizedRoom{margin:24px auto;padding:18px;width:min(92%,480px)}#minimizedRoomName{overflow-wrap:anywhere}#leaveRoomDialog button{min-height:44px}</style><link rel="stylesheet" href="/level-tiers.css">
+#roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}body.in-room [data-room-inbox]{display:none}.roomInviteToggle{flex:0 0 auto;min-width:38px;height:38px;margin:0;padding:0 6px;border-radius:11px;border:1px solid #ffffff35;background:transparent;color:white;font-size:16px;line-height:1}#roomName{min-width:0}body.in-room #room[hidden],#minimizedRoom[hidden]{display:none}#minimizedRoom{position:fixed;inset:0;z-index:50;background:#0e0c19}
+#minimizedHome{display:block;width:100%;height:100%;border:0}
+#restoreRoom{position:absolute;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:56px;height:56px;border:2px solid #e4c6ff;border-radius:50%;padding:0;overflow:hidden;background:#352246;box-shadow:0 3px 12px #0009}
+#restoreRoom img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+#leaveRoomDialog button{min-height:44px}</style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
 <script defer src="/gift-topup-client.js"></script>
@@ -258,11 +262,10 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <h2>Açık odalar</h2>
 <ul id="rooms"></ul>
 </section>
-<section id="minimizedRoom" hidden aria-label="Küçültülen sesli oda">
-<h1>Sesli oda açık</h1>
-<p id="minimizedRoomName"></p>
-<div class="actions"><button id="restoreRoom" type="button">Odaya dön</button><button id="minimizedLeave" type="button">Çıkış seçenekleri</button></div>
-</section>
+<div id="minimizedRoom" hidden>
+<iframe id="minimizedHome" title="PartyGo ana sayfa"></iframe>
+<button id="restoreRoom" type="button" aria-label="Sesli odaya dön"><img id="minimizedRoomLogo" alt=""></button>
+</div>
 <section id="room" hidden>
 <div class="stage">
 <div class="stageHeading"><button class="roomInviteToggle" type="button" data-room-invitations aria-label="Davetler" aria-haspopup="dialog" hidden>✉</button><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
@@ -359,7 +362,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <div id="tracks" hidden></div>
 <dialog id="leaveRoomDialog" aria-labelledby="leaveRoomTitle">
 <h2 id="leaveRoomTitle">Sesli oda</h2>
-<p>Sakla seçeneği odayı küçültür ve ses bağlantısını açık tutar.</p>
+<p>Sakla seçeneği ana sayfayı açar ve ses bağlantısını açık tutar.</p>
 <div class="actions"><button id="hideRoom" type="button">Sakla</button><button id="confirmLeaveRoom" type="button">Çık</button><button id="cancelLeaveRoom" type="button">İptal</button></div>
 </dialog>
 <dialog id="personCard">
