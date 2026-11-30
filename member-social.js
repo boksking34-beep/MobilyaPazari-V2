@@ -15,6 +15,15 @@ function createMemberSocial({db,account,body,initializeWallet}) {
         target uuid REFERENCES users(id) ON DELETE CASCADE,
         PRIMARY KEY(actor,target), CHECK (actor<>target)
       );
+      CREATE TABLE IF NOT EXISTS member_friendships (
+        member_a uuid REFERENCES users(id) ON DELETE CASCADE,
+        member_b uuid REFERENCES users(id) ON DELETE CASCADE,
+        requested_by uuid NOT NULL,
+        accepted boolean NOT NULL DEFAULT false,
+        PRIMARY KEY(member_a,member_b),
+        CHECK(member_a<member_b AND requested_by IN (member_a,member_b))
+      );
+      CREATE INDEX IF NOT EXISTS member_friendships_member_b_idx ON member_friendships(member_b);
       CREATE TABLE IF NOT EXISTS profile_visits (
         owner uuid REFERENCES users(id) ON DELETE CASCADE,
         visitor uuid REFERENCES users(id) ON DELETE CASCADE,
@@ -108,10 +117,54 @@ function createMemberSocial({db,account,body,initializeWallet}) {
     return (await db.query(`SELECT EXISTS(SELECT 1 FROM member_blocks
       WHERE (actor=$1 AND target=$2) OR (actor=$2 AND target=$1)) AS blocked`,[a,b])).rows[0].blocked;
   }
+  function friendshipFilter(first,second) {
+    return `f.member_a=LEAST(${first}::uuid,${second}::uuid)
+      AND f.member_b=GREATEST(${first}::uuid,${second}::uuid)`;
+  }
+  function friendsOnly(first,second) {
+    return `EXISTS(SELECT 1 FROM member_friendships f WHERE ${friendshipFilter(first,second)} AND f.accepted)`;
+  }
+  async function friendship(user,target) {
+    const {rows:[row]}=await db.query(`SELECT u.id,
+      EXISTS(SELECT 1 FROM member_blocks b WHERE (b.actor=$1 AND b.target=$2)
+        OR (b.actor=$2 AND b.target=$1)) AS blocked,
+      CASE WHEN f.accepted THEN 'friends' WHEN f.requested_by=$1 THEN 'outgoing'
+        WHEN f.requested_by=$2 THEN 'incoming' ELSE 'none' END AS state
+      FROM users u LEFT JOIN member_friendships f ON ${friendshipFilter('$1','$2')}
+      WHERE u.id=$2 AND NOT u.blocked`,[user,target]);
+    return row&&!row.blocked ? row.state : 'unavailable';
+  }
+  async function friendAction(user,target,action,reply) {
+    if (action==='status') return reply(200,{state:await friendship(user,target)});
+    if (action==='remove') {
+      await db.query(`DELETE FROM member_friendships f WHERE ${friendshipFilter('$1','$2')}`,[user,target]);
+      return reply(200,{state:await friendship(user,target)});
+    }
+    if (action!=='request'&&action!=='accept') return reply(400,{error:'Geçersiz arkadaşlık işlemi.'});
+    const eligible=`EXISTS(SELECT 1 FROM users u WHERE u.id=$2 AND NOT u.blocked)
+      AND NOT EXISTS(SELECT 1 FROM member_blocks b WHERE (b.actor=$1 AND b.target=$2)
+        OR (b.actor=$2 AND b.target=$1))`;
+    if (action==='request') await db.query(`INSERT INTO member_friendships(member_a,member_b,requested_by)
+      SELECT LEAST($1::uuid,$2::uuid),GREATEST($1::uuid,$2::uuid),$1 WHERE ${eligible}
+      ON CONFLICT DO NOTHING`,[user,target]);
+    else await db.query(`UPDATE member_friendships f SET accepted=true
+      WHERE ${friendshipFilter('$1','$2')} AND f.requested_by=$2 AND ${eligible}`,[user,target]);
+    return reply(200,{state:await friendship(user,target)});
+  }
   async function handle(req,url,reply) {
     const user=await account(req);
     if (!user) return reply(401,{error:'Üye girişi gerekli.'});
     await init();
+    if (req.method==='GET'&&url==='/member-social/friends') {
+      const {rows}=await db.query(`SELECT u.id,
+        CASE WHEN u.role='admin' THEN 'ARAS' ELSE COALESCE(u.username,'uye'||u.public_id::text) END AS name,
+        CASE WHEN f.accepted THEN 'friends' WHEN f.requested_by=$1 THEN 'outgoing' ELSE 'incoming' END AS state
+        FROM member_friendships f JOIN users u ON u.id=CASE WHEN f.member_a=$1 THEN f.member_b ELSE f.member_a END
+        WHERE (f.member_a=$1 OR f.member_b=$1) AND NOT u.blocked AND NOT EXISTS (
+          SELECT 1 FROM member_blocks b WHERE (b.actor=$1 AND b.target=u.id) OR (b.actor=u.id AND b.target=$1)
+        ) ORDER BY (NOT f.accepted AND f.requested_by<>$1) DESC,name,u.id`,[user.id]);
+      return reply(200,rows);
+    }
     if (req.method==='GET'&&url==='/member-social/visitors') {
       await prepareVip();
       const rank=await vipFor(user);
@@ -129,9 +182,10 @@ function createMemberSocial({db,account,body,initializeWallet}) {
         tiers:vipPrices.map((price,index)=>({vip:index+1,price,reward:vipRewards[index]+' · Özel oda emojileri '+vipEmojis[index].join(' ')}))});
     }
     if (req.method!=='POST'||req.headers.origin!==origin) return reply(403,{error:'Bu işleme izin verilmiyor.'});
-    const {target,active,rank,price}=await body(req)||{};
+    const {target,active,rank,price,action}=await body(req)||{};
     if(url==='/member-social/vip-buy')return purchaseVip(user,rank,price,reply);
     if (!uuid.test(target||'')||target===String(user.id)) return reply(400,{error:'Üye geçersiz.'});
+    if (url==='/member-social/friend') return friendAction(user.id,target,action,reply);
     if (url==='/member-social/visit') {
       if (!await blocked(user.id,target)) await db.query(`INSERT INTO profile_visits(owner,visitor)
         SELECT id,$2 FROM users WHERE id=$1 AND NOT blocked
@@ -144,13 +198,14 @@ function createMemberSocial({db,account,body,initializeWallet}) {
       return reply(200,{active:Boolean(result.rowCount)});
     }
     if (url==='/member-social/block'&&typeof active==='boolean') {
-      if (active) await db.query(`INSERT INTO member_blocks(actor,target)
-        SELECT $1,id FROM users WHERE id=$2 AND NOT blocked ON CONFLICT DO NOTHING`,[user.id,target]);
+      if (active) await db.query(`WITH blocked AS (
+        INSERT INTO member_blocks(actor,target) SELECT $1,id FROM users WHERE id=$2 AND NOT blocked ON CONFLICT DO NOTHING
+      ) DELETE FROM member_friendships f WHERE ${friendshipFilter('$1','$2')}`,[user.id,target]);
       else await db.query('DELETE FROM member_blocks WHERE actor=$1 AND target=$2',[user.id,target]);
       return reply(200,{active});
     }
     return reply(404,{error:'İşlem bulunamadı.'});
   }
-  return {handle,init,blocked,prepareVip,vipFor};
+  return {handle,init,blocked,prepareVip,vipFor,friendship,friendsOnly};
 }
 module.exports={createMemberSocial};
