@@ -208,13 +208,18 @@ function render(room) {
   el('unlockRoom').hidden = !seatState.locked;
   el('roomBackground').value = seatState.background || 'lounge';
   el('room').querySelector('.stage').dataset.background = seatState.background || 'lounge';
-  el('seatCount').textContent = seats.length + '/' + (permanent ? 3 : 20);
+  const seatLimit = permanent ? 3 : seatState.seatLimit ?? 20;
+  el('roomSeatLimitSetting').hidden = !owner || permanent || room.invisible || seatState.seatLimit == null;
+  if (!el('roomSeatLimit').disabled) el('roomSeatLimit').value = String(seatLimit);
+  el('seatCount').textContent = seats.length + '/' + seatLimit;
+  el('seats').toggleAttribute('data-scrollable', seatLimit === 50);
+  if (selectedSeat > seatLimit) selectedSeat = null;
   el('listenerCount').textContent = 'Dinleyiciler · ' + listeners.length;
   const host = seats.find(participant => participant.identity === hostId);
   const others = seats.filter(participant => participant !== host);
   if (selectedMember && !seats.some(participant => participant.identity === selectedMember)) selectedMember = null;
   const key = JSON.stringify([permanent, owner, admin,room.invisible, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
-    seatState.seats, seatState.lockedSeats, seatState.hostSeat,
+    seatLimit, seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
       [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant), participantLevel(participant)])]);
   if (key !== rosterKey) {
@@ -224,7 +229,7 @@ function render(room) {
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
     if (host) assigned.set(seatState.hostSeat || 1, host);
     el('hostSeat').replaceChildren(seatNode(assigned.get(1), 1, !permanent && (owner || admin), !permanent && owner, host));
-    el('seats').replaceChildren(...Array.from({ length: permanent ? 2 : 19 }, (_, index) => {
+    el('seats').replaceChildren(...Array.from({ length: seatLimit - 1 }, (_, index) => {
       const number = index+2;
       return seatNode(assigned.get(number), number, canManage, true, host);
     }));
@@ -1201,6 +1206,21 @@ async function requestSeat(seat) {
   render(connection);
 }
 el('request').onclick = () => requestSeat().catch(error=>status(error.message));
+el('roomSeatLimit').onchange = async event => {
+  const room = connection;
+  const select = event.currentTarget;
+  if (!room || !isOwner(room) || isFeedback(room) || room.invisible) return;
+  select.disabled = true;
+  try {
+    await updateRoom('seat-limit', {seatLimit:Number(select.value)});
+    if (connection === room) status('Mikrofon koltuğu sayısı güncellendi.');
+  } catch (error) {
+    if (connection === room) status(error.message);
+  } finally {
+    select.disabled = false;
+    if (connection === room) render(room);
+  }
+};
 el('roomAppearanceForm').onsubmit = async event => {
   event.preventDefault();
   const room = connection;
