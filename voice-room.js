@@ -102,6 +102,10 @@ function renderAppearance(room,profile) {
   panel.toggleAttribute('data-cover',Boolean(profile.hasCover && !feedback));
   if (profile.hasCover && !feedback) panel.style.setProperty('--room-cover','url("' + artUrl(room.name,'cover',profile.artVersion) + '")');
   else panel.style.removeProperty('--room-cover');
+  const bubbleLogo=el('minimizedRoomLogo');
+  if(profile.hasAvatar)bubbleLogo.src=artUrl(room.name,'avatar',profile.artVersion);
+  else if(profile.hasCover)bubbleLogo.src=artUrl(room.name,'cover',profile.artVersion);
+  else bubbleLogo.src='/voice-lounge.webp';
   if (isOwner(room)) el('customRoomName').value = profile.title || '';
 }
 
@@ -887,8 +891,11 @@ function minimizeRoom(minimized){
   el('room').hidden=minimized;
   el('minimizedRoom').hidden=!minimized;
   if(minimized){
-    el('minimizedRoomName').textContent=el('roomName').textContent;
-    el('restoreRoom').focus();
+    const home=el('minimizedHome');
+    if(!home.hasAttribute('src'))home.src='/?voiceHome=1';
+    const restore=el('restoreRoom');
+    restore.setAttribute('aria-label',(el('roomName').textContent||'Sesli oda')+' odasına dön');
+    restore.focus();
   }else{
     el('leave').focus();
   }
@@ -1139,13 +1146,36 @@ const openLeaveOptions=()=>{
   if(connection&&!leaveRoomDialog.open)leaveRoomDialog.showModal();
 };
 el('leave').onclick=openLeaveOptions;
-el('minimizedLeave').onclick=openLeaveOptions;
 el('cancelLeaveRoom').onclick=()=>leaveRoomDialog.close();
 el('hideRoom').onclick=()=>{
   leaveRoomDialog.close();
   minimizeRoom(true);
 };
 el('restoreRoom').onclick=()=>minimizeRoom(false);
+el('minimizedRoomLogo').onerror=event=>{
+  const logo=event.currentTarget;
+  if(logo.getAttribute('src')!=='/voice-lounge.webp')logo.src='/voice-lounge.webp';
+};
+el('minimizedHome').addEventListener('load',()=>{
+  const home=el('minimizedHome');
+  const doc=home.contentDocument;
+  if(!doc)return;
+  doc.addEventListener('click',event=>{
+    const anchor=event.target?.closest?.('a[href]');
+    if(!anchor||anchor.target||anchor.hasAttribute('download'))return;
+    const link=new URL(anchor.href,location.origin);
+    if(link.origin!==location.origin||link.pathname!=='/'){
+      if(link.protocol==='https:'||link.protocol==='http:'){
+        anchor.target='_blank';
+        anchor.rel='noopener';
+      }
+    }else if(!anchor.getAttribute('href').startsWith('#')){
+      link.searchParams.set('voiceHome','1');
+      anchor.href=link.href;
+    }
+  });
+});
+
 el('confirmLeaveRoom').onclick=async()=>{
   const room=connection;
   const confirm=el('confirmLeaveRoom');
