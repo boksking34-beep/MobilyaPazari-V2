@@ -734,72 +734,144 @@ function attach(track) {
   musicVolume();
 }
 
-async function stopMusic() {
-  const active = music;
-  if (!active) return;
-  music = null;
-  el('stopMusic').disabled = true;
-  active.source.onended = null;
-  try { active.source.stop(); } catch {}
-  active.track.stop();
-  await active.room.localParticipant.unpublishTrack(active.track).catch(() => {});
-  await active.context.close().catch(() => {});
+const musicQueue=[];
+const maxSongs=100;
+const maxSongBytes=20*1024*1024;
+
+function renderMusic(){
+  const list=el('musicQueue');
+  list.replaceChildren();
+  el('musicCount').textContent=musicQueue.length+' / '+maxSongs+' parça';
+  el('musicFile').disabled=musicQueue.length>=maxSongs;
+  el('play').disabled=musicBusy||!musicQueue.length;
+  el('stopMusic').disabled=!music;
+  const current=musicQueue.indexOf(music?.file);
+  el('nextMusic').disabled=musicBusy||current<0||current>=musicQueue.length-1;
+  for(const [index,file] of musicQueue.entries()){
+    const row=document.createElement('li');
+    const name=document.createElement('span');
+    name.textContent=(index===current?'▶ ':'')+file.name;
+    const play=button('Çal',()=>playMusic(file));
+    play.disabled=musicBusy;
+    const remove=button('Kaldır',()=>{
+      if(music?.file===file)stopMusic();
+      musicQueue.splice(musicQueue.indexOf(file),1);
+      renderMusic();
+    });
+    remove.disabled=musicBusy;
+    row.append(name,play,remove);
+    list.append(row);
+  }
 }
 
-async function playMusic() {
-  const room = connection;
-  const file = el('musicFile').files[0];
-  if (!room || !isOwner(room) || musicBusy) return;
-  if (!file || file.size > 20 * 1024 * 1024) {
-    status('En fazla 20 MB boyutunda bir ses dosyası seç.');
-    return;
+function releaseSong(active){
+  active.audio.onended=null;
+  active.audio.onerror=null;
+  active.audio.pause();
+  active.audio.removeAttribute('src');
+  active.audio.load();
+  if(active.url)URL.revokeObjectURL(active.url);
+  active.url=null;
+}
+
+async function stopMusic(){
+  const active=music;
+  if(!active)return;
+  music=null;
+  releaseSong(active);
+  active.track.stop();
+  renderMusic();
+  await active.room.localParticipant.unpublishTrack(active.track).catch(()=>{});
+  await active.context.close().catch(()=>{});
+}
+
+async function startSong(active,file){
+  releaseSong(active);
+  active.file=file;
+  active.url=URL.createObjectURL(file);
+  active.audio.src=active.url;
+  active.audio.onended=()=>{
+    if(music===active)advanceMusic(active);
+  };
+  active.audio.onerror=()=>{
+    if(music===active&&!musicBusy)advanceMusic(active);
+  };
+  await active.audio.play();
+  if(music===active){
+    status('Çalıyor · '+file.name);
+    renderMusic();
   }
-  musicBusy = true;
-  el('play').disabled = true;
-  let context;
-  let track;
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    context = new AudioContext();
-    await context.resume();
+}
+
+async function advanceMusic(active){
+  if(music!==active||musicBusy)return;
+  const next=musicQueue[musicQueue.indexOf(active.file)+1];
+  if(next)await playMusic(next);
+  else{
     await stopMusic();
-    const buffer = await context.decodeAudioData(await file.arrayBuffer());
-    if (connection !== room) throw Error('Oda bağlantısı kapandı.');
-    const destination = context.createMediaStreamDestination();
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(destination);
-    const monitor = context.createGain();
-    monitor.gain.value = roomAudioOn ? Number(el('volume').value)/100 : 0;
-    source.connect(monitor);
-    monitor.connect(context.destination);
-    track = destination.stream.getAudioTracks()[0];
-    await room.localParticipant.publishTrack(track, {
-      name: 'oda-muzigi', source: window.LivekitClient.Track.Source.ScreenShareAudio,
-      dtx: false, forceStereo: true,
-    });
-    if (connection !== room) throw Error('Oda bağlantısı kapandı.');
-    music = { context, source, track, room, monitor };
-    source.onended = () => { if (music?.source === source) stopMusic(); };
-    source.start();
-    el('stopMusic').disabled = false;
-    status('Oda müziği çalıyor.');
-  } catch (error) {
-    if (track) {
-      track.stop();
-      await room.localParticipant.unpublishTrack(track).catch(() => {});
+    status('Çalma listesi bitti.');
+  }
+}
+
+async function playMusic(first=musicQueue[0]){
+  const room=connection;
+  if(!first||!room||room.invisible||!isOwner(room)||musicBusy)return;
+  musicBusy=true;
+  renderMusic();
+  let active=music;
+  let context;
+  try{
+    if(!active){
+      const AudioContext=window.AudioContext||window.webkitAudioContext;
+      context=new AudioContext();
+      await context.resume();
+      if(connection!==room)throw Error('Oda bağlantısı kapandı.');
+      const audio=new Audio();
+      const source=context.createMediaElementSource(audio);
+      const destination=context.createMediaStreamDestination();
+      const monitor=context.createGain();
+      monitor.gain.value=roomAudioOn?Number(el('volume').value)/100:0;
+      source.connect(destination);
+      source.connect(monitor);
+      monitor.connect(context.destination);
+      const track=destination.stream.getAudioTracks()[0];
+      active={context,audio,track,room,monitor};
+      music=active;
+      renderMusic();
+      await room.localParticipant.publishTrack(track,{
+        name:'oda-muzigi',source:window.LivekitClient.Track.Source.ScreenShareAudio,
+        dtx:false,forceStereo:true,
+      });
+      if(music!==active||connection!==room){
+        track.stop();
+        await room.localParticipant.unpublishTrack(track).catch(()=>{});
+        return;
+      }
     }
-    if (context) await context.close().catch(() => {});
-    status(error.message || 'Ses dosyası oynatılamadı.');
-  } finally {
-    musicBusy = false;
-    el('play').disabled = false;
+    const start=musicQueue.indexOf(first);
+    for(const file of musicQueue.slice(start)){
+      if(music!==active||connection!==room)return;
+      try{await startSong(active,file);return}
+      catch{if(music===active)status('Çalınamadı · '+file.name)}
+    }
+    if(music===active){
+      await stopMusic();
+      status('Listede çalınabilecek başka parça kalmadı.');
+    }
+  }catch(error){
+    if(active&&music===active)await stopMusic();
+    else if(context)await context.close().catch(()=>{});
+    if(connection===room)status(error.message||'Oda müziği başlatılamadı.');
+  }finally{
+    musicBusy=false;
+    renderMusic();
   }
 }
 
 function disconnected(room, message) {
   if (connection !== room) return;
   connection = null;
+  window.partygoRoomInvitations?.setRoom('');
   roomAudioOn = false;
   el('emojiTray').hidden = true;
   paintPerks(basicPerks);
@@ -893,6 +965,7 @@ async function join(name, invisible=false, previous=null) {
     el('open').hidden = true;
     el('room').hidden = false;
     document.body.classList.add('in-room');
+    window.partygoRoomInvitations?.setRoom(room.invisible?'':room.name);
     window.scrollTo(0,0);
     status('');
     if(!room.invisible)adminEntry(room.localParticipant);
@@ -1112,7 +1185,18 @@ el('audio').onclick = async () => {
   }
 };
 el('volume').oninput = musicVolume;
-el('play').onclick = playMusic;
+el('musicFile').onchange=()=>{
+  const files=Array.from(el('musicFile').files);
+  const accepted=files.filter(file=>file.size>0&&file.size<=maxSongBytes);
+  const added=accepted.slice(0,maxSongs-musicQueue.length);
+  musicQueue.push(...added);
+  el('musicFile').value='';
+  renderMusic();
+  if(added.length!==files.length)status('Liste en fazla 100 parça alır. Her dosya en fazla 20 MB olmalı.');
+};
+el('play').onclick=()=>playMusic();
+el('nextMusic').onclick=()=>{if(music)advanceMusic(music)};
+renderMusic();
 el('stopMusic').onclick = stopMusic;
 addEventListener('pagehide', () => { stopMusic(); connection?.disconnect().catch(() => {}); });
 document.addEventListener('visibilitychange', refresh);
@@ -1132,7 +1216,9 @@ setInterval(presence, 30000);
     await refresh();
     const query = new URLSearchParams(location.search);
     const owner = query.get('uye');
-    if (query.get('odam') === '1') await join('voice-' + user.id);
+    const invited=query.get('room');
+    if(invited==='voice-feedback'||/^voice-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(invited||''))await join(invited);
+    else if (query.get('odam') === '1') await join('voice-' + user.id);
     else if (owner && /^[a-f0-9-]{36}$/i.test(owner) && owner !== user.id) await join('voice-' + owner);
   } catch (error) { status(error.message); }
 })();
