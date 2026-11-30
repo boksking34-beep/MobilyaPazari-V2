@@ -196,6 +196,8 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 #personCard::backdrop{background:#0c0617ac}#personCard header{display:flex;justify-content:space-between;align-items:center}
 #personProfile{display:flex;align-items:center;gap:8px;padding:12px 0;text-decoration:none}
 #personMessageForm{display:flex;gap:5px;margin-top:8px}#personMessageText{flex:1;min-width:0;padding:6px;border-radius:8px}
+#chatForm[hidden],#voiceInvisible[hidden],#personBan[hidden]{display:none}
+#personBan{background:#831d39;color:#fff;border-color:#f47390}
 #personFeedback{margin:6px 0 0}#listeners .personOpen{background:none;border:0;padding:0}
 #reactionTargetField{margin:0 0 5px;text-align:right;font-size:12px}
 #reactionTarget{max-width:70%;color:inherit;background:#322344;border:1px solid var(--border);border-radius:6px;padding:4px}
@@ -257,7 +259,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <button id="roomChooseLudo" type="button">Ludo</button>
 <button id="roomChooseCarrom" type="button">Carrom</button>
 </div>
-<details id="roomMenu"><summary aria-label="Oda menüsü">☰</summary><div class="roomMenuPanel">
+<details id="roomMenu"><summary aria-label="Oda menüsü">☰</summary><div class="roomMenuPanel"><button id="voiceInvisible" type="button" aria-pressed="false" hidden>Görünmez modu aç</button>
 <details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="menuContent"><ul id="listeners"></ul></div></details>
 <details id="requestsPanel" hidden><summary id="requestCount">Mikrofon istekleri</summary><div class="menuContent"><ul id="requests"></ul></div></details>
 <details id="roomSettings" hidden>
@@ -344,7 +346,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <dialog id="personCard">
 <header><strong>Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
 <a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
-<div class="actions"><button id="personMessage" type="button">Özel mesaj</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<div class="actions"><button id="personMessage" type="button">Özel mesaj</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
 <form id="personMessageForm" hidden><input id="personMessageText" placeholder="Özel mesaj yaz…" aria-label="Özel mesaj" maxlength="2000" required><button type="submit">Gönder</button></form>
 <p id="personFeedback" role="status"></p>
 </dialog>

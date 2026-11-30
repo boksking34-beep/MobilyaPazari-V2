@@ -55,7 +55,7 @@ async function api(path, data) {
 }
 
 function action(name, target, room = connection?.name) {
-  return api('/voice/control', { action: name, room, target });
+  return api('/voice/control', { action: name, room, target, invisible:connection?.invisible===true });
 }
 
 function item(text) {
@@ -174,28 +174,33 @@ function render(room) {
   const canManage = owner || (!permanent && admin);
   const hostId = permanent ? room.feedbackHostId : room.name.slice(6);
   const local = room.localParticipant;
-  const participants = [local, ...room.remoteParticipants.values()];
+  const participants = [...(room.invisible?[]:[local]), ...room.remoteParticipants.values()];
   const seats = participants.filter(participant => participant.identity === hostId || participant.permissions?.canPublish);
   const listeners = participants.filter(participant => !seats.includes(participant));
-  const canSpeak = owner || local.permissions?.canPublish;
+  const canSpeak = !room.invisible && (owner || local.permissions?.canPublish);
   const profile = seatState.appearance || {};
   el('roomName').textContent = permanent ? 'Yönetim Feedback' : profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
   renderAppearance(room, profile);
   el('mic').hidden = !canSpeak;
   paintAudioControls(room);
-  el('request').hidden = Boolean(canSpeak);
+  const invisible=el('voiceInvisible');
+  invisible.hidden=!admin;
+  invisible.setAttribute('aria-pressed',String(Boolean(room.invisible)));
+  invisible.textContent=room.invisible?'Görünmez modu kapat':'Görünmez modu aç';
+  for(const id of ['chatForm','giftButton','roomGamesOpen'])el(id).hidden=Boolean(room.invisible);
+  el('request').hidden = Boolean(canSpeak || room.invisible);
   el('request').disabled = requested;
   el('request').textContent = requested ? 'İstek gönderildi' : 'Mikrofon iste';
   el('release').hidden = owner || !canSpeak;
   const leaveLabel = owner && !permanent ? 'Odayı kapat' : 'Odadan ayrıl';
   el('leave').setAttribute('aria-label',leaveLabel);
   el('leave').title = leaveLabel;
-  el('musicPanel').hidden = !owner;
+  el('musicPanel').hidden = !owner || room.invisible;
   el('requestsPanel').hidden = !canManage;
-  el('roomSettings').hidden = !owner || permanent;
+  el('roomSettings').hidden = !owner || permanent || room.invisible;
   el('guildApplication').hidden = !owner || permanent;
-  el('seatInvite').hidden = !seatState.invited || Boolean(canSpeak);
-  el('adminClose').hidden = permanent || !admin || owner;
+  el('seatInvite').hidden = room.invisible || !seatState.invited || Boolean(canSpeak);
+  el('adminClose').hidden = permanent || !admin || owner || room.invisible;
   el('unlockRoom').hidden = !seatState.locked;
   el('roomBackground').value = seatState.background || 'lounge';
   el('room').querySelector('.stage').dataset.background = seatState.background || 'lounge';
@@ -204,7 +209,7 @@ function render(room) {
   const host = seats.find(participant => participant.identity === hostId);
   const others = seats.filter(participant => participant !== host);
   if (selectedMember && !seats.some(participant => participant.identity === selectedMember)) selectedMember = null;
-  const key = JSON.stringify([permanent, owner, admin, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
+  const key = JSON.stringify([permanent, owner, admin,room.invisible, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
     seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
       [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant), participantLevel(participant)])]);
@@ -251,7 +256,7 @@ function render(room) {
         open.append(picture,identity);
         row.append(open);
       } else row.append(picture,identity);
-      if (owner) row.append(button('Mikrofona davet et', async () => {
+      if (owner && !room.invisible) row.append(button('Mikrofona davet et', async () => {
         await action('invite',participant.identity);
         status(displayName(participant) + ' mikrofona davet edildi.');
       }));
@@ -295,7 +300,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
   let chair;
   const own = participant?.identity === String(user.id);
-  const maySit = !participant && (isFeedback(connection) ? number>1 && !isOwner(connection) && canUse && !locked : isOwner(connection) || (canUse && !locked));
+  const maySit = !connection.invisible && !participant && (isFeedback(connection) ? number>1 && !isOwner(connection) && canUse && !locked : isOwner(connection) || (canUse && !locked));
   if (participant || (!participant && (canManage || maySit))) {
     chair = document.createElement('button');
     chair.type = 'button';
@@ -355,6 +360,16 @@ async function openPerson(participant,canManage,hasSeat=false) {
   block.disabled=true;
   block.textContent='Engelle';
   el('personMessage').disabled=false;
+  const ban=el('personBan');
+  ban.hidden=user.role!=='admin'||isAdminParticipant(participant)||id===user.id;
+  ban.disabled=false;
+  ban.onclick=async()=>{
+    if(ban.hidden||ban.disabled||!confirm(displayName(participant)+' AlSat360’dan banlansın mı?'))return;
+    ban.disabled=true;
+    try{await action('ban',id);card.close();status('Üye banlandı.');await refresh()}
+    catch(error){feedback.textContent=error.message}
+    finally{ban.disabled=false}
+  };
   const moderate=el('personModerate');
   moderate.hidden=!canManage||!hasSeat;
   moderate.onclick=()=>{
@@ -621,7 +636,7 @@ const voiceGiftTopup=window.setupGiftTopup({
 });
 async function openGifts() {
   const room=connection;
-  if(!room||giftBusy)return;
+  if(!room||room.invisible||giftBusy)return;
   const dialog=el('giftDialog');
   const error=el('giftError');
   const choices=el('giftChoices');
@@ -787,30 +802,27 @@ function disconnected(room, message) {
   status(message);
 }
 
-async function join(name) {
-  if (joining || connection) return;
+async function join(name, invisible=false, previous=null) {
+  if (joining || (connection && connection!==previous)) return;
   joining = true;
   let room;
   try {
     if (!window.LivekitClient) throw Error('Sesli oda oynatıcısı yüklenemedi.');
     const { Room, RoomEvent } = window.LivekitClient;
     room = new Room();
-    room.on(RoomEvent.TrackSubscribed, attach);
+    room.on(RoomEvent.TrackSubscribed, track=>{if(connection===room)attach(track)});
     room.on(RoomEvent.ParticipantConnected, adminEntry);
     room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
       if (connection !== room || participant || topic !== 'alsat360.gift') return;
       try { showGift(JSON.parse(new TextDecoder().decode(payload))); } catch {}
     });
     room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(node => node.remove()));
-    room.on(RoomEvent.ParticipantDisconnected, participant => {
-      if (name!==feedbackRoom && participant.identity === name.slice(6)) room.disconnect().catch(() => {});
-      render(room);
-    });
+    room.on(RoomEvent.ParticipantDisconnected, () => render(room));
     for (const event of [RoomEvent.ParticipantConnected, RoomEvent.ActiveSpeakersChanged,
       RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.TrackMuted,
       RoomEvent.TrackUnmuted, RoomEvent.ParticipantPermissionsChanged]) {
       room.on(event, () => {
-        if (!isOwner(room) && !room.localParticipant.permissions?.canPublish &&
+        if ((room.invisible || !isOwner(room)) && !room.localParticipant.permissions?.canPublish &&
             room.localParticipant.isMicrophoneEnabled) {
           room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
         }
@@ -819,7 +831,7 @@ async function join(name) {
     }
     room.on(RoomEvent.Disconnected, () => disconnected(room, 'Oda bağlantısı kapandı.'));
     let token;
-    try { token = await action('join', undefined, name); }
+    try { token = await api('/voice/control',{action:'join',room:name,invisible}); }
     catch (error) {
       if (error.code !== 'password_required') throw error;
       const password = prompt('Bu oda kilitli. Oda şifresini gir.');
@@ -827,13 +839,22 @@ async function join(name) {
       token = await api('/voice/control',{action:'join',room:name,password});
     }
     room.feedbackHostId=token.hostId;
-    connection = room;
+    room.invisible=invisible;
+    if(!previous)connection=room;
     await room.connect(token.url, token.token, { maxRetries: 0 });
-    if (connection !== room) return;
-    if (!isFeedback(room) && !isOwner(room) && !room.remoteParticipants.has(name.slice(6))) {
-      await room.disconnect();
-      throw Error('Oda şu anda kapalı.');
+    if(previous){
+      if(connection!==previous){await room.disconnect();return}
+      connection=room;
+      stopMusic();
+      el('tracks').replaceChildren();
+      for(const participant of room.remoteParticipants.values())
+        for(const publication of participant.audioTrackPublications.values())if(publication.track)attach(publication.track);
+      await previous.disconnect().catch(()=>{});
+      if(el('giftDialog').open)el('giftDialog').close();
+      if(el('personCard').open)el('personCard').close();
+      el('roomMenu').open=false;
     }
+    if (connection !== room) return;
     if (roomAudioOn) await room.startAudio().catch(() => {});
     el('directory').hidden = true;
     el('open').hidden = true;
@@ -841,12 +862,12 @@ async function join(name) {
     document.body.classList.add('in-room');
     window.scrollTo(0,0);
     status('');
-    adminEntry(room.localParticipant);
+    if(!room.invisible)adminEntry(room.localParticipant);
     render(room);
     refresh();
   } catch (error) {
     if (room) await room.disconnect().catch(() => {});
-    disconnected(room, error.message);
+    if(!previous)disconnected(room, error.message);
     status(error.message);
   } finally { joining = false; refresh(); }
 }
@@ -971,17 +992,21 @@ el('chatForm').onsubmit = async event => {
   finally { send.disabled = false; }
 };
 el('open').onclick = () => join('voice-' + user.id);
+el('voiceInvisible').onclick=()=>{
+  const room=connection;
+  if(user?.role==='admin'&&room)join(room.name,!room.invisible,room);
+};
 el('leave').onclick = async () => {
   const room = connection;
   if (!room) return;
   try {
-    if (isOwner(room) && !isFeedback(room)) await action('close');
+    if (isOwner(room) && !isFeedback(room) && !room.invisible) await action('close');
     await room.disconnect();
   } catch (error) { status(error.message); }
 };
 async function updateRoom(action, values) {
   if (!connection) return;
-  await api('/voice/control',{action,room:connection.name,...values});
+  await api('/voice/control',{action,room:connection.name,invisible:connection.invisible===true,...values});
   await refresh();
 }
 async function requestSeat(seat) {
