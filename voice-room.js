@@ -892,7 +892,7 @@ function minimizeRoom(minimized){
   el('minimizedRoom').hidden=!minimized;
   if(minimized){
     const home=el('minimizedHome');
-    if(!home.hasAttribute('src'))home.src='/?voiceHome=1';
+    if(!home.hasAttribute('src'))home.src='/sesli-oda-anasayfa';
     const restore=el('restoreRoom');
     restore.setAttribute('aria-label',(el('roomName').textContent||'Sesli oda')+' odasına dön');
     restore.focus();
@@ -1164,13 +1164,13 @@ el('minimizedHome').addEventListener('load',()=>{
     const anchor=event.target?.closest?.('a[href]');
     if(!anchor||anchor.target||anchor.hasAttribute('download'))return;
     const link=new URL(anchor.href,location.origin);
-    if(link.origin!==location.origin||link.pathname!=='/'){
+    if(link.origin!==location.origin||link.pathname!=='/'&&link.pathname!=='/sesli-oda-anasayfa'){
       if(link.protocol==='https:'||link.protocol==='http:'){
         anchor.target='_blank';
         anchor.rel='noopener';
       }
     }else if(!anchor.getAttribute('href').startsWith('#')){
-      link.searchParams.set('voiceHome','1');
+      link.pathname='/sesli-oda-anasayfa';
       anchor.href=link.href;
     }
   });
