@@ -146,6 +146,7 @@ body.in-room #roomChat{margin-top:auto;padding-top:8px}
 body.in-room .controls{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 #room[data-cover]{background-image:linear-gradient(180deg,#150c20a6,#190e26c2 55%,#160d20f2),var(--room-cover)}
 #room[data-cover] .stage{background:none}
+#feedbackCover:not([hidden]){display:block;width:min(100%,540px);height:auto;margin:4px auto 10px;border-radius:14px}
 #roomAvatar,.directoryAvatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid #e3c6fa75;flex:none}
 #roomAppearanceForm{padding:3px 0 10px;border-bottom:1px solid var(--border)}
 #customRoomName{display:block;width:100%;padding:6px 8px;color:inherit;background:#332343;border:1px solid var(--border);border-radius:8px}
@@ -289,6 +290,7 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <a id="guildApplication" href="/yayinci#guildName" target="_blank" rel="noopener" hidden>Ajans açma başvurusu</a>
 <p id="adminEntry" role="status" hidden></p>
 <p id="seatInvite" class="actions" hidden><span>Oda sahibi seni mikrofona davet etti.</span><button id="acceptInvite">Kabul et</button><button id="declineInvite">Reddet</button></p>
+<img id="feedbackCover" alt="Yönetim Feedback" hidden>
 <ol id="hostSeat" aria-label="Oda sahibi koltuğu"></ol>
 <ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
 </div>

@@ -77,10 +77,13 @@ function button(label, run) {
   return node;
 }
 
-const isOwner = room => room.name === 'voice-' + user.id;
+const feedbackRoom='voice-feedback';
+const isFeedback=room=>room?.name===feedbackRoom;
+const isOwner=room=>isFeedback(room)?user.role==='admin'&&room.feedbackHostId===user.id:room.name==='voice-'+user.id;
 const displayName = participant => isAdminParticipant(participant) ? 'ARAS' : (participant.name || 'Üye');
 
 function artUrl(room,kind,version) {
+  if(room===feedbackRoom)return '/yonetim-feedback.gif';
   return '/voice/art?' + new URLSearchParams({room,kind,v:version || ''});
 }
 function renderAppearance(room,profile) {
@@ -88,12 +91,16 @@ function renderAppearance(room,profile) {
   if (appearanceKey === key) return;
   appearanceKey = key;
   const icon = el('roomAvatar');
-  icon.hidden = !profile.hasAvatar;
-  if (profile.hasAvatar) icon.src = artUrl(room.name,'avatar',profile.artVersion);
+  const feedback=isFeedback(room);
+  const cover=el('feedbackCover');
+  cover.hidden=!feedback;
+  if(feedback && !cover.hasAttribute('src'))cover.src=artUrl(room.name,'cover',profile.artVersion);
+  icon.hidden = feedback || !profile.hasAvatar;
+  if (profile.hasAvatar && !feedback) icon.src = artUrl(room.name,'avatar',profile.artVersion);
   else icon.removeAttribute('src');
   const panel = el('room');
-  panel.toggleAttribute('data-cover',Boolean(profile.hasCover));
-  if (profile.hasCover) panel.style.setProperty('--room-cover','url("' + artUrl(room.name,'cover',profile.artVersion) + '")');
+  panel.toggleAttribute('data-cover',Boolean(profile.hasCover && !feedback));
+  if (profile.hasCover && !feedback) panel.style.setProperty('--room-cover','url("' + artUrl(room.name,'cover',profile.artVersion) + '")');
   else panel.style.removeProperty('--room-cover');
   if (isOwner(room)) el('customRoomName').value = profile.title || '';
 }
@@ -163,15 +170,16 @@ function render(room) {
   if (!room || connection !== room) return;
   const owner = isOwner(room);
   const admin = user.role === 'admin';
-  const canManage = owner || admin;
-  const hostId = room.name.slice(6);
+  const permanent=isFeedback(room);
+  const canManage = owner || (!permanent && admin);
+  const hostId = permanent ? room.feedbackHostId : room.name.slice(6);
   const local = room.localParticipant;
   const participants = [local, ...room.remoteParticipants.values()];
   const seats = participants.filter(participant => participant.identity === hostId || participant.permissions?.canPublish);
   const listeners = participants.filter(participant => !seats.includes(participant));
   const canSpeak = owner || local.permissions?.canPublish;
   const profile = seatState.appearance || {};
-  el('roomName').textContent = profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
+  el('roomName').textContent = permanent ? 'Yönetim Feedback' : profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
   renderAppearance(room, profile);
   el('mic').hidden = !canSpeak;
   paintAudioControls(room);
@@ -179,24 +187,24 @@ function render(room) {
   el('request').disabled = requested;
   el('request').textContent = requested ? 'İstek gönderildi' : 'Mikrofon iste';
   el('release').hidden = owner || !canSpeak;
-  const leaveLabel = owner ? 'Odayı kapat' : 'Odadan ayrıl';
+  const leaveLabel = owner && !permanent ? 'Odayı kapat' : 'Odadan ayrıl';
   el('leave').setAttribute('aria-label',leaveLabel);
   el('leave').title = leaveLabel;
   el('musicPanel').hidden = !owner;
   el('requestsPanel').hidden = !canManage;
-  el('roomSettings').hidden = !owner;
-  el('guildApplication').hidden = !owner;
+  el('roomSettings').hidden = !owner || permanent;
+  el('guildApplication').hidden = !owner || permanent;
   el('seatInvite').hidden = !seatState.invited || Boolean(canSpeak);
-  el('adminClose').hidden = !admin || owner;
+  el('adminClose').hidden = permanent || !admin || owner;
   el('unlockRoom').hidden = !seatState.locked;
   el('roomBackground').value = seatState.background || 'lounge';
   el('room').querySelector('.stage').dataset.background = seatState.background || 'lounge';
-  el('seatCount').textContent = seats.length + '/20';
+  el('seatCount').textContent = seats.length + '/' + (permanent ? 3 : 20);
   el('listenerCount').textContent = 'Dinleyiciler · ' + listeners.length;
   const host = seats.find(participant => participant.identity === hostId);
   const others = seats.filter(participant => participant !== host);
   if (selectedMember && !seats.some(participant => participant.identity === selectedMember)) selectedMember = null;
-  const key = JSON.stringify([owner, admin, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
+  const key = JSON.stringify([permanent, owner, admin, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
     seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
       [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant), participantLevel(participant)])]);
@@ -206,8 +214,8 @@ function render(room) {
     paintReactionTargets(host,others);
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
     if (host) assigned.set(seatState.hostSeat || 1, host);
-    el('hostSeat').replaceChildren(seatNode(assigned.get(1), 1, owner || admin, owner, host));
-    el('seats').replaceChildren(...Array.from({ length: 19 }, (_, index) => {
+    el('hostSeat').replaceChildren(seatNode(assigned.get(1), 1, !permanent && (owner || admin), !permanent && owner, host));
+    el('seats').replaceChildren(...Array.from({ length: permanent ? 2 : 19 }, (_, index) => {
       const number = index+2;
       return seatNode(assigned.get(number), number, canManage, true, host);
     }));
@@ -218,7 +226,7 @@ function render(room) {
       const locked = seatState.lockedSeats.includes(number);
       if (canManage && number > 1) lockTools.append(button(number + '. koltuk · ' + (locked?'Kilidi aç':'Kilitle'),
         () => updateRoom('seat-lock',{seat:number,locked:!locked})));
-      if (owner || (number > 1 && !locked))
+      if ((!permanent && owner) || (number > 1 && !locked && !owner))
         lockTools.append(button('Bu koltuğa otur', () => updateRoom('move',{seat:number})));
     }
     el('listenerTotal').textContent = listeners.length + ' dinleyici';
@@ -283,11 +291,11 @@ function seatNode(participant, number, canManage, canUse, owner) {
   row.className = 'seat' + (host ? ' seat-host' : '') + (!participant ? ' seat-empty' : '') + (locked?' seat-locked':'');
   if (number === selectedSeat) row.setAttribute('aria-current','true');
   if (participant) row.dataset.member = participant.identity;
-  const name = participant ? displayName(participant) : number === 1 ? 'Sahibe ayrıldı' : locked ? 'Kilitli' : 'Boş';
+  const name = participant ? displayName(participant) : number === 1 ? (isFeedback(connection)?'Yönetim’e ayrıldı':'Sahibe ayrıldı') : locked ? 'Kilitli' : isFeedback(connection)?'Misafir':'Boş';
   const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
   let chair;
   const own = participant?.identity === String(user.id);
-  const maySit = !participant && (isOwner(connection) || (canUse && !locked));
+  const maySit = !participant && (isFeedback(connection) ? number>1 && !isOwner(connection) && canUse && !locked : isOwner(connection) || (canUse && !locked));
   if (participant || (!participant && (canManage || maySit))) {
     chair = document.createElement('button');
     chair.type = 'button';
@@ -307,7 +315,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const mark = document.createElement('span');
   mark.className = 'chair-mark';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = locked ? '🔒' : '+';
+  mark.textContent = locked || (number===1 && isFeedback(connection)) ? '🔒' : '+';
   chair.append(participant ? avatar(participant.identity, name) : mark);
   const caption = document.createElement('span');
   caption.className = 'seat-name' + (isAdminParticipant(participant) ? ' gold-name' : '');
@@ -321,7 +329,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   if (host) {
     const role = document.createElement('span');
     role.className = 'seat-role';
-    role.textContent = 'Oda sahibi';
+    role.textContent = isFeedback(connection)?'Yönetim koltuğu':'Oda sahibi';
     row.append(role);
   }
   return row;
@@ -591,7 +599,7 @@ function paintGiftRecipients(room) {
   select.replaceChildren(...members.map(person=>new Option(
     person === room.localParticipant ? 'Kendime · '+displayName(person) : displayName(person),person.identity
   )));
-  const owner=room.name.slice(6);
+  const owner=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
   if(members.some(person=>person.identity===selection))select.value=selection;
   else if(members.some(person=>person.identity===owner))select.value=owner;
 }
@@ -794,7 +802,7 @@ async function join(name) {
     });
     room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(node => node.remove()));
     room.on(RoomEvent.ParticipantDisconnected, participant => {
-      if (participant.identity === name.slice(6)) room.disconnect().catch(() => {});
+      if (name!==feedbackRoom && participant.identity === name.slice(6)) room.disconnect().catch(() => {});
       render(room);
     });
     for (const event of [RoomEvent.ParticipantConnected, RoomEvent.ActiveSpeakersChanged,
@@ -817,10 +825,11 @@ async function join(name) {
       if (password === null) return;
       token = await api('/voice/control',{action:'join',room:name,password});
     }
+    room.feedbackHostId=token.hostId;
     connection = room;
     await room.connect(token.url, token.token, { maxRetries: 0 });
     if (connection !== room) return;
-    if (!isOwner(room) && !room.remoteParticipants.has(name.slice(6))) {
+    if (!isFeedback(room) && !isOwner(room) && !room.remoteParticipants.has(name.slice(6))) {
       await room.disconnect();
       throw Error('Oda şu anda kapalı.');
     }
@@ -876,7 +885,7 @@ async function refresh() {
           icon.src=artUrl(row.room,'avatar',row.artVersion);
           node.append(icon);
         }
-        node.append(document.createTextNode((row.locked ? '🔒 ' : '') + (row.title || row.name) + ' · ' + row.listeners + ' kişi'));
+        node.append(document.createTextNode((row.locked ? '🔒 ' : '') + (row.title || row.name) + ' · ' + row.listeners + ' kişi' + (row.permanent?' · Sürekli açık':'')));
         node.append(button('Odaya gir', () => join(row.room)));
         return node;
       }) : [item('Şu anda açık oda yok.')]));
@@ -950,7 +959,7 @@ el('leave').onclick = async () => {
   const room = connection;
   if (!room) return;
   try {
-    if (isOwner(room)) await action('close');
+    if (isOwner(room) && !isFeedback(room)) await action('close');
     await room.disconnect();
   } catch (error) { status(error.message); }
 };

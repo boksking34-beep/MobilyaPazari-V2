@@ -7,6 +7,7 @@ const { liveKitRoomService } = require('./live-guests');
 
 const origin = 'https://mobilya-pazari-v2.onrender.com';
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const {feedbackRoom} = require('./voice-rooms');
 const voiceRoomPattern = /^voice-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const roomPattern = /^seller-[a-zA-Z0-9-]{1,80}$/;
 const schema = fs.readFileSync(path.join(__dirname, 'live-gifts.sql'), 'utf8');
@@ -131,7 +132,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     }
 
     if (action === '/send') {
-      const voiceRoom = typeof b.room === 'string' && voiceRoomPattern.test(b.room);
+      const permanent=b.room===feedbackRoom;
+      const voiceRoom = permanent || (typeof b.room === 'string' && voiceRoomPattern.test(b.room));
       if (typeof b.room !== 'string' || (!voiceRoom && !roomPattern.test(b.room)) ||
           typeof b.gift !== 'string' || !Object.hasOwn(gifts, b.gift))
         return reply(400, { error: 'Geçersiz hediye veya yayın' });
@@ -156,11 +158,11 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           try { return JSON.parse(p.metadata || '{}').member === String(user.id); }
           catch { return false; }
         });
-        if (!host || !sender) return reply(409, { error: 'Hediye göndermek için aktif odaya veya yayına bağlanın' });
+        if ((!host && !permanent) || !sender) return reply(409, { error: 'Hediye göndermek için aktif odaya veya yayına bağlanın' });
         const recipient = voiceRoom ? participants.find(p=>p.identity===b.recipient) : host;
         if (voiceRoom) {
           if (!recipient) return reply(409,{error:'Seçtiğin kişi artık odada değil.'});
-          const ids=[...new Set([host.identity,recipient.identity])];
+          const ids=[...new Set(host ? [host.identity,recipient.identity] : [recipient.identity])];
           const active=await db.query('SELECT id FROM users WHERE id=ANY($1::uuid[]) AND NOT blocked',[ids]);
           if (active.rowCount!==ids.length) return reply(409,{error:'Oda veya seçtiğin kişi artık erişilebilir değil.'});
         }

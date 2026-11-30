@@ -165,6 +165,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
 }if(req.method==='GET'&&url==='/voice-gift-art.webp'){
   res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'});
   return res.end(voiceGiftArt);
+}if(req.method==='GET'&&url==='/yonetim-feedback.gif'){
+  res.writeHead(200,{'Content-Type':'image/gif','Cache-Control':'public, max-age=3600'});
+  return res.end(fs.readFileSync(path.join(__dirname,'yonetim-feedback.gif')));
 }if(req.method==='GET'&&url==='/voice-lounge.webp'){
   res.setHeader('Cache-Control','public, max-age=86400');
   res.writeHead(200,{'Content-Type':'image/webp'});
