@@ -93,10 +93,13 @@ function createBroadcasters({db,account,body,initialize}) {
         db.query('SELECT status FROM broadcaster_guild_exits WHERE user_id=$1 AND guild_id=$2',[user.id,guild?.id||null]),
         ownsGuild ? db.query(`SELECT u.id,u.public_id,COALESCE(u.username,'uye'||u.public_id::text) AS name,e.guild_id,e.request_id
           FROM broadcaster_guild_exits e JOIN users u ON u.id=e.user_id
-          WHERE e.guild_id=$1 AND e.status='owner_pending' ORDER BY e.requested_at`,[guild.id]) : {rows:[]},
+          WHERE e.guild_id=$1 AND e.status='owner_pending'
+          AND EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=e.user_id AND m.guild_id=e.guild_id) ORDER BY e.requested_at`,[guild.id]) : {rows:[]},
         admin ? db.query(`SELECT u.id,u.public_id,COALESCE(u.username,'uye'||u.public_id::text) AS name,e.guild_id,e.request_id,g.name AS agency
           FROM broadcaster_guild_exits e JOIN users u ON u.id=e.user_id JOIN broadcaster_guilds g ON g.id=e.guild_id
-          WHERE e.status='admin_pending' ORDER BY e.requested_at`) : {rows:[]},
+          WHERE e.status='admin_pending'
+          AND EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=e.user_id AND m.guild_id=e.guild_id)
+          ORDER BY e.requested_at`) : {rows:[]},
       ]);
       return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild,management:guild.management}:null,
         exit:exit.rows[0],ownerExits:ownerExits.rows,adminExits:adminExits.rows,registration:registration.rows[0],application:application.rows[0],applications:applications.rows,style:style.rows[0],members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
@@ -203,14 +206,9 @@ function createBroadcasters({db,account,body,initialize}) {
     }
     if(b.action==='exit-request'){
       if(!guildId.test(b.guild||''))return reply(400,{error:'Geçersiz ajans.'});
-      const result=await db.query(`INSERT INTO broadcaster_guild_exits(user_id,guild_id,request_id,status)
-        SELECT m.user_id,m.guild_id,$3,'owner_pending' FROM broadcaster_guild_members m
-        JOIN broadcaster_guilds g ON g.id=m.guild_id
-        WHERE m.user_id=$1 AND m.guild_id=$2 AND g.owner_id<>m.user_id AND NOT g.management
-        ON CONFLICT(user_id) DO UPDATE SET guild_id=EXCLUDED.guild_id,request_id=EXCLUDED.request_id,status='owner_pending',
-          requested_at=now(),owner_approved_by=NULL
-        WHERE broadcaster_guild_exits.status IN ('approved','rejected') RETURNING user_id`,[user.id,b.guild,randomUUID()]);
-      return result.rowCount?reply(201,{ok:true}):reply(409,{error:'Ayrılma isteği gönderilemedi. Bekleyen isteğini ve ajans üyeliğini kontrol et.'});
+      const {rows:[result]}=await db.query('SELECT request_broadcaster_guild_exit($1,$2,$3) AS ok',
+        [user.id,b.guild,randomUUID()]);
+      return result.ok?reply(201,{ok:true}):reply(409,{error:'Ayrılma isteği gönderilemedi. Bekleyen isteğini ve ajans üyeliğini kontrol et.'});
     }
     if(b.action==='exit-decision'){
       if(!['owner','admin'].includes(b.stage)||typeof b.approve!=='boolean'
@@ -222,13 +220,15 @@ function createBroadcasters({db,account,body,initialize}) {
     }
     if(b.action==='admin-transfer'){
       if(user.role!=='admin')return reply(403,{error:'Yönetim yetkisi gerekli.'});
-      const publicId=String(b.publicId||'').trim(),code=String(b.code||'').trim();
-      if(!publicCode.test(publicId)||!publicCode.test(code))return reply(400,{error:'Yayıncı ve hedef ajans ID’lerini gir.'});
-      const {rows:[result]}=await db.query(`SELECT transfer_broadcaster_guild(u.id,source.id,destination.id) AS ok
+      const publicId=String(b.publicId||'').trim();
+      const sourceCode=String(b.sourceCode||'').trim(),code=String(b.code||'').trim();
+      if(![publicId,sourceCode,code].every(value=>publicCode.test(value))||sourceCode===code)
+        return reply(400,{error:'Yayıncı ID’sini ve birbirinden farklı iki ajans seç.'});
+      const {rows:[result]}=await db.query(`SELECT admin_transfer_broadcaster_guild($1,u.id,source.id,destination.id) AS ok
         FROM users u CROSS JOIN broadcaster_guilds source CROSS JOIN broadcaster_guilds destination
-        WHERE u.public_id::text=$1 AND NOT u.blocked AND source.management
-        AND destination.public_id=$2 AND NOT destination.management`,[publicId,code]);
-      return result?.ok?reply(200,{ok:true}):reply(409,{error:'Transfer yapılamadı. Yayıncının İZMİR üyeliğini ve hedef ajansı kontrol et.'});
+        WHERE u.public_id::text=$2 AND NOT u.blocked AND source.public_id=$3 AND destination.public_id=$4`,
+        [user.id,publicId,sourceCode,code]);
+      return result?.ok?reply(200,{ok:true}):reply(409,{error:'Transfer yapılamadı. Yayıncının mevcut ajansını ve hesabını kontrol et. Ajans sahipleri bu işlemle aktarılamaz.'});
     }
     if(!guildId.test(b.guild||''))return reply(400,{error:'Geçersiz ajans.'});
     if(b.action==='accept'){

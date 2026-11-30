@@ -36,9 +36,10 @@ progress{width:100%;accent-color:#cf9cfa}li{margin:5px 0}li button{margin:3px}p{
 <section id="adminGuilds" hidden>
 <h2>Yönetim · Ajans başvuruları</h2><ul id="guildApplications"></ul>
 <h2>Yönetim onayı bekleyen ayrılma istekleri</h2><ul id="adminExits"></ul>
-<h2>İZMİR ajansından transfer</h2>
+<h2>Yönetim · Doğrudan yayıncı transferi</h2>
 <form id="transferForm">
 <input id="transferMember" required inputmode="numeric" pattern="[0-9]{1,12}" placeholder="Yayıncı profil ID’si" aria-label="Yayıncı profil ID’si">
+<select id="transferSource" required aria-label="Mevcut ajans"></select>
 <select id="transferAgency" required aria-label="Hedef ajans"></select><button>Transfer et</button>
 </form>
 <h2>Ajans kotaları</h2>
@@ -120,10 +121,11 @@ async function refresh(){
  if(data.admin){
   el('guildDirectory').replaceChildren(...data.directory.map(team=>new Option(team.name,team.public_id)));
   list('adminExits',data.adminExits.map(request=>exitRow(request,'admin')),'Yönetim onayı bekleyen ayrılma isteği yok.');
-  const target=el('transferAgency'),selected=target.value;
-  target.replaceChildren(new Option('Hedef ajansı seç',''),...data.directory
-    .filter(team=>!team.management).map(team=>new Option(team.name+' · ID '+team.public_id,team.public_id)));
-  if([...target.options].some(option=>option.value===selected))target.value=selected;
+  for(const [id,label] of [['transferSource','Mevcut ajansı seç'],['transferAgency','Hedef ajansı seç']]){
+   const select=el(id),selected=select.value;
+   select.replaceChildren(new Option(label,''),...data.directory.map(team=>new Option(team.name+' · ID '+team.public_id,team.public_id)));
+   if([...select.options].some(option=>option.value===selected))select.value=selected;
+  }
  }
  el('ownerExitPanel').hidden=!guild?.owner||guild.management;
  list('ownerExits',data.ownerExits.map(request=>exitRow(request,'owner')),'Ayrılma isteği yok.');
@@ -172,8 +174,9 @@ async function loadAdmin(code) {
  el('adminRename').hidden=data.guild.management;
  list('adminGuildRows',data.members.map(m=>{
    const entry=row(m.name+' · ID '+m.public_id+' · '+format.format(m.points)+' puan'+(m.owner?' · Başkan':m.active?'':' · Eski üye'));
-   if(data.guild.management && m.active && !m.owner)entry.append(button('Transfer seç',()=>{
+   if(m.active && !m.owner)entry.append(button('Transfer seç',()=>{
      el('transferMember').value=m.public_id;
+     el('transferSource').value=adminCode;
      el('transferAgency').focus();
    }));
    return entry;
@@ -194,10 +197,10 @@ el('searchGuild').onsubmit=event=>{
 el('adminRename').onsubmit=event=>{event.preventDefault();adminAct({action:'admin-rename',name:el('adminGuildName').value},'Ajans adı güncellendi.')};
 el('adminAdd').onsubmit=event=>{event.preventDefault();adminAct({action:'admin-add',publicId:el('adminMemberId').value},'Üye ajansya eklendi.')};
 el('joinGuild').onsubmit=event=>{event.preventDefault();act({action:'request-join',code:el('joinCode').value},'Kayıt isteği ajans başkanına gönderildi.')};
-async function act(data,message){
+async function act(data,message,refreshDetail=false){
  if(busy)return;
  busy=true;
- try{await api(data);await refresh();notice(message)}
+ try{await api(data);await refresh();if(refreshDetail&&adminCode)await loadAdmin(adminCode);notice(message)}
  catch(error){notice(error.message)}
  finally{busy=false}
 }
@@ -210,9 +213,10 @@ el('leaveGuild').onclick=()=>{
 };
 el('transferForm').onsubmit=event=>{
  event.preventDefault();
- const target=el('transferAgency');
- if(confirm('Yayıncı '+target.selectedOptions[0].text+' ajansına aktarılsın mı?'))
-  act({action:'admin-transfer',publicId:el('transferMember').value,code:target.value},'Yayıncı hedef ajansa aktarıldı.');
+ const source=el('transferSource'),target=el('transferAgency');
+ if(source.value===target.value){notice('Mevcut ajans ve hedef ajans farklı olmalı.');return;}
+ if(confirm('Yayıncı '+source.selectedOptions[0].text+' ajansından '+target.selectedOptions[0].text+' ajansına doğrudan aktarılsın mı?'))
+  act({action:'admin-transfer',publicId:el('transferMember').value,sourceCode:source.value,code:target.value},'Yayıncı hedef ajansa aktarıldı.',true);
 };
 refresh().catch(error=>notice(error.message));
 setInterval(()=>{if(!document.hidden&&!busy)refresh().catch(()=>{})},10000);

@@ -169,6 +169,7 @@ DECLARE
   request broadcaster_guild_exits%ROWTYPE;
   management_id uuid;
 BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(member_id::text,73441));
   SELECT * INTO request FROM broadcaster_guild_exits e
     WHERE e.user_id=member_id AND e.guild_id=source_id AND e.request_id=decision_id FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
@@ -189,5 +190,39 @@ BEGIN
     RETURN true;
   END IF;
   RETURN false;
+END;
+$$;
+
+ALTER TABLE broadcaster_guild_exits DROP CONSTRAINT IF EXISTS broadcaster_guild_exits_status_check;
+ALTER TABLE broadcaster_guild_exits ADD CONSTRAINT broadcaster_guild_exits_status_check
+  CHECK (status IN ('owner_pending','admin_pending','rejected','approved','transferred'));
+
+CREATE OR REPLACE FUNCTION admin_transfer_broadcaster_guild(actor_id uuid, member_id uuid, source_id uuid, destination_id uuid)
+RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM users WHERE id=actor_id AND role='admin' AND NOT blocked) THEN
+    RETURN false;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(member_id::text,73441));
+  IF NOT transfer_broadcaster_guild(member_id,source_id,destination_id) THEN RETURN false; END IF;
+  UPDATE broadcaster_guild_exits SET status='transferred'
+    WHERE user_id=member_id AND guild_id=source_id AND status IN ('owner_pending','admin_pending');
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION request_broadcaster_guild_exit(member_id uuid, source_id uuid, exit_id uuid)
+RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(member_id::text,73441));
+  INSERT INTO broadcaster_guild_exits(user_id,guild_id,request_id,status)
+  SELECT m.user_id,m.guild_id,exit_id,'owner_pending' FROM broadcaster_guild_members m
+  JOIN broadcaster_guilds g ON g.id=m.guild_id
+  WHERE m.user_id=member_id AND m.guild_id=source_id AND g.owner_id<>m.user_id AND NOT g.management
+  ON CONFLICT(user_id) DO UPDATE SET guild_id=EXCLUDED.guild_id,request_id=EXCLUDED.request_id,
+    status='owner_pending',requested_at=now(),owner_approved_by=NULL
+  WHERE broadcaster_guild_exits.status IN ('approved','rejected','transferred')
+    OR broadcaster_guild_exits.guild_id<>EXCLUDED.guild_id;
+  RETURN FOUND;
 END;
 $$;
