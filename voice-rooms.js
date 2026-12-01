@@ -12,7 +12,7 @@ const feedbackRoom = 'voice-feedback';
 const feedbackTitle = 'Yönetim Feedback';
 const feedbackAppearance = {title:feedbackTitle,hasAvatar:true,hasCover:true,artVersion:'1'};
 const defaultSeatLimit = 20;
-const resumeWindow = 5 * 60_000;
+const resumeWindow = 30 * 60_000;
 const seatLimits = new Set([4, 8, 12, 20, 50]);
 const monitorPrefix='voice-monitor-';
 const isMonitor=participant=>participant.identity.startsWith(monitorPrefix);
@@ -259,7 +259,9 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       });
       const jwt = await token.toJwt();
       if (!permanent && opening) await setRoomOpen(hostId,true);
-      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator });
+      const resume = {key: resuming ? lease.key : randomUUID(), until: Date.now()+resumeWindow};
+      state.resumes.set(identity,{...resume,passwordHash:config.password_hash});
+      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator, resume });
     }
 
     const visibleSelf=participants.find(p=>p.identity===String(user.id));
