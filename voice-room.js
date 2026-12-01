@@ -746,25 +746,29 @@ function avatar(id, name) {
 
 const SupportSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const supportLanguage = {langs:['tr-TR'],processLocally:true};
-let supportLanguageReady = false;
-let supportLanguageRequest;
 let supportRecognition;
 let supportRecognitionRetry;
 let supportSpeaking = false;
 
-function prepareSupportRecognition() {
-  if (supportLanguageReady || supportLanguageRequest || !SupportSpeechRecognition?.available) return;
-  supportLanguageRequest = SupportSpeechRecognition.available(supportLanguage)
-    .then(availability => {
-      if (availability === 'available') return true;
-      if (availability === 'downloadable' && SupportSpeechRecognition.install)
-        return SupportSpeechRecognition.install(supportLanguage);
-      return false;
-    })
-    .then(ready => {
-      supportLanguageReady = ready;
-      syncSupportRecognition();
-    }).catch(() => {}).finally(() => { supportLanguageRequest = null; });
+async function prepareSupportRecognition(room) {
+  if (!SupportSpeechRecognition) {
+    status('Bu tarayıcı sesli soruyu desteklemiyor. Sohbete @Destek yazarak sorabilirsin.');
+    return;
+  }
+  if (room.supportRecognitionMode || room.supportLanguageRequest) return;
+  room.supportLanguageRequest = true;
+  try {
+    const availability = room.supportLocalFailed ? null :
+      await SupportSpeechRecognition.available?.(supportLanguage).catch(() => null);
+    if (connection !== room || !room.localParticipant.isMicrophoneEnabled || document.hidden) return;
+    if (availability === 'available') room.supportRecognitionMode = 'local';
+    else if (confirm('Sesli Destek için tarayıcın, mikrofonun açıkken konuşmanı kendi ses tanıma servisine gönderebilir. PartyGo sohbetine yalnızca “Destek” diye sorduğun soru yazılır. Sesli Destek açılsın mı?')) {
+      room.supportRecognitionMode = 'browser';
+    } else {
+      status('Sorunu yazılı sohbette @Destek ile sorabilirsin.');
+    }
+    syncSupportRecognition();
+  } finally { room.supportLanguageRequest = false; }
 }
 
 function stopSupportRecognition() {
@@ -781,14 +785,14 @@ function syncSupportRecognition() {
     stopSupportRecognition();
     return;
   }
-  if (!supportLanguageReady || supportRecognition || Date.now() < (room.supportVoiceRetryAt || 0)) return;
+  const mode = room.supportRecognitionMode;
+  if (!mode || supportRecognition || Date.now() < (room.supportVoiceRetryAt || 0)) return;
   const track = room.localParticipant.getTrackPublication('microphone')?.track?.mediaStreamTrack;
   if (!track || track.readyState !== 'live') return;
   const recognition = new SupportSpeechRecognition();
-  if (!('processLocally' in recognition)) return;
-  recognition.processLocally = true;
+  if ('processLocally' in recognition) recognition.processLocally = mode === 'local';
   recognition.lang = 'tr-TR';
-  recognition.continuous = true;
+  recognition.continuous = mode === 'local';
   supportRecognition = recognition;
   recognition.onresult = async event => {
     if (supportRecognition !== recognition || connection !== room || supportSpeaking ||
@@ -807,7 +811,10 @@ function syncSupportRecognition() {
       const message = '@Destek '+question.slice(0,Math.max(0,el('chatInput').maxLength-8));
       try {
         const reply = await api('/voice/control',{action:'chat',room:room.name,message,spoken:true});
-        if (connection === room) showChat([reply],true);
+        if (connection === room) {
+          showChat([reply],true);
+          if (!roomAudioOn) status('Yanıt sohbetten okunabilir. Sesli yanıtı duymak için oda sesini aç.');
+        }
       } catch (error) { if (connection === room) status(error.message); }
       return;
     }
@@ -817,6 +824,11 @@ function syncSupportRecognition() {
     if (['not-allowed','service-not-allowed','language-not-supported','audio-capture'].includes(event.error)) {
       room.supportVoiceRetryAt = Infinity;
       stopSupportRecognition();
+      if (mode === 'local') {
+        room.supportLocalFailed = true;
+        room.supportRecognitionMode = null;
+        status('Cihaz içi Türkçe tanıma çalışmadı. Mikrofonu kapatıp açarak tarayıcı tanımayı kullanabilirsin.');
+      } else status('Sesli soru alınamadı. Mikrofon iznini kontrol et veya sohbete @Destek yaz.');
     }
   };
   recognition.onend = () => {
@@ -825,10 +837,18 @@ function syncSupportRecognition() {
     room.supportVoiceRetryAt = Date.now()+1200;
     supportRecognitionRetry = setTimeout(syncSupportRecognition,1250);
   };
-  try { recognition.start(track); }
+  try {
+    if (mode === 'local') recognition.start(track);
+    else recognition.start();
+  }
   catch {
-    room.supportVoiceRetryAt = Date.now()+10000;
+    room.supportVoiceRetryAt = Infinity;
     stopSupportRecognition();
+    if (mode === 'local') {
+      room.supportLocalFailed = true;
+      room.supportRecognitionMode = null;
+    }
+    status('Sesli soru başlatılamadı. Mikrofonu kapatıp aç veya sohbete @Destek yaz.');
   }
 }
 
@@ -1675,9 +1695,8 @@ async function refresh() {
         rememberRoom(room.resume);
       }
       paintPerks(state.perks || basicPerks);
-      const recent = room.supportChatReady && isFeedback(room) && !room.invisible;
+      const recent = isFeedback(room) && !room.invisible;
       showChat(state.chat || [],false,recent ? state.serverNow : null);
-      room.supportChatReady = true;
       requested = state.requested;
       el('requestCount').textContent = 'Mikrofon istekleri · ' + state.requests.length;
       el('requests').replaceChildren(...state.requests.map(request => {
@@ -1922,12 +1941,15 @@ async function toggleMic(room) {
   await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
   render(room);
 }
-el('mic').onclick = () => {
-  if (isFeedback(connection) && !connection.invisible && !connection.localParticipant.isMicrophoneEnabled) {
-    connection.supportVoiceRetryAt = 0;
-    prepareSupportRecognition();
-  }
-  toggleMic(connection).catch(error=>status(error.message));
+el('mic').onclick = async () => {
+  const room = connection;
+  if (!room) return;
+  try {
+    room.supportVoiceRetryAt = 0;
+    await toggleMic(room);
+    if (connection === room && isFeedback(room) && !room.invisible && room.localParticipant.isMicrophoneEnabled)
+      await prepareSupportRecognition(room);
+  } catch (error) { status(error.message); }
 };
 el('audio').onclick = async () => {
   const room = connection;
