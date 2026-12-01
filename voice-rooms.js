@@ -176,7 +176,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       return {room:name,id:roomPublicId('voice',config.public_id),name:isMonitor(host)?'Sesli oda':host.name,listeners:count,locked:Boolean(config.password_hash),...appearance(config)};
     }));
     const participants = await client.listParticipants(feedbackRoom).catch(()=>[]);
-    const permanent = {room:feedbackRoom,id:feedbackRoomId,name:feedbackTitle,listeners:participants.filter(p=>!isMonitor(p)).length,locked:false,permanent:true,...feedbackAppearance};
+    const permanent = {room:feedbackRoom,id:feedbackRoomId,name:feedbackTitle,listeners:participants.filter(p=>!isMonitor(p)).length+1,supportPresent:true,locked:false,permanent:true,...feedbackAppearance};
     return [permanent,...results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])];
   }
 
