@@ -191,8 +191,95 @@ function adminEntry(participant) {
   clearTimeout(adminEntryTimer);
   adminEntryTimer=setTimeout(()=>{notice.hidden=true;},5000);
 }
+
+let pushEnabledFor;
+function renderRoomEvents(room) {
+  const settings=room.events || {};
+  const owner=isOwner(room);
+  const visible=!room.invisible;
+  el('roomEventSettings').hidden=!owner || !visible;
+  el('roomEventStop').disabled=!settings.event;
+  const title=el('roomEventTitle');
+  title.hidden=!visible || !settings.event;
+  const label=settings.event?'🎉 '+settings.event:'';
+  if(title.textContent!==label)title.textContent=label;
+  el('roomFollowControls').hidden=owner || !visible;
+  el('roomFollow').setAttribute('aria-pressed',String(Boolean(settings.following)));
+  el('roomFollow').textContent=settings.following?'Takip ediliyor':'Odayı takip et';
+  const push=el('roomPush');
+  push.hidden=!settings.following || !('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+  push.textContent=pushEnabledFor===user.id?'Bu cihazda bildirimleri kapat':'Etkinlik bildirimlerini aç';
+}
+
+async function roomEventAction(button, work) {
+  const room=connection;
+  if(!room || button.disabled || room.invisible)return;
+  button.disabled=true;
+  const request=(name,values={})=>api('/voice/control',{action:name,room:room.name,...values});
+  try {
+    await work(room,request);
+    if(connection===room)renderRoomEvents(room);
+  } catch(error) { if(connection===room)status(error.message); }
+  finally {
+    button.disabled=false;
+    if(connection===room)renderRoomEvents(room);
+  }
+}
+
+el('roomFollow').onclick=event=>roomEventAction(event.currentTarget,async(room,request)=>{
+  const {following}=await request('room-follow',{enabled:!room.events?.following});
+  room.events={...room.events,following};
+  status(following?'Odayı takip ediyorsun.':'Oda takibi bırakıldı.');
+});
+el('roomEventForm').onsubmit=event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  roomEventAction(form.querySelector('[type=submit]'),async(room,request)=>{
+    const {event:title}=await request('room-event',{title:el('roomEventName').value});
+    room.events={...room.events,event:title};
+    form.reset();
+    el('roomMenu').open=false;
+    status('Etkinlik başladı.');
+  });
+};
+el('roomEventStop').onclick=event=>roomEventAction(event.currentTarget,async(room,request)=>{
+  await request('room-event',{title:null});
+  room.events={...room.events,event:null};
+  status('Etkinlik bitti.');
+});
+el('roomPush').onclick=event=>roomEventAction(event.currentTarget,async(room,request)=>{
+  const disabling=pushEnabledFor===user.id;
+  if(!disabling && await Notification.requestPermission()!=='granted')
+    throw Error('Bildirimler için tarayıcı izni gerekli.');
+  const worker=await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  let subscription=await worker.pushManager.getSubscription();
+  if(disabling){
+    if(subscription){
+      await request('room-push-unsubscribe',{endpoint:subscription.endpoint});
+      await subscription.unsubscribe();
+    }
+    pushEnabledFor=null;
+    sessionStorage.removeItem('partygo-room-push:'+user.id);
+    status('Bu cihazda etkinlik bildirimleri kapatıldı.');
+    return;
+  }
+  if(!subscription){
+    const {key}=await request('room-push-key');
+    const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/'));
+    subscription=await worker.pushManager.subscribe({
+      userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))
+    });
+  }
+  await request('room-push-subscribe',{subscription:subscription.toJSON()});
+  pushEnabledFor=user.id;
+  sessionStorage.setItem('partygo-room-push:'+user.id,'1');
+  status('Bu cihazda etkinlik bildirimleri açık.');
+});
+
 function render(room) {
   if (!room || connection !== room) return;
+  renderRoomEvents(room);
   const owner = isOwner(room);
   const admin = user.role === 'admin';
   const permanent=isFeedback(room);
@@ -1365,6 +1452,7 @@ async function refresh() {
       const state = await action('state');
       if (connection !== room) return;
       seatState = state;
+      room.events=state.roomEvents;
       room.moderator = state.roomModerator === true;
       room.moderators = state.moderators || [];
       if (music?.room===room && !canPlayRoomMedia(room)) stopMusic();
@@ -1677,6 +1765,7 @@ setInterval(presence, 30000);
   try {
     user = (await api('/auth/me')).user;
     if (!user) { status('Sesli odalara katılmak için ana sayfadan giriş yap.'); return; }
+    try { if(sessionStorage.getItem('partygo-room-push:'+user.id))pushEnabledFor=user.id; } catch {}
     status('');
     el('open').hidden = false;
     el('directory').hidden = false;

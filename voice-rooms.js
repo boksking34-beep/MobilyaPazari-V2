@@ -26,7 +26,7 @@ const mediaSources = (mic,music) => [
 ];
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level, vipFor, displayName, rolesFor }) {
+function createVoiceRooms({ account, body, db, service, level, vipFor, displayName, rolesFor, roomEvents, sessionHash }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
@@ -305,6 +305,37 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       if (!isOwner) await setSeat(client,room,self.identity,hasMic(self),true);
       return reply(200,{ok:true});
     }
+    if (action === 'room-follow') {
+      if (typeof data.enabled!=='boolean' || isOwner) return reply(400,{error:'Takip seçimi geçersiz.'});
+      await roomEvents.follow(room,user.id,data.enabled);
+      return reply(200,{following:data.enabled});
+    }
+    if (action === 'room-push-key') {
+      const key=await roomEvents.keys();
+      return reply(200,{key:key.public_key});
+    }
+    if (action === 'room-push-subscribe') {
+      if (!await roomEvents.subscribe(user.id,sessionHash(req),data.subscription))
+        return reply(400,{error:'Bu tarayıcının bildirim aboneliği desteklenmiyor.'});
+      return reply(200,{ok:true});
+    }
+    if (action === 'room-push-unsubscribe') {
+      await roomEvents.unsubscribe(user.id,typeof data.endpoint==='string'?data.endpoint:'');
+      return reply(200,{ok:true});
+    }
+    if (action === 'room-event') {
+      if (!isOwner) return reply(403,{error:'Etkinliği yalnızca oda sahibi yönetebilir.'});
+      if (data.title===null) {
+        await roomEvents.stop(room);
+        return reply(200,{event:null});
+      }
+      const title=typeof data.title==='string'?data.title.trim():'';
+      if (!title || title.length>64) return reply(400,{error:'Etkinlik adı 1–64 karakter olmalı.'});
+      const roomTitle=permanent?feedbackTitle:config.title||host?.name||'Sesli oda';
+      if (!await roomEvents.start(room,title,roomTitle,user.id))
+        return reply(409,{error:'Önce mevcut etkinliği bitir.'});
+      return reply(200,{event:title});
+    }
     if (action === 'youtube') {
       if (!canPlayMedia || hidden) return reply(403,{error:'YouTube videosunu oda sahibi veya yetkilileri yönetebilir.'});
       const videoId = data.videoId;
@@ -334,6 +365,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       }) : [];
       return reply(200, {
         resume:{key,until},
+        roomEvents:!hidden ? await roomEvents.preferences(room,user.id) : null,
         roomModerator:moderator, moderators:isOwner ? [...moderators] : [],
         youtube:state.youtube || null, serverNow:Date.now(),
         requested: state.requests.get(String(user.id))?.sid === self.sid,
@@ -488,6 +520,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       if (!admin && (await db.query("SELECT 1 FROM users WHERE role='admin' AND id=ANY($1::uuid[])", [participants.filter(p=>!isMonitor(p)).map(p=>p.identity)])).rowCount)
         return reply(403,{error:'Yönetim odadayken odayı yalnızca Yönetim kapatabilir.'});
       await setRoomOpen(hostId,false);
+      await roomEvents.stop(room);
       rooms.delete(room);
       if (participants.length) await client.deleteRoom(room);
       return reply(200, { ok: true });
@@ -503,6 +536,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       if (role === 'admin') return reply(403,{error:'Yönetim hesabı odadan çıkarılamaz.'});
       if (participant.identity === hostId) {
         await setRoomOpen(hostId,false);
+        await roomEvents.stop(room);
         rooms.delete(room);
         await client.deleteRoom(room);
         return reply(200,{ok:true});

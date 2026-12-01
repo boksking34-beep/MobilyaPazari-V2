@@ -306,6 +306,10 @@ body.in-room .seats{grid-auto-rows:84px}
 #roomYoutubeStatus:empty{display:none}
 #roomYoutubeMenu a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#eadbff}
 #roomYoutubeShare::backdrop{background:#0c06179e}
+#roomEventTitle{margin:4px 0 8px;padding:6px 10px;background:#68448738;border-radius:8px;color:#f5dfff;font-size:13px;overflow-wrap:anywhere}
+#roomFollowControls[hidden],#roomPush[hidden]{display:none}
+#roomFollowControls button{min-height:38px;padding:5px 9px;font-size:12px}
+#roomEventName{max-width:100%;padding:7px 9px}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
@@ -370,6 +374,11 @@ body.in-room .seats{grid-auto-rows:84px}
 </form>
 </details>
 
+<details id="roomEventSettings" hidden><summary>Oda etkinliği</summary>
+<form id="roomEventForm">
+<label>Etkinlik adı <input id="roomEventName" maxlength="64" placeholder="Müzik gecesi" required></label>
+<div class="actions"><button type="submit">Etkinliği başlat</button><button id="roomEventStop" type="button" disabled>Etkinliği bitir</button></div>
+</form></details>
 <details id="roomYoutubeMenu" hidden><summary>YouTube</summary>
 <a id="roomYoutubeLink" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube’u aç</a>
 <p>Videoyu seç ve YouTube’da <strong>Paylaş → PartyGo</strong> seçeneğine dokun.</p>
@@ -406,6 +415,11 @@ body.in-room .seats{grid-auto-rows:84px}
 <p id="roomYoutubeStatus" role="status"></p>
 </section>
 <div class="room-tools">
+<p id="roomEventTitle" role="status" hidden></p>
+<div class="actions" id="roomFollowControls" hidden>
+<button id="roomFollow" type="button">Odayı takip et</button>
+<button id="roomPush" type="button" hidden>Etkinlik bildirimlerini aç</button>
+</div>
 <div id="seatActions" class="actions seat-actions"></div>
 <div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
 
