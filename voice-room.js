@@ -1064,6 +1064,11 @@ async function join(name, invisible=false, previous=null) {
     room.invisible=invisible;
     if(!previous)connection=room;
     await room.connect(token.url, token.token, { maxRetries: 0 });
+    // LiveKit 2.15.6 registers this handler for both freeze and real page exits.
+    // A frozen background page should keep its room, so remove only the freeze listener.
+    if (typeof room.onPageLeave === 'function') {
+      document.removeEventListener('freeze', room.onPageLeave);
+    }
     if(previous){
       if(connection!==previous){await room.disconnect();return}
       connection=room;
@@ -1383,6 +1388,9 @@ document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)resumeRoomAudio();
 });
 addEventListener('pageshow',resumeRoomAudio);
+document.addEventListener('resume',()=>{
+  if(!document.hidden)resumeRoomAudio();
+});
 setInterval(refresh, 3500);
 async function presence() {
   if (user && !document.hidden) await fetch('/presence', { method: 'POST' }).catch(() => {});
