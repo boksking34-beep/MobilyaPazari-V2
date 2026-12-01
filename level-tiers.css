@@ -55,3 +55,8 @@
 .memberPresence[data-online]::before{content:"";width:7px;height:7px;border-radius:50%;background:#ad9ab9}
 .memberPresence[data-online="true"]{color:#a3f0c4}
 .memberPresence[data-online="true"]::before{background:#65df9e}
+
+
+.profileGenderSymbol{display:inline-block;margin-inline-start:.36em;color:inherit;opacity:.83;font-size:.9em;font-family:system-ui,sans-serif;line-height:1}
+.profileGenderSymbol[data-symbol="woman"]::before{content:"♀\FE0E"}
+.profileGenderSymbol[data-symbol="man"]::before{content:"♂\FE0E"}

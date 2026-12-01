@@ -416,6 +416,17 @@ async function openPerson(participant,canManage,hasSeat=false) {
   badges.className='voiceIdentity';
   nameBadges(badges,level,admin,participantBadge(participant),participantRoles(participant));
   profile.replaceChildren(avatar(id,name.textContent),name,badges,window.memberPresence.badge(id,()=>card.open));
+  api('/profile/symbol/'+encodeURIComponent(id)).then(({profile_symbol:value})=>{
+    if (card.peer!==peer || !card.open || !['woman','man'].includes(value)) return;
+    const label=value==='woman'?'Kadın':'Erkek';
+    const icon=document.createElement('span');
+    icon.className='profileGenderSymbol';
+    icon.dataset.symbol=value;
+    icon.setAttribute('role','img');
+    icon.setAttribute('aria-label',label);
+    icon.title=label;
+    name.append(icon);
+  }).catch(()=>{});
   const feedback=el('personFeedback');
   feedback.textContent='';
   el('personMessageForm').hidden=true;
