@@ -67,7 +67,13 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 .stage[data-background="ember"]{background:radial-gradient(ellipse at 50% -25%,#ab6943,transparent 75%),linear-gradient(160deg,#512d3c,#24142c 85%)}
 .seat-locked .chair{opacity:.65}.seat-number{color:#e0cde9;font-size:10px}
 .seat-actions{padding:8px 12px}.seat-actions:empty{display:none}
-#guildApplication:not([hidden]){display:table;margin:8px auto;padding:7px 12px;border-radius:12px;background:#39274e;color:#f1d6ff;text-decoration:none}
+#guildApplication:not([hidden]){position:relative;isolation:isolate;display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;min-height:36px;margin:4px auto 7px;padding:4px 10px;border:1px solid #c395ea70;border-radius:9px;overflow:hidden;background:linear-gradient(120deg,#38204d,#251931 58%,#483054);color:#fff1d7;text-decoration:none;font-size:12px;font-weight:750}
+#guildApplication::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(105deg,transparent 22%,#f4c18932 49%,transparent 74%);transform:translateX(-110%);animation:agencyShine 4s ease-in-out infinite}
+#guildApplication:focus-visible{outline:2px solid #ffe0a6;outline-offset:2px}
+#guildApplication .agencyIcon{color:#ffd68d;text-shadow:0 0 8px #ffc96e90}
+#guildApplication .agencyArrow{color:#e0b5f9;font-size:16px}
+@keyframes agencyShine{0%{transform:translateX(-110%)}45%,100%{transform:translateX(110%)}}
+@media(prefers-reduced-motion:reduce){#guildApplication::before{animation:none}}
 #roomGameConsole{color:#faf1ff;background:#30204465;border:1px solid #c39ae94a;border-radius:14px;padding:8px 10px;backdrop-filter:blur(8px)}
 #roomGameConsole[hidden]{display:none}
 #roomGameConsole header{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -388,7 +394,7 @@ body.in-room .seats{grid-auto-rows:84px}
 <button id="audio" class="roomIcon" type="button" aria-label="Sesi aç" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/><path class="iconSlash" d="M3 3l18 18"/></svg></button>
 <button id="leave" class="roomIcon exitIcon" type="button" aria-label="Odadan ayrıl" title="Odadan ayrıl"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5v16h7m-2-8h11m-4-4 4 4-4 4"/></svg></button>
 </div>
-<a id="guildApplication" href="/yayinci#guildName" target="_blank" rel="noopener" hidden>Ajans açma başvurusu</a>
+<a id="guildApplication" href="/yayinci#guildName" target="_blank" rel="noopener" hidden><span class="agencyIcon" aria-hidden="true">✦</span>Ajans açma başvurusu<span class="agencyArrow" aria-hidden="true">›</span></a>
 <p id="adminEntry" role="status" hidden></p>
 <p id="seatInvite" class="actions" hidden><span>Oda sahibi seni mikrofona davet etti.</span><button id="acceptInvite">Kabul et</button><button id="declineInvite">Reddet</button></p>
 <img id="feedbackCover" alt="Yönetim Feedback" hidden>
