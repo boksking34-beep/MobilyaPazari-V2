@@ -1306,19 +1306,13 @@ function readYoutubeShare(query) {
 el('roomYoutubeStop').onclick = ()=>updateYoutube(null);
 el('roomYoutubeSync').onclick = ()=>syncYoutube(youtubeSession,true);
 
-function disconnected(room, message) {
-  if (connection !== room) return;
-  connection = null;
+function clearRoomView() {
   renderYoutube(null);
-  el('minimizedRoom').hidden=true;
-  if(el('leaveRoomDialog').open)el('leaveRoomDialog').close();
-  updateMediaSession(null);
-  window.partygoRoomInvitations?.setRoom('');
-  roomAudioOn = false;
+  if (el('leaveRoomDialog').open) el('leaveRoomDialog').close();
+  if (!el('roomGameConsole').hidden) el('roomGamesClose').click();
   el('emojiTray').hidden = true;
   paintPerks(basicPerks);
   el('emojiButton').setAttribute('aria-expanded','false');
-  document.body.classList.remove('in-room');
   appearanceKey = undefined;
   el('roomAppearanceForm').reset();
   stopMusic();
@@ -1343,6 +1337,17 @@ function disconnected(room, message) {
   if (el('giftDialog').open) el('giftDialog').close();
   if (el('personCard').open) el('personCard').close();
   el('tracks').replaceChildren();
+}
+
+function disconnected(room, message) {
+  if (connection !== room) return;
+  connection = null;
+  clearRoomView();
+  el('minimizedRoom').hidden=true;
+  document.body.classList.remove('in-room');
+  window.partygoRoomInvitations?.setRoom('');
+  roomAudioOn = false;
+  updateMediaSession(null);
   el('room').hidden = true;
   el('directory').hidden = false;
   el('open').hidden = false;
@@ -1352,7 +1357,8 @@ function disconnected(room, message) {
 async function join(name, invisible=false, previous=null, resume=null) {
   if (joining || (connection && connection!==previous)) return;
   joining = true;
-  if (resume) status(connectingMessage);
+  const changingRoom = previous && previous.name !== name;
+  if (resume || changingRoom) status(connectingMessage);
   pendingRoomResume = null;
   if (!previous) rememberRoom(null);
   let room;
@@ -1400,7 +1406,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
     let token;
     try { token = await api('/voice/control',{action:'join',room:name,invisible,resume:resume?.key}); }
     catch (error) {
-      if (resume || error.code !== 'password_required') throw error;
+      if (resume || changingRoom || error.code !== 'password_required') throw error;
       const password = prompt('Bu oda kilitli. Oda şifresini gir.');
       if (password === null) return;
       token = await api('/voice/control',{action:'join',room:name,password});
@@ -1418,15 +1424,24 @@ async function join(name, invisible=false, previous=null, resume=null) {
     if(previous){
       if(connection!==previous){await room.disconnect();return}
       connection=room;
-      renderYoutube(null);
-      stopMusic();
-      el('tracks').replaceChildren();
-      for(const participant of room.remoteParticipants.values())
-        for(const publication of participant.audioTrackPublications.values())if(publication.track)attach(publication.track);
+      if (changingRoom) {
+        clearRoomView();
+        rememberRoom(null);
+        history.replaceState(history.state, '', '?room='+encodeURIComponent(name));
+      } else {
+        renderYoutube(null);
+        stopMusic();
+        el('tracks').replaceChildren();
+        if (el('giftDialog').open) el('giftDialog').close();
+        if (el('personCard').open) el('personCard').close();
+        el('roomMenu').open=false;
+      }
+      for (const participant of room.remoteParticipants.values())
+        for (const publication of participant.audioTrackPublications.values())
+          if (publication.track) attach(publication.track);
+      if (changingRoom) await api('/voice/control',{action:'leave',room:previous.name,
+        invisible:previous.invisible===true}).catch(()=>{});
       await previous.disconnect().catch(()=>{});
-      if(el('giftDialog').open)el('giftDialog').close();
-      if(el('personCard').open)el('personCard').close();
-      el('roomMenu').open=false;
     }
     if (connection !== room) return;
     if (resume) roomAudioOn = resume.audio;
@@ -1447,6 +1462,44 @@ async function join(name, invisible=false, previous=null, resume=null) {
     status(error.message);
   } finally { joining = false; refresh(); }
 }
+
+let browsingRooms = false;
+async function nextVoiceRoom(room) {
+  if (browsingRooms || joining || room.leaving || room.state !== 'connected') return;
+  browsingRooms = true;
+  try {
+    const rows = await api('/voice/rooms');
+    if (connection !== room || room.leaving || el('room').hidden || document.querySelector('dialog[open]')) return;
+    const rooms = rows.filter(row => !row.locked && row.room !== room.name).map(row => row.room).sort();
+    const next = rooms.find(name => name > room.name) || rooms[0];
+    if (!next) { status('Geçilebilecek başka açık oda yok.'); return; }
+    await join(next, room.invisible === true, room);
+  } catch (error) { if (connection === room) status(error.message); }
+  finally { browsingRooms = false; }
+}
+
+const voiceRoomPanel = el('room');
+let roomSwipe;
+voiceRoomPanel.addEventListener('touchstart', event => {
+  roomSwipe = null;
+  const scroll = document.scrollingElement;
+  if (!connection || event.touches.length !== 1 ||
+      scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 2 ||
+      document.querySelector('dialog[open]') ||
+      event.target.closest('button,a,input,select,textarea,summary,details,[contenteditable],#chatLog,#roomNotices,#roomGameConsole,#roomGamesMenu,#roomYoutube,#emojiTray,.seats[data-scrollable]')) return;
+  const touch = event.touches[0];
+  roomSwipe = {id:touch.identifier,x:touch.clientX,y:touch.clientY,room:connection};
+}, {passive:true});
+voiceRoomPanel.addEventListener('touchcancel', () => { roomSwipe = null; }, {passive:true});
+voiceRoomPanel.addEventListener('touchend', event => {
+  const start = roomSwipe;
+  roomSwipe = null;
+  if (!start || start.room !== connection || event.touches.length) return;
+  const touch = Array.from(event.changedTouches).find(item => item.identifier === start.id);
+  if (!touch) return;
+  const up = start.y - touch.clientY;
+  if (up >= 72 && up > 1.5*Math.abs(start.x-touch.clientX)) nextVoiceRoom(start.room);
+}, {passive:true});
 
 async function refresh() {
   if (!user || refreshing || joining || document.hidden || connection?.state==='reconnecting') return;
