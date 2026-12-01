@@ -341,7 +341,7 @@ const at=new AccessToken(key,secret,{identity,ttl:'5m',name:u?.role==='admin'?'A
     res.setHeader('X-Frame-Options','SAMEORIGIN');
     res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("frame-ancestors 'none'","frame-ancestors 'self'"));
   }
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace(/<\/body>/i,screenAwakeTag+analyticsScript+"<a href='/canli' style='position:fixed;top:85px;right:12px;z-index:900;background:#d71942;color:white;padding:9px 14px;border-radius:24px;text-decoration:none;font-weight:bold'>🔴 Canlı Yayın</a>"+"<script>sessionStorage.removeItem('mp_gate_retry')</script></body>"))}reply(404,{error:'Bulunamadı'})}).listen(Number(process.env.PORT)||3010,'0.0.0.0',()=>{
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('</html>',screenAwakeTag+'</html>').replace(/<\/body>/i,analyticsScript+"<a href='/canli' style='position:fixed;top:85px;right:12px;z-index:900;background:#d71942;color:white;padding:9px 14px;border-radius:24px;text-decoration:none;font-weight:bold'>🔴 Canlı Yayın</a>"+"<script>sessionStorage.removeItem('mp_gate_retry')</script></body>"))}reply(404,{error:'Bulunamadı'})}).listen(Number(process.env.PORT)||3010,'0.0.0.0',()=>{
   console.log('PartyGo V2: http://127.0.0.1:3010');
   liveGifts.initialize().catch(error=>console.error('Yayıncı altyapısı başlatılamadı:',error.message));
 });
