@@ -929,10 +929,6 @@ async function openGifts(recipient) {
         const count=selected.length;
         if(!count){error.textContent='Bir alıcı seç.';return}
         const recipients=selected.map(({person})=>person.identity);
-        const names=selected.map(({person})=>displayName(person)).join(', ');
-        const total=data.admin?0:price*count;
-        if(!confirm(names+' için '+label+' · '+count+' alıcı · Toplam '+total+
-          ' jeton · +'+xp*count+' XP. Gönderilsin mi?'))return;
         giftBusy=true;
         error.textContent='';
         try {
