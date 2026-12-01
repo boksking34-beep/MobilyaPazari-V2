@@ -207,7 +207,8 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 #personCard .personActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #personCard .personActions button{min-height:44px}
 #personFriend{background:#65469d;border-color:#b992f1}
-#personBlock,#personBan{color:#ffb7ca}
+#personDelegate{background:#ccb4ff13;border-color:#ccb4ff69}
+#personBlock,#personBan,#personKick{color:#ffb7ca}
 #personCard .personActions button:disabled{opacity:.65}
 #personFeedback:empty{display:none}
 #personProfileName{font-size:20px}
@@ -364,7 +365,7 @@ body.in-room .seats{grid-auto-rows:84px}
 </details>
 
 <details id="roomYoutubeMenu" hidden><summary>YouTube</summary>
-<a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube’u aç</a>
+<a id="roomYoutubeLink" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube’u aç</a>
 <p>Videoyu seç ve YouTube’da <strong>Paylaş → PartyGo</strong> seçeneğine dokun.</p>
 <button id="roomYoutubeStop" type="button" disabled>Videoyu durdur</button>
 </details>
@@ -451,7 +452,7 @@ body.in-room .seats{grid-auto-rows:84px}
 <dialog id="personCard" aria-labelledby="personCardTitle">
 <header><strong id="personCardTitle">Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
 <a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
-<div class="actions personActions"><button id="personFriend" type="button" hidden>Arkadaş ekle</button><button id="personGift" type="button">Hediye gönder</button><button id="personMessage" type="button">Mesaj gönder</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<div class="actions personActions"><button id="personFriend" type="button" hidden>Arkadaş ekle</button><button id="personGift" type="button">Hediye gönder</button><button id="personMessage" type="button">Mesaj gönder</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personDelegate" type="button" hidden>Oda yetkisi ver</button><button id="personKick" type="button" hidden>Odadan çıkar</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
 <form id="personMessageForm" hidden><input id="personMessageText" placeholder="Özel mesaj yaz…" aria-label="Özel mesaj" maxlength="2000" required><button type="submit">Gönder</button></form>
 <p id="personFeedback" role="status"></p>
 </dialog>

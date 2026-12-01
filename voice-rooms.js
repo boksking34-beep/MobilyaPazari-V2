@@ -15,6 +15,15 @@ const seatLimits = new Set([4, 8, 12, 20, 50]);
 const monitorPrefix='voice-monitor-';
 const isMonitor=participant=>participant.identity.startsWith(monitorPrefix);
 const { voicePerks } = require('./gift-levels');
+const hasMic = participant => {
+  const permission = participant.permission;
+  return Boolean(permission?.canPublish && (!permission.canPublishSources?.length ||
+    permission.canPublishSources.includes(TrackSource.MICROPHONE)));
+};
+const mediaSources = (mic,music) => [
+  ...(mic ? [TrackSource.MICROPHONE] : []),
+  ...(music ? [TrackSource.SCREEN_SHARE_AUDIO] : []),
+];
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
 function createVoiceRooms({ account, body, db, service, level, vipFor, displayName, rolesFor }) {
@@ -32,13 +41,14 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       ADD COLUMN IF NOT EXISTS title text, ADD COLUMN IF NOT EXISTS avatar text,
       ADD COLUMN IF NOT EXISTS cover text, ADD COLUMN IF NOT EXISTS art_version uuid,
       ADD COLUMN IF NOT EXISTS is_open boolean,
+      ADD COLUMN IF NOT EXISTS moderators uuid[] NOT NULL DEFAULT '{}',
       ADD COLUMN IF NOT EXISTS seat_limit integer NOT NULL DEFAULT 20 CHECK (seat_limit IN (4,8,12,20,50))
     `).catch(error => { settingsReady = null; throw error; }));
   }
 
   async function settings(id) {
     await ensureSettings();
-    return (await db.query('SELECT background,password_hash,title,art_version,seat_limit,is_open,avatar IS NOT NULL AS has_avatar,cover IS NOT NULL AS has_cover FROM voice_room_settings WHERE owner_id=$1', [id])).rows[0]
+    return (await db.query('SELECT background,password_hash,title,art_version,seat_limit,is_open,moderators,avatar IS NOT NULL AS has_avatar,cover IS NOT NULL AS has_cover FROM voice_room_settings WHERE owner_id=$1', [id])).rows[0]
       || { background:'lounge', password_hash:null };
   }
 
@@ -69,7 +79,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
   }
 
   function reconcileSeats(state, participants, host) {
-    const speakers = participants.filter(p => p.identity !== host?.identity && p.permission?.canPublish);
+    const speakers = participants.filter(p => p.identity !== host?.identity && hasMic(p));
     const online = new Set(participants.map(p => p.identity));
     const publishing = new Set(speakers.map(p => p.identity));
     for (const id of state.seats.keys()) {
@@ -116,12 +126,12 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
     )).rows[0];
   }
 
-  async function setSeat(client, room, identity, enabled) {
+  async function setSeat(client, room, identity, enabled, music) {
     await client.updateParticipant(room, identity, {
       permission: {
         canSubscribe: true,
-        canPublish: enabled,
-        canPublishSources: enabled ? [TrackSource.MICROPHONE] : [],
+        canPublish: enabled || music,
+        canPublishSources: mediaSources(enabled,music),
         canPublishData: false,
         canUpdateMetadata: false,
       },
@@ -200,8 +210,8 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
     if(hidden&&!admin)return reply(403,{error:'Görünmez mod yalnızca Yönetim’e açık.'});
     if (permanent && ['close','password','background','appearance','seat-limit'].includes(action))
       return reply(403,{error:'Yönetim Feedback sürekli açık bir odadır.'});
-    if ((['approve', 'deny', 'mute', 'revoke', 'remove', 'close', 'seat-lock'].includes(action) && !canManage) ||
-        (['background', 'password', 'invite', 'appearance', 'seat-limit'].includes(action) && !isOwner)) {
+    if ((['approve', 'deny', 'mute', 'revoke', 'close', 'seat-lock'].includes(action) && !canManage) ||
+        (['background', 'password', 'invite', 'appearance', 'seat-limit', 'room-moderator'].includes(action) && !isOwner)) {
       return reply(403, { error: 'Bu işlemi oda sahibi yapabilir.' });
     }
     const participants = await client.listParticipants(room).catch(error => {
@@ -210,6 +220,11 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
     });
     const host = permanent ? participants.find(p=>p.identity===hostId) : owner(room, participants);
     const config = permanent ? {background:'lounge'} : await settings(hostId);
+    const moderators = new Set(config.moderators || []);
+    const moderator = moderators.has(String(user.id)) && !hidden;
+    const canPlayMedia = isOwner || moderator;
+    if (action==='remove' && !canManage && !moderator)
+      return reply(403,{error:'Odadan üye çıkarmak için yetkin yok.'});
     const isOpen = permanent || config.is_open === true || (config.is_open == null && Boolean(host));
     const opening = isOwner && action === 'join' && !data.resume;
     if (!isOpen && !opening) return reply(404, { error: 'Oda şu anda kapalı.' });
@@ -235,15 +250,14 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
         identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
       });
+      const sources = hidden ? [] : mediaSources(isOwner || (resuming && state.seats.has(identity)),canPlayMedia);
       token.addGrant({
-        room, roomJoin: true, canSubscribe: true, hidden, canPublish: !hidden && (isOwner || (resuming && state.seats.has(identity))),
-        canPublishSources: hidden ? [] : isOwner ? [TrackSource.MICROPHONE, TrackSource.SCREEN_SHARE_AUDIO]
-          : resuming && state.seats.has(identity) ? [TrackSource.MICROPHONE] : [],
-        canPublishData: false, canUpdateOwnMetadata: false,
+        room, roomJoin: true, canSubscribe: true, hidden, canPublish: sources.length>0,
+        canPublishSources:sources, canPublishData: false, canUpdateOwnMetadata: false,
       });
       const jwt = await token.toJwt();
       if (!permanent && opening) await setRoomOpen(hostId,true);
-      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId });
+      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator });
     }
 
     const visibleSelf=participants.find(p=>p.identity===String(user.id));
@@ -268,8 +282,31 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       return reply(200,{ok:true});
     }
     if (!self) return reply(409, { error: 'Önce odaya bağlan.' });
+    if (action === 'room-moderator') {
+      if (permanent) return reply(403,{error:'Bu yetki kişisel odalarda kullanılabilir.'});
+      const enabled = data.enabled;
+      if (typeof target!=='string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(target) ||
+          target===hostId || typeof enabled!=='boolean')
+        return reply(400,{error:'Geçerli bir oda üyesi seç.'});
+      const member = participants.find(p=>p.identity===target);
+      if (enabled && (!member || !await eligible(target)))
+        return reply(404,{error:'Üye artık odada değil.'});
+      const {rows:[updated]} = await db.query(`UPDATE voice_room_settings SET moderators =
+        CASE WHEN $3 THEN CASE WHEN $2::uuid=ANY(moderators) THEN moderators ELSE array_append(moderators,$2::uuid) END
+        ELSE array_remove(moderators,$2::uuid) END
+        WHERE owner_id=$1 AND is_open AND (NOT $3 OR $2::uuid=ANY(moderators) OR cardinality(moderators)<5)
+        RETURNING moderators`,[hostId,target,enabled]);
+      if (!updated) return reply(409,{error:'Odada en fazla 5 yetkili olabilir.'});
+      if (member) await setSeat(client,room,target,hasMic(member),enabled);
+      return reply(200,{moderators:updated.moderators});
+    }
+    if (action === 'room-music') {
+      if (!canPlayMedia || hidden) return reply(403,{error:'Oda müziği için yetkin yok.'});
+      if (!isOwner) await setSeat(client,room,self.identity,hasMic(self),true);
+      return reply(200,{ok:true});
+    }
     if (action === 'youtube') {
-      if (!isOwner || hidden) return reply(403,{error:'YouTube videosunu oda sahibi yönetebilir.'});
+      if (!canPlayMedia || hidden) return reply(403,{error:'YouTube videosunu oda sahibi veya yetkilileri yönetebilir.'});
       const videoId = data.videoId;
       if (videoId !== null && (typeof videoId !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(videoId)))
         return reply(400,{error:'Geçerli bir YouTube video bağlantısı gir.'});
@@ -297,6 +334,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       }) : [];
       return reply(200, {
         resume:{key,until},
+        roomModerator:moderator, moderators:isOwner ? [...moderators] : [],
         youtube:state.youtube || null, serverNow:Date.now(),
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
@@ -343,7 +381,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       const limit = data.seatLimit;
       if (!seatLimits.has(limit)) return reply(400,{error:'Geçersiz mikrofon koltuğu sayısı.'});
       if (limit === state.seatLimit) return reply(200,{seatLimit:limit});
-      const speakers = participants.filter(p => p.identity !== hostId && !isMonitor(p) && p.permission?.canPublish);
+      const speakers = participants.filter(p => p.identity !== hostId && !isMonitor(p) && hasMic(p));
       if (limit < state.seatLimit && (speakers.length >= limit || state.hostSeat > limit ||
           [...state.seats.values()].some(number => number > limit))) {
         return reply(409,{error:'Koltuk sayısını azaltmak için önce kapanacak koltukları boşalt.'});
@@ -369,7 +407,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       return reply(200,{ok:true});
     }
     if (action === 'invite') {
-      const listener = participants.find(p => p.identity === target && p.identity !== host?.identity && !p.permission?.canPublish);
+      const listener = participants.find(p => p.identity === target && p.identity !== host?.identity && !hasMic(p));
       if (!listener) return reply(409,{error:'Bu üye artık dinleyici değil.'});
       state.invitations.set(target,{sid:listener.sid,until:Date.now()+60_000});
       return reply(200,{ok:true});
@@ -392,9 +430,9 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
         return reply(200,{ok:true});
       }
       state.seats.set(id,number);
-      if (!self.permission?.canPublish) {
+      if (!hasMic(self)) {
         state.pending.add(id);
-        try { await setSeat(client,room,id,true); }
+        try { await setSeat(client,room,id,true,moderators.has(id)); }
         catch (error) { state.seats.delete(id); throw error; }
         finally { state.pending.delete(id); }
       }
@@ -409,7 +447,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       const reaction = action === 'reaction';
       const selectedEffect = effect || 'normal';
       const recipient = reaction
-        ? participants.find(p=>p.identity===(target || hostId) && (p.identity===hostId || (p.permission?.canPublish && state.seats.has(p.identity))))
+        ? participants.find(p=>p.identity===(target || hostId) && (p.identity===hostId || (hasMic(p) && state.seats.has(p.identity))))
         : null;
       if (reaction && !recipient) return reply(409,{error:'Bu üye artık mikrofon koltuğunda değil.'});
       if (reaction && (!perks.reactions.includes(text) || !perks.effects.some(item=>item.key===selectedEffect)))
@@ -427,7 +465,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       return reply(201, event);
     }
     if (action === 'request') {
-      if (self.permission?.canPublish) return reply(409, { error: 'Zaten mikrofon koltuğundasın.' });
+      if (hasMic(self)) return reply(409, { error: 'Zaten mikrofon koltuğundasın.' });
       if (state.requests.size >= 100 && !state.requests.has(self.identity)) {
         return reply(429, { error: 'İstek listesi dolu.' });
       }
@@ -441,7 +479,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       return reply(200,{ok:true});
     }
     if (action === 'release' && !isOwner) {
-      await setSeat(client, room, self.identity, false);
+      await setSeat(client, room, self.identity, false, moderators.has(self.identity));
       state.seats.delete(self.identity);
       state.requests.delete(self.identity);
       return reply(200, { ok: true });
@@ -485,7 +523,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
           return reply(409, { error: 'Mikrofon isteği artık geçerli değil.' });
         }
         if (state.resizing) return reply(409,{error:'Koltuk sayısı güncelleniyor. Tekrar dene.'});
-        if (current.filter(item=>item.identity!==hostId && !isMonitor(item) && item.permission?.canPublish).length >= state.seatLimit-1) {
+        if (current.filter(item=>item.identity!==hostId && !isMonitor(item) && hasMic(item)).length >= state.seatLimit-1) {
           return reply(409, { error: 'Misafir mikrofon koltukları dolu.' });
         }
         reconcileSeats(state,current,host);
@@ -493,7 +531,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
         if (!availableSeat(state,assigned,target)) return reply(409,{error:'İstenen koltuk dolu veya kilitli.'});
         state.seats.set(target,assigned);
         state.pending.add(target);
-        try { await setSeat(client, room, target, true); }
+        try { await setSeat(client, room, target, true, moderators.has(target)); }
         catch (error) { state.seats.delete(target); throw error; }
         finally { state.pending.delete(target); }
         state.requests.delete(target);
@@ -510,7 +548,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
     if (action === 'revoke' || action === 'remove') {
       state.requests.delete(target);
       if (action === 'revoke') {
-        await setSeat(client, room, target, false);
+        await setSeat(client, room, target, false, moderators.has(target));
         state.seats.delete(target);
       }
       else {

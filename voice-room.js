@@ -94,6 +94,13 @@ function button(label, run) {
 const feedbackRoom='voice-feedback';
 const isFeedback=room=>room?.name===feedbackRoom;
 const isOwner=room=>isFeedback(room)?user.role==='admin'&&room.feedbackHostId===user.id:room.name==='voice-'+user.id;
+const canPlayRoomMedia = room => !room.invisible && (isOwner(room) || room.moderator === true);
+const hasRoomMic = participant => {
+  const permission = participant.permissions;
+  return Boolean(permission?.canPublish && (!permission.canPublishSources?.length ||
+    permission.canPublishSources.includes(2))); // LiveKit TrackSource.MICROPHONE
+};
+
 const displayName = participant => isAdminParticipant(participant) ? 'ARAS' : (participant.name || 'Üye');
 
 function artUrl(room,kind,version) {
@@ -193,9 +200,9 @@ function render(room) {
   const hostId = permanent ? room.feedbackHostId : room.name.slice(6);
   const local = room.localParticipant;
   const participants = [...(room.invisible?[]:[local]), ...room.remoteParticipants.values()];
-  const seats = participants.filter(participant => participant.identity === hostId || participant.permissions?.canPublish);
+  const seats = participants.filter(participant => participant.identity === hostId || hasRoomMic(participant));
   const listeners = participants.filter(participant => !seats.includes(participant));
-  const canSpeak = !room.invisible && (owner || local.permissions?.canPublish);
+  const canSpeak = !room.invisible && (owner || hasRoomMic(local));
   const profile = seatState.appearance || {};
   el('roomName').textContent = permanent ? 'Yönetim Feedback' : profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
   renderAppearance(room, profile);
@@ -214,8 +221,8 @@ function render(room) {
   el('confirmCloseRoom').hidden = !owner || permanent;
   el('leave').setAttribute('aria-label',leaveLabel);
   el('leave').title = leaveLabel;
-  el('musicPanel').hidden = !owner || room.invisible;
-  el('roomYoutubeMenu').hidden = !owner || room.invisible;
+  el('musicPanel').hidden = !canPlayRoomMedia(room);
+  el('roomYoutubeMenu').hidden = !canPlayRoomMedia(room);
   el('requestsPanel').hidden = !canManage;
   el('roomSettings').hidden = !owner || permanent || room.invisible;
   el('guildApplication').hidden = !owner || permanent;
@@ -238,7 +245,7 @@ function render(room) {
   const key = JSON.stringify([permanent, owner, admin,room.invisible, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
     seatLimit, seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
-      [participant.identity, participant.name, participant.permissions?.canPublish, participant.metadata])]);
+      [participant.identity, participant.name, hasRoomMic(participant), participant.metadata])]);
   if (key !== rosterKey) {
     rosterKey = key;
     if(el('giftDialog').open)paintGiftRecipients(room);
@@ -439,6 +446,37 @@ async function openPerson(participant,canManage,hasSeat=false) {
     try{await action('ban',id);card.close();status('Üye banlandı.');await refresh()}
     catch(error){feedback.textContent=error.message}
     finally{ban.disabled=false}
+  };
+  const room=connection;
+  const delegate=el('personDelegate');
+  delegate.hidden=own || room.invisible || isFeedback(room) || !isOwner(room);
+  const paintDelegate=()=>{
+    const enabled=room.moderators?.includes(id);
+    delegate.textContent=enabled?'Oda yetkisini kaldır':'Oda yetkisi ver';
+    delegate.setAttribute('aria-pressed',String(Boolean(enabled)));
+  };
+  paintDelegate();
+  delegate.disabled=false;
+  delegate.onclick=async()=>{
+    if(delegate.hidden||delegate.disabled||connection!==room)return;
+    delegate.disabled=true;
+    try {
+      const result=await api('/voice/control',{action:'room-moderator',room:room.name,target:id,enabled:!room.moderators?.includes(id)});
+      room.moderators=result.moderators;
+      if(card.peer===peer) {
+        paintDelegate();
+        feedback.textContent='Oda yetkilileri · '+room.moderators.length+'/5';
+      }
+    } catch(error) { if(card.peer===peer)feedback.textContent=error.message; }
+    finally { if(card.peer===peer)delegate.disabled=false; }
+  };
+  const kick=el('personKick');
+  const hostId=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
+  kick.hidden=own || room.invisible || (!isOwner(room) && !room.moderator) || id===hostId || isAdminParticipant(participant);
+  kick.onclick=async()=>{
+    if(kick.hidden||connection!==room||!confirm(displayName(participant)+' odadan çıkarılsın mı?'))return;
+    try { await action('remove',id); if(card.peer===peer)card.close(); }
+    catch(error) { if(card.peer===peer)feedback.textContent=error.message; }
   };
   const moderate=el('personModerate');
   moderate.hidden=!hasSeat||(!own&&!canManage);
@@ -707,7 +745,7 @@ const giftRecipients=new Set();
 function giftMembers(room) {
   const owner=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
   const members=[room.localParticipant,...room.remoteParticipants.values()].filter(p=>/^[a-f0-9-]{36}$/i.test(p.identity));
-  const hasMic=p=>p.identity===owner||p.permissions?.canPublish===true;
+  const hasMic=p=>p.identity===owner||hasRoomMic(p);
   return members.sort((a,b)=>Number(hasMic(b))-Number(hasMic(a))).map(person=>({person,mic:hasMic(person)}));
 }
 function paintGiftRecipients(room) {
@@ -914,7 +952,7 @@ async function advanceMusic(active){
 
 async function playMusic(first=musicQueue[0]){
   const room=connection;
-  if(!first||!room||room.invisible||!isOwner(room)||musicBusy)return;
+  if(!first||!room||!canPlayRoomMedia(room)||musicBusy)return;
   musicBusy=true;
   renderMusic();
   let active=music;
@@ -924,6 +962,8 @@ async function playMusic(first=musicQueue[0]){
       const AudioContext=window.AudioContext||window.webkitAudioContext;
       context=new AudioContext();
       await context.resume();
+      if(connection!==room)throw Error('Oda bağlantısı kapandı.');
+      if (!isOwner(room)) await action('room-music');
       if(connection!==room)throw Error('Oda bağlantısı kapandı.');
       const audio=new Audio();
       const source=context.createMediaElementSource(audio);
@@ -1111,7 +1151,7 @@ function renderYoutube(video, serverNow = 0) {
 
 async function updateYoutube(videoId) {
   const room = connection;
-  if (!room || !isOwner(room) || room.invisible) return;
+  if (!room || !canPlayRoomMedia(room)) return;
   try {
     const result = await api('/voice/control',{action:'youtube',room:room.name,videoId});
     if (connection!==room) return;
@@ -1119,6 +1159,11 @@ async function updateYoutube(videoId) {
     el('roomMenu').open = false;
   } catch(error) { status(error.message); }
 }
+
+el('roomYoutubeLink').onclick=()=>{
+  if (!connection || !canPlayRoomMedia(connection)) return;
+  try { localStorage.setItem('partygo-youtube-room:'+user.id, JSON.stringify({name:connection.name,until:Date.now()+30*60_000})); } catch {}
+};
 
 function readYoutubeShare(query) {
   const urls = [query.get('yt_url'), query.get('yt_text')].flatMap(value =>
@@ -1132,17 +1177,28 @@ function readYoutubeShare(query) {
     return;
   }
   const title = query.get('yt_title')?.trim().slice(0,160);
-  el('roomYoutubeShareName').textContent = title || 'Seçtiğin video kendi sesli odanda açılacak.';
+  let destination;
+  try {
+    const key='partygo-youtube-room:'+user.id;
+    const selection=JSON.parse(localStorage.getItem(key));
+    localStorage.removeItem(key);
+    if(selection?.until>Date.now())destination=selection.name;
+  } catch {}
+  el('roomYoutubeShareName').textContent = title || 'Seçtiğin video sesli odada açılacak.';
   const dialog=el('roomYoutubeShare');
   dialog.returnValue='cancel';
   dialog.addEventListener('close',async()=>{
     if (dialog.returnValue!=='play') return;
-    const ownRoom='voice-'+user.id;
     const resume=savedRoom();
+    const target=destination || 'voice-'+user.id;
     if (!connection) {
-      if (resume?.name===ownRoom && !resume.invisible && resume.until>Date.now())
-        await join(ownRoom,false,null,resume);
-      if (!connection) await join(ownRoom);
+      if (resume?.name===target && !resume.invisible && resume.until>Date.now())
+        await join(target,false,null,resume);
+      if (!connection) await join(target);
+    }
+    if (connection?.name!==target || !canPlayRoomMedia(connection)) {
+      status('Bu odada YouTube videosu açmak için oda yetkisi gerekli.');
+      return;
     }
     await updateYoutube(videoId);
   },{once:true});
@@ -1216,7 +1272,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
       RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.TrackMuted,
       RoomEvent.TrackUnmuted, RoomEvent.ParticipantPermissionsChanged]) {
       room.on(event, () => {
-        if ((room.invisible || !isOwner(room)) && !room.localParticipant.permissions?.canPublish &&
+        if ((room.invisible || !isOwner(room)) && !hasRoomMic(room.localParticipant) &&
             room.localParticipant.isMicrophoneEnabled) {
           room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
         }
@@ -1247,6 +1303,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
       token = await api('/voice/control',{action:'join',room:name,password});
     }
     room.feedbackHostId=token.hostId;
+    room.moderator=token.roomModerator===true;
     room.invisible=invisible;
     if(!previous)connection=room;
     await room.connect(token.url, token.token, { maxRetries: 0 });
@@ -1297,6 +1354,9 @@ async function refresh() {
       const state = await action('state');
       if (connection !== room) return;
       seatState = state;
+      room.moderator = state.roomModerator === true;
+      room.moderators = state.moderators || [];
+      if (music?.room===room && !canPlayRoomMedia(room)) stopMusic();
       renderYoutube(state.youtube,state.serverNow);
       if (state.resume) {
         room.resume = {...state.resume, name:room.name, invisible:room.invisible, audio:roomAudioOn};
