@@ -8,6 +8,20 @@ const status = message => {
 };
 let user;
 let connection;
+let pendingRoomResume;
+
+function rememberRoom(resume) {
+  try {
+    const key = 'partygo-voice-room:' + user.id;
+    if (resume) sessionStorage.setItem(key, JSON.stringify(resume));
+    else sessionStorage.removeItem(key);
+  } catch {}
+}
+
+function savedRoom() {
+  try { return JSON.parse(sessionStorage.getItem('partygo-voice-room:' + user.id)); }
+  catch { return null; }
+}
 let joining = false;
 let refreshing = false;
 let music;
@@ -1021,13 +1035,15 @@ function disconnected(room, message) {
   status(message);
 }
 
-async function join(name, invisible=false, previous=null) {
+async function join(name, invisible=false, previous=null, resume=null) {
   if (joining || (connection && connection!==previous)) return;
   joining = true;
+  pendingRoomResume = null;
+  if (!previous) rememberRoom(null);
   let room;
   try {
     if (!window.LivekitClient) throw Error('Sesli oda oynatıcısı yüklenemedi.');
-    const { Room, RoomEvent } = window.LivekitClient;
+    const { Room, RoomEvent, DisconnectReason } = window.LivekitClient;
     room = new Room();
     room.on(RoomEvent.TrackSubscribed, track=>{if(connection===room)attach(track)});
     room.on(RoomEvent.ParticipantConnected, adminEntry);
@@ -1051,11 +1067,22 @@ async function join(name, invisible=false, previous=null) {
     room.on(RoomEvent.Reconnected,()=>{
       if(connection===room&&!document.hidden)resumeRoomAudio();
     });
-    room.on(RoomEvent.Disconnected, () => disconnected(room, 'Oda bağlantısı kapandı.'));
+    room.on(RoomEvent.Disconnected, reason => {
+      if (connection !== room) return;
+      const terminal = ['CLIENT_INITIATED','DUPLICATE_IDENTITY','PARTICIPANT_REMOVED','ROOM_DELETED']
+        .some(key => DisconnectReason?.[key] !== undefined && DisconnectReason[key] === reason);
+      if (!joining && !room.leaving && !terminal && room.resume?.until > Date.now()) {
+        pendingRoomResume = {...room.resume, audio:roomAudioOn};
+      } else if (!room.leaving) {
+        rememberRoom(null);
+      }
+      disconnected(room, pendingRoomResume ? 'Oda bağlantısı kesildi. Yeniden bağlanılıyor…' : 'Oda bağlantısı kapandı.');
+      if (!document.hidden) resumeRoomAudio();
+    });
     let token;
-    try { token = await api('/voice/control',{action:'join',room:name,invisible}); }
+    try { token = await api('/voice/control',{action:'join',room:name,invisible,resume:resume?.key}); }
     catch (error) {
-      if (error.code !== 'password_required') throw error;
+      if (resume || error.code !== 'password_required') throw error;
       const password = prompt('Bu oda kilitli. Oda şifresini gir.');
       if (password === null) return;
       token = await api('/voice/control',{action:'join',room:name,password});
@@ -1082,6 +1109,7 @@ async function join(name, invisible=false, previous=null) {
       el('roomMenu').open=false;
     }
     if (connection !== room) return;
+    if (resume) roomAudioOn = resume.audio;
     if (roomAudioOn) await room.startAudio().catch(() => {});
     el('directory').hidden = true;
     el('open').hidden = true;
@@ -1109,6 +1137,10 @@ async function refresh() {
       const state = await action('state');
       if (connection !== room) return;
       seatState = state;
+      if (state.resume) {
+        room.resume = {...state.resume, name:room.name, invisible:room.invisible, audio:roomAudioOn};
+        rememberRoom(room.resume);
+      }
       paintPerks(state.perks || basicPerks);
       showChat(state.chat || []);
       requested = state.requested;
@@ -1264,14 +1296,17 @@ el('confirmLeaveRoom').onclick=async()=>{
   const confirm=el('confirmLeaveRoom');
   if(!room||confirm.disabled)return;
   confirm.disabled=true;
+  room.leaving=true;
   try{
-    if(isOwner(room)&&!isFeedback(room)&&!room.invisible)await action('close');
+    if(isOwner(room)&&!isFeedback(room))await api('/voice/control',{action:'close',room:room.name,invisible:room.invisible});
+    else await action('leave').catch(()=>{});
+    rememberRoom(null);
     await room.disconnect();
     disconnected(room,'');
   }catch(error){
     leaveRoomDialog.close();
     status(error.message);
-  }finally{confirm.disabled=false}
+  }finally{room.leaving=false;confirm.disabled=false}
 };
 async function updateRoom(action, values) {
   if (!connection) return;
@@ -1377,6 +1412,12 @@ el('nextMusic').onclick=()=>{if(music)advanceMusic(music)};
 renderMusic();
 el('stopMusic').onclick = stopMusic;
 async function resumeRoomAudio(){
+  if (!connection && !joining && !document.hidden && pendingRoomResume) {
+    const resume=pendingRoomResume;
+    pendingRoomResume=null;
+    if (resume.until>Date.now()) return join(resume.name,resume.invisible,null,resume);
+    rememberRoom(null);
+  }
   const room=connection;
   if(room&&roomAudioOn){
     await room.startAudio().catch(()=>{});
@@ -1408,7 +1449,10 @@ setInterval(presence, 30000);
     const query = new URLSearchParams(location.search);
     const owner = query.get('uye');
     const invited=query.get('room');
-    if(invited==='voice-feedback'||/^voice-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(invited||''))await join(invited);
+    const resume=savedRoom();
+    if (resume?.until>Date.now() && (!location.search || invited===resume.name ||
+      (query.get('odam')==='1' && resume.name==='voice-'+user.id) || 'voice-'+owner===resume.name)) await join(resume.name,resume.invisible,null,resume);
+    else if(invited==='voice-feedback'||/^voice-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(invited||''))await join(invited);
     else if (query.get('odam') === '1') await join('voice-' + user.id);
     else if (owner && /^[a-f0-9-]{36}$/i.test(owner) && owner !== user.id) await join('voice-' + owner);
   } catch (error) { status(error.message); }
