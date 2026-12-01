@@ -1120,12 +1120,34 @@ async function updateYoutube(videoId) {
   } catch(error) { status(error.message); }
 }
 
-el('roomYoutubeForm').onsubmit = event=>{
-  event.preventDefault();
-  const id = youtubeId(el('roomYoutubeUrl').value.trim());
-  if (!id) { status('Geçerli bir YouTube video bağlantısı gir.'); return; }
-  updateYoutube(id);
-};
+function readYoutubeShare(query) {
+  const urls = [query.get('yt_url'), query.get('yt_text')].flatMap(value =>
+    value?.slice(0,4000).match(/https:\/\/[^\s<>"']+/g) || []);
+  const videoId = urls.map(url=>youtubeId(url.replace(/[),.]+$/,''))).find(Boolean);
+  const clean = new URL(location.href);
+  for (const key of ['yt_url','yt_text','yt_title']) clean.searchParams.delete(key);
+  history.replaceState(history.state,'',clean);
+  if (!videoId) {
+    status('Paylaşılan içerikte oynatılabilir bir YouTube video bağlantısı bulunamadı.');
+    return;
+  }
+  const title = query.get('yt_title')?.trim().slice(0,160);
+  el('roomYoutubeShareName').textContent = title || 'Seçtiğin video kendi sesli odanda açılacak.';
+  const dialog=el('roomYoutubeShare');
+  dialog.returnValue='cancel';
+  dialog.addEventListener('close',async()=>{
+    if (dialog.returnValue!=='play') return;
+    const ownRoom='voice-'+user.id;
+    const resume=savedRoom();
+    if (!connection) {
+      if (resume?.name===ownRoom && !resume.invisible && resume.until>Date.now())
+        await join(ownRoom,false,null,resume);
+      if (!connection) await join(ownRoom);
+    }
+    await updateYoutube(videoId);
+  },{once:true});
+  dialog.showModal();
+}
 el('roomYoutubeStop').onclick = ()=>updateYoutube(null);
 el('roomYoutubeSync').onclick = ()=>syncYoutube(youtubeSession,true);
 
@@ -1590,6 +1612,10 @@ setInterval(presence, 30000);
     presence();
     await refresh();
     const query = new URLSearchParams(location.search);
+    if (['yt_url','yt_text','yt_title'].some(key=>query.has(key))) {
+      readYoutubeShare(query);
+      return;
+    }
     const owner = query.get('uye');
     const invited=query.get('room');
     const resume=savedRoom();

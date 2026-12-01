@@ -297,7 +297,8 @@ body.in-room .seats{grid-auto-rows:84px}
 #roomYoutubePlayer iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;border:0;border-radius:8px}
 #roomYoutubeStatus{margin:6px 0 0;font-size:12px}
 #roomYoutubeStatus:empty{display:none}
-#roomYoutubeUrl{width:100%;margin-top:4px;padding:8px;background:#332343;color:inherit;border:1px solid var(--border);border-radius:8px}
+#roomYoutubeMenu a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#eadbff}
+#roomYoutubeShare::backdrop{background:#0c06179e}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
@@ -363,10 +364,9 @@ body.in-room .seats{grid-auto-rows:84px}
 </details>
 
 <details id="roomYoutubeMenu" hidden><summary>YouTube</summary>
-<form id="roomYoutubeForm">
-<label>YouTube bağlantısı <input id="roomYoutubeUrl" type="url" placeholder="https://youtu.be/…" required maxlength="500"></label>
-<div class="actions"><button type="submit">Herkes için başlat</button><button id="roomYoutubeStop" type="button" disabled>Videoyu durdur</button></div>
-</form>
+<a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube’u aç</a>
+<p>Videoyu seç ve YouTube’da <strong>Paylaş → PartyGo</strong> seçeneğine dokun.</p>
+<button id="roomYoutubeStop" type="button" disabled>Videoyu durdur</button>
 </details>
 <details><summary>Oda müziği</summary>
 <label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
@@ -439,6 +439,14 @@ body.in-room .seats{grid-auto-rows:84px}
 <h2 id="leaveRoomTitle">Sesli oda</h2>
 <p>Sakla seçeneği ana sayfayı açar ve ses bağlantısını açık tutar.</p>
 <div class="actions"><button id="hideRoom" type="button">Sakla</button><button id="confirmLeaveRoom" type="button">Odadan ayrıl</button><button id="confirmCloseRoom" type="button" hidden>Odayı kapat</button><button id="cancelLeaveRoom" type="button">İptal</button></div>
+</dialog>
+<dialog id="roomYoutubeShare" aria-labelledby="roomYoutubeShareTitle">
+<h2 id="roomYoutubeShareTitle">Odaya YouTube videosu ekle</h2>
+<p id="roomYoutubeShareName"></p>
+<form method="dialog" class="actions">
+<button type="submit" value="cancel">İptal</button>
+<button type="submit" value="play">Odada oynat</button>
+</form>
 </dialog>
 <dialog id="personCard" aria-labelledby="personCardTitle">
 <header><strong id="personCardTitle">Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
