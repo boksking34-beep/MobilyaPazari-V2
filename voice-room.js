@@ -758,8 +758,9 @@ function supportVoiceStatus(room, message) {
   if (label) label.textContent = message;
 }
 
-async function prepareSupportRecognition(room) {
+async function prepareSupportRecognition(room, localOnly = false) {
   if (!SupportSpeechRecognition) {
+    if (localOnly) return;
     supportVoiceStatus(room,'Ses tanıma yok');
     status('Bu tarayıcı sesli soruyu desteklemiyor. Sohbete @destek yazarak sorabilirsin.');
     return;
@@ -772,6 +773,7 @@ async function prepareSupportRecognition(room) {
       await SupportSpeechRecognition.available?.(supportLanguage).catch(() => null);
     if (connection !== room || !room.localParticipant.isMicrophoneEnabled || document.hidden) return;
     if (availability === 'available') room.supportRecognitionMode = 'local';
+    else if (localOnly) return;
     else if (confirm('Sesli Destek için tarayıcın, mikrofonun açıkken konuşmanı kendi ses tanıma servisine gönderebilir. PartyGo sohbetine yalnızca “Destek” diye sorduğun soru yazılır. Sesli Destek açılsın mı?')) {
       room.supportRecognitionMode = 'browser';
     } else {
@@ -916,6 +918,7 @@ document.addEventListener('visibilitychange', () => {
 function paintAudioControls(room) {
   const micOn = Boolean(room.localParticipant.isMicrophoneEnabled);
   const mic = el('mic');
+  mic.disabled = Boolean(room.micChanging);
   mic.setAttribute('aria-pressed', String(micOn));
   mic.setAttribute('aria-label', micOn ? 'Mikrofonu kapat' : 'Mikrofonu aç');
   mic.title = mic.getAttribute('aria-label');
@@ -1567,6 +1570,25 @@ function disconnected(room, message) {
   status(message);
 }
 
+async function applyDefaultMicrophone(room) {
+  if (connection !== room || room.state !== 'connected' || room.invisible) return;
+  if (!hasRoomMic(room.localParticipant)) {
+    room.autoMicTried = false;
+    if (room.localParticipant.isMicrophoneEnabled)
+      await room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+    return;
+  }
+  if (!room.micWanted || room.autoMicTried || room.micChanging) return;
+  room.autoMicTried = true;
+  try {
+    await setRoomMic(room,true);
+    if (connection === room && isFeedback(room) && room.localParticipant.isMicrophoneEnabled)
+      await prepareSupportRecognition(room,true);
+  } catch {
+    if (connection === room) status('Mikrofon otomatik açılamadı. Açmak için mikrofon düğmesine dokun.');
+  }
+}
+
 async function join(name, invisible=false, previous=null, resume=null) {
   if (joining || (connection && connection!==previous)) return;
   joining = true;
@@ -1579,6 +1601,10 @@ async function join(name, invisible=false, previous=null, resume=null) {
     if (!window.LivekitClient) throw Error('Sesli oda oynatıcısı yüklenemedi.');
     const { Room, RoomEvent, DisconnectReason } = window.LivekitClient;
     room = new Room();
+    room.micWanted = resume?.mic ?? previous?.micWanted ?? true;
+    room.on(RoomEvent.ParticipantPermissionsChanged,(_previous,participant)=>{
+      if (participant === room.localParticipant) applyDefaultMicrophone(room);
+    });
     room.on(RoomEvent.TrackSubscribed, track=>{if(connection===room)attach(track)});
     room.on(RoomEvent.ParticipantConnected, adminEntry);
     room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
@@ -1609,7 +1635,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
       const terminal = ['CLIENT_INITIATED','DUPLICATE_IDENTITY','PARTICIPANT_REMOVED','ROOM_DELETED']
         .some(key => DisconnectReason?.[key] !== undefined && DisconnectReason[key] === reason);
       if (!joining && !room.leaving && !terminal && room.resume?.until > Date.now()) {
-        pendingRoomResume = {...room.resume, audio:roomAudioOn};
+        pendingRoomResume = {...room.resume, audio:roomAudioOn, mic:room.micWanted};
       } else if (!room.leaving) {
         rememberRoom(null);
       }
@@ -1657,8 +1683,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
       await previous.disconnect().catch(()=>{});
     }
     if (connection !== room) return;
-    if (resume) roomAudioOn = resume.audio;
-    if (roomAudioOn) await room.startAudio().catch(() => {});
+    if (!previous) roomAudioOn = resume?.audio ?? true;
     el('directory').hidden = true;
     el('open').hidden = true;
     el('room').hidden = false;
@@ -1667,7 +1692,10 @@ async function join(name, invisible=false, previous=null, resume=null) {
     window.scrollTo(0,0);
     status('');
     if(!room.invisible)adminEntry(room.localParticipant);
+    applyRoomAudio(room);
     render(room);
+    if (roomAudioOn) room.startAudio().catch(() => {});
+    applyDefaultMicrophone(room);
     refresh();
   } catch (error) {
     if (room) await room.disconnect().catch(() => {});
@@ -1730,7 +1758,7 @@ async function refresh() {
       if (music?.room===room && !canPlayRoomMedia(room)) stopMusic();
       renderYoutube(state.youtube,state.serverNow);
       if (state.resume) {
-        room.resume = {...state.resume, name:room.name, invisible:room.invisible, audio:roomAudioOn};
+        room.resume = {...state.resume, name:room.name, invisible:room.invisible, audio:roomAudioOn, mic:room.micWanted};
         rememberRoom(room.resume);
       }
       paintPerks(state.perks || basicPerks);
@@ -1975,26 +2003,48 @@ el('adminClose').onclick = () => {
 el('release').onclick = async () => {
   try { await action('release'); } catch (error) { status(error.message); }
 };
-async function toggleMic(room) {
-  if (!room || room !== connection) return;
-  await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
-  render(room);
+function rememberAudioChoices(room) {
+  if (!room.resume) return;
+  room.resume.audio = roomAudioOn;
+  room.resume.mic = room.micWanted;
+  rememberRoom(room.resume);
 }
+
+async function setRoomMic(room, enabled) {
+  if (!room || connection !== room || room.micChanging || (enabled && (room.invisible || !hasRoomMic(room.localParticipant)))) return;
+  room.micChanging = true;
+  el('mic').disabled = true;
+  try { await room.localParticipant.setMicrophoneEnabled(enabled); }
+  finally {
+    room.micChanging = false;
+    if (connection === room) render(room);
+  }
+}
+
 el('mic').onclick = async () => {
   const room = connection;
-  if (!room) return;
+  if (!room || room.micChanging) return;
+  room.micWanted = !room.localParticipant.isMicrophoneEnabled;
+  room.autoMicTried = true;
+  rememberAudioChoices(room);
   try {
     room.supportVoiceRetryAt = 0;
-    await toggleMic(room);
+    await setRoomMic(room,room.micWanted);
     if (connection === room && isFeedback(room) && !room.invisible && room.localParticipant.isMicrophoneEnabled)
       await prepareSupportRecognition(room);
     else if (connection === room && isFeedback(room)) supportVoiceStatus(room,'Sesli soru için mikrofonu aç');
   } catch (error) { status(error.message); }
 };
+document.addEventListener('click', () => {
+  const room = connection;
+  if (roomAudioOn && room?.state === 'connected' && room.canPlaybackAudio === false)
+    room.startAudio().catch(() => {});
+});
 el('audio').onclick = async () => {
   const room = connection;
   if (!room) return;
   roomAudioOn = !roomAudioOn;
+  rememberAudioChoices(room);
   if (!roomAudioOn) { silenceSupport(); syncSupportRecognition(); }
   applyRoomAudio(room);
   if (!roomAudioOn) return;
@@ -2005,6 +2055,7 @@ el('audio').onclick = async () => {
   catch (error) {
     if (room === connection) {
       roomAudioOn = false;
+      rememberAudioChoices(room);
       applyRoomAudio(room);
       status(error.message);
     }
