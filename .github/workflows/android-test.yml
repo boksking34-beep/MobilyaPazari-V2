@@ -2,7 +2,7 @@ name: PartyGo Android test APK
 on:
   push:
     branches: [feature/partygo-android-test]
-    paths: ['android/**']
+    paths: ['android/app/src/main/java/com/partygo/test/MainActivity.java']
 permissions:
   contents: read
 jobs:
