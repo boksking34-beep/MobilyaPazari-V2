@@ -194,9 +194,16 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .roomReaction[data-effect="comet"]::after{content:'☄';color:#dbc8ff;font-size:18px}
 .roomReaction[data-effect="crown"]{filter:drop-shadow(0 0 13px #ffcf56);font-size:36px}
 .roomReaction[data-effect="crown"]::after{content:'♛';color:#ffe28f;font-size:20px}
-#personCard{width:min(360px,calc(100% - 24px));background:#231630;color:var(--ink);border:1px solid var(--border);border-radius:18px;padding:14px}
-#personCard::backdrop{background:#0c0617ac}#personCard header{display:flex;justify-content:space-between;align-items:center}
-#personProfile{display:flex;align-items:center;gap:8px;padding:12px 0;text-decoration:none}
+#personCard{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,500px);max-width:100%;max-height:80dvh;overflow:auto;background:linear-gradient(160deg,#302040,#1d152b);color:var(--ink);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:12px 16px max(16px,env(safe-area-inset-bottom));box-shadow:0 -10px 40px #11091c70}
+#personCard::backdrop{background:#0c06178c}
+#personCard header{display:flex;justify-content:space-between;align-items:center}
+#personCard header button{min-width:44px;min-height:44px}
+#personProfile{display:grid;justify-items:center;gap:9px;padding:0 8px 14px;text-align:center;text-decoration:none;overflow-wrap:anywhere}
+#personProfile .avatar{width:76px;height:76px;border:2px solid #d6b2fb;font-size:24px}
+#personProfileName{font-size:20px}
+#personProfile .voiceIdentity{flex-direction:row;flex-wrap:wrap}
+#personCard .actions{justify-content:center}
+#personGift{background:#7350b5;border-color:#ad89ec}
 #personMessageForm{display:flex;gap:5px;margin-top:8px}#personMessageText{flex:1;min-width:0;padding:6px;border-radius:8px}
 #chatForm[hidden],#voiceInvisible[hidden],#personBan[hidden]{display:none}
 #personBan{background:#831d39;color:#fff;border-color:#f47390}
@@ -248,7 +255,11 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 #restoreRoom img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
 #leaveRoomDialog button{min-height:44px}
 body.in-room .seats{grid-template-columns:repeat(var(--seat-columns, 6),minmax(0,1fr));gap:10px clamp(3px,1vw,9px);padding:4px}
-.seats .seat{min-height:70px}
+body.in-room .seats{grid-auto-rows:84px}
+.seats .seat{min-height:0;min-width:0}
+.seats .chair{flex:none}
+.seats .voiceIdentity{flex-direction:column;flex-wrap:nowrap}
+.seats .voiceIdentity > :not(.seat-name,.voiceLevel),.seats .seat-role{display:none}
 .seat .chair{width:min(49px,100%);height:auto;aspect-ratio:1;border-radius:50%;background:#251b35b8;border:1px solid #9e83bf70}
 .seat .chair::before,.seat .chair::after{content:none}
 .seat .chair-mark{display:grid;place-items:center;align-self:center;margin:0;color:#dec7fb}
@@ -401,10 +412,10 @@ body.in-room .seats{grid-template-columns:repeat(var(--seat-columns, 6),minmax(0
 <p>Sakla seçeneği ana sayfayı açar ve ses bağlantısını açık tutar.</p>
 <div class="actions"><button id="hideRoom" type="button">Sakla</button><button id="confirmLeaveRoom" type="button">Çık</button><button id="cancelLeaveRoom" type="button">İptal</button></div>
 </dialog>
-<dialog id="personCard">
-<header><strong>Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
+<dialog id="personCard" aria-labelledby="personCardTitle">
+<header><strong id="personCardTitle">Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
 <a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
-<div class="actions"><button id="personMessage" type="button">Özel mesaj</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<div class="actions"><button id="personGift" type="button">Hediye gönder</button><button id="personMessage" type="button">Özel mesaj</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
 <form id="personMessageForm" hidden><input id="personMessageText" placeholder="Özel mesaj yaz…" aria-label="Özel mesaj" maxlength="2000" required><button type="submit">Gönder</button></form>
 <p id="personFeedback" role="status"></p>
 </dialog>

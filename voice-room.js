@@ -229,13 +229,16 @@ function render(room) {
     paintReactionTargets(host,others);
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
     if (host) assigned.set(seatState.hostSeat || 1, host);
-    el('seats').replaceChildren(...Array.from({ length: seatLimit }, (_, index) => {
+    const grid = el('seats');
+    const scrollTop = grid.scrollTop;
+    grid.replaceChildren(...Array.from({ length: seatLimit }, (_, index) => {
       const number = index + 1;
       const reserved = number === 1;
       return seatNode(assigned.get(number), number,
         reserved ? !permanent && (owner || admin) : canManage,
         reserved ? !permanent && owner : true, host);
     }));
+    grid.scrollTop = scrollTop;
     const lockTools = el('seatActions');
     lockTools.replaceChildren();
     if (selectedSeat && !assigned.has(selectedSeat)) {
@@ -320,7 +323,6 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const name = participant ? displayName(participant) : number === 1 ? (isFeedback(connection)?'Yönetim’e ayrıldı':'Sahibe ayrıldı') : locked ? 'Kilitli' : isFeedback(connection)?'Misafir':'Boş';
   const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
   let chair;
-  const own = participant?.identity === String(user.id);
   const maySit = !connection.invisible && !participant && (isFeedback(connection) ? number>1 && !isOwner(connection) && canUse && !locked : isOwner(connection) || (canUse && !locked));
   if (participant || (!participant && (canManage || maySit))) {
     chair = document.createElement('button');
@@ -331,7 +333,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
     chair.setAttribute('aria-expanded', String(selected));
     if (selected) row.setAttribute('aria-current','true');
     chair.onclick = event => {
-      if (participant && !own) openPerson(participant,canManage,true);
+      if (participant) openPerson(participant,canManage,true);
       else tapChair(connection, number, participant, maySit, event.detail === 0);
     };
   } else {
@@ -381,18 +383,29 @@ async function openPerson(participant,canManage,hasSeat=false) {
   const profile=el('personProfile');
   profile.href='/#profil/'+encodeURIComponent(id);
   const name=document.createElement('strong');
+  name.id='personProfileName';
   name.textContent=displayName(participant);
-  nameBadges(name,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
-  name.append(document.createElement('br'),window.memberPresence.badge(id,()=>card.open));
-  profile.replaceChildren(avatar(id,displayName(participant)),name);
+  const badges=document.createElement('span');
+  badges.className='voiceIdentity';
+  nameBadges(badges,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
+  profile.replaceChildren(avatar(id,name.textContent),name,badges,window.memberPresence.badge(id,()=>card.open));
   const feedback=el('personFeedback');
   feedback.textContent='';
   el('personMessageForm').hidden=true;
   el('personMessageForm').reset();
   const block=el('personBlock');
+  const own=id===String(user.id);
+  block.hidden=own;
   block.disabled=true;
   block.textContent='Engelle';
+  el('personMessage').hidden=own;
   el('personMessage').disabled=false;
+  const gift=el('personGift');
+  gift.hidden=own || connection.invisible;
+  gift.onclick=()=>{
+    card.close();
+    openGifts(id);
+  };
   const ban=el('personBan');
   ban.hidden=user.role!=='admin'||isAdminParticipant(participant)||id===user.id;
   ban.disabled=false;
@@ -404,12 +417,13 @@ async function openPerson(participant,canManage,hasSeat=false) {
     finally{ban.disabled=false}
   };
   const moderate=el('personModerate');
-  moderate.hidden=!canManage||!hasSeat;
+  moderate.hidden=!hasSeat||(!own&&!canManage);
   moderate.onclick=()=>{
     card.close();
     tapChair(connection,0,participant,false,true);
   };
   if (!card.open) card.showModal();
+  if (own) return;
   try {
     const state=await api('/member-social/block-status',{target:id});
     if(card.peer!==peer||!card.open)return;
@@ -698,7 +712,7 @@ const voiceGiftTopup=window.setupGiftTopup({
     finally{submit.disabled=false}
   },
 });
-async function openGifts() {
+async function openGifts(recipient) {
   const room=connection;
   if(!room||room.invisible||giftBusy)return;
   const dialog=el('giftDialog');
@@ -706,6 +720,10 @@ async function openGifts() {
   const choices=el('giftChoices');
   error.textContent='';
   choices.replaceChildren();
+  if (typeof recipient === 'string') {
+    giftRecipients.clear();
+    giftRecipients.add(recipient);
+  }
   paintGiftRecipients(room);
   el('giftBalance').textContent='Bakiye yükleniyor…';
   if(!dialog.open)dialog.showModal();
