@@ -17,6 +17,13 @@ const publicCode=/^\d{1,12}$/;
 const origin='https://mobilya-pazari-v2.onrender.com';
 const guildId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
+function quotaRanking(db, limit=null) {
+  return db.query(`SELECT g.id,g.name,g.emblem,g.public_id,g.photo IS NOT NULL AS has_photo,
+    COALESCE(sum(q.points),0) AS points FROM broadcaster_guilds g
+    LEFT JOIN broadcaster_quota q ON q.guild_id=g.id AND ${inPeriod('q.quota_day',current)}
+    GROUP BY g.id ORDER BY points DESC,g.name,g.public_id LIMIT $1`,[limit]);
+}
+
 async function quotaMembers(db,id,dates) {
   const result=await db.query(`WITH participants AS (
     SELECT user_id FROM broadcaster_guild_members WHERE guild_id=$1
@@ -49,12 +56,28 @@ async function memberRoleBadges(db,id) {
 }
 
 function createBroadcasters({db,account,body,initialize}) {
-  return async function handle(req,reply) {
+  return async function handle(req,reply,res) {
     const user=await account(req);
     if(!user)return reply(401,{error:'Yayıncı paneli için giriş yap.'});
     await initialize();
     if(req.method==='GET') {
       const params=new URL(req.url||'/broadcaster',origin).searchParams;
+      if (params.get('ranking')==='1') {
+        const [ranking,dates]=await Promise.all([
+          quotaRanking(db),
+          db.query(`SELECT (${current.start})::text AS start,((${current.end})-1)::text AS end`),
+        ]);
+        return reply(200,{ranking:ranking.rows.map(({name,emblem,public_id,has_photo,points})=>
+          ({name,emblem,public_id,has_photo,points})),period:dates.rows[0]});
+      }
+      const photo=params.get('photo');
+      if (photo!==null) {
+        if(!publicCode.test(photo))return reply(400,{error:'Geçersiz ajans ID’si.'});
+        const {rows:[agency]}=await db.query('SELECT photo FROM broadcaster_guilds WHERE public_id=$1 AND photo IS NOT NULL',[photo]);
+        if(!agency)return reply(404,{error:'Ajans resmi bulunamadı.'});
+        res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=60'});
+        return res.end(agency.photo);
+      }
       const code=params.get('guild');
       const admin=user.role==='admin';
       const badgeMember=params.get('badgeMember');
@@ -79,12 +102,10 @@ function createBroadcasters({db,account,body,initialize}) {
       const [score,membership,invites,ranking]=await Promise.all([
         db.query(`SELECT COALESCE(sum(points),0) AS points,(${current.start})::text AS start,
           ((${current.end})-1)::text AS end FROM broadcaster_quota WHERE recipient=$1 AND ${inPeriod('quota_day',current)}`,[user.id]),
-        db.query(`SELECT g.* FROM broadcaster_guild_members m JOIN broadcaster_guilds g ON g.id=m.guild_id WHERE m.user_id=$1`,[user.id]),
+        db.query(`SELECT g.id,g.public_id,g.name,g.emblem,g.owner_id,g.management,g.photo IS NOT NULL AS has_photo FROM broadcaster_guild_members m JOIN broadcaster_guilds g ON g.id=m.guild_id WHERE m.user_id=$1`,[user.id]),
         db.query(`SELECT g.id,g.name,g.emblem,g.public_id FROM broadcaster_guild_invites i
           JOIN broadcaster_guilds g ON g.id=i.guild_id WHERE i.user_id=$1 ORDER BY g.name LIMIT 50`,[user.id]),
-        db.query(`SELECT g.id,g.name,g.emblem,g.public_id,COALESCE(sum(q.points),0) AS points FROM broadcaster_guilds g
-          LEFT JOIN broadcaster_quota q ON q.guild_id=g.id AND ${inPeriod('q.quota_day',current)}
-          GROUP BY g.id ORDER BY points DESC,g.name LIMIT 30`),
+        quotaRanking(db,30),
       ]);
       const directory=admin?(await db.query('SELECT public_id,name,management FROM broadcaster_guilds ORDER BY name,public_id')).rows:[];
       const guild=membership.rows[0];
@@ -117,11 +138,26 @@ function createBroadcasters({db,account,body,initialize}) {
           AND EXISTS(SELECT 1 FROM broadcaster_guild_members m WHERE m.user_id=e.user_id AND m.guild_id=e.guild_id)
           ORDER BY e.requested_at`) : {rows:[]},
       ]);
-      return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild,management:guild.management}:null,
+      return reply(200,{...score.rows[0],goal:periodGoal,admin,directory,guild:guild?{id:guild.id,public_id:guild.public_id,name:guild.name,emblem:guild.emblem,owner:ownsGuild,management:guild.management,has_photo:guild.has_photo}:null,
         exit:exit.rows[0],ownerExits:ownerExits.rows,adminExits:adminExits.rows,registration:registration.rows[0],application:application.rows[0],applications:applications.rows,style:style.rows[0],members,requests,invites:guild?[]:invites.rows,ranking:ranking.rows});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return reply(403,{error:'İşleme izin verilmiyor.'});
     const b=await body(req)||{};
+    if(b.action==='agency-photo'){
+      const code=String(b.code||'').trim();
+      if(!publicCode.test(code))return reply(400,{error:'Geçersiz ajans ID’si.'});
+      let photo=null;
+      if(b.photo!==null) {
+        if(typeof b.photo!=='string'||b.photo.length>120000||!/^data:image\/jpeg;base64,[a-z0-9+/]+={0,2}$/i.test(b.photo))
+          return reply(400,{error:'Geçerli bir ajans resmi seç.'});
+        photo=Buffer.from(b.photo.slice(23),'base64');
+        if(photo.length<4||photo[0]!==255||photo[1]!==216||photo.at(-2)!==255||photo.at(-1)!==217)
+          return reply(400,{error:'Geçerli bir ajans resmi seç.'});
+      }
+      const result=await db.query('UPDATE broadcaster_guilds SET photo=$1 WHERE public_id=$2 AND (owner_id=$3 OR $4)',
+        [photo,code,user.id,user.role==='admin']);
+      return result.rowCount?reply(200,{ok:true}):reply(403,{error:'Ajans resmini değiştirme yetkin yok.'});
+    }
     if(b.action==='role-badge'){
       if(user.role!=='admin')return reply(403,{error:'Rozetleri yalnızca Yönetim verebilir veya geri alabilir.'});
       const publicId=String(b.publicId||'').trim();

@@ -312,6 +312,20 @@ body.in-room .seats{grid-auto-rows:84px}
 #roomFollowControls[hidden],#roomPush[hidden]{display:none}
 #roomFollowControls button{min-height:38px;padding:5px 9px;font-size:12px}
 #roomEventName{max-width:100%;padding:7px 9px}
+#agencyRankingOpen{display:block;width:100%;text-align:left;margin:10px 0 14px;padding:12px;color:#fff3df;background:linear-gradient(140deg,#3a2151,#25172f 58%,#4c3427);border:1px solid #a28055;border-radius:16px}
+.agencyRankingHeading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#agencyPodium{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;font-size:12px}
+.agencyRankEntry{display:flex;align-items:center;gap:7px;min-width:0}
+#agencyPodium .agencyRankEntry{flex:1 1 105px;background:#10091d80;padding:6px;border-radius:9px}
+.agencyRankEntry strong,.agencyRankEntry small{display:block;overflow-wrap:anywhere}
+.agencyRankEntry small{color:#efcb91;font-weight:650;font-variant-numeric:tabular-nums}
+.agencyRankNumber{color:#ffe0a5;font-weight:bold;min-width:1ch}
+.agencyRankArt{position:relative;display:grid;place-items:center;width:32px;height:32px;flex:none;overflow:hidden;background:#482e56;border:1px solid #c69c59;border-radius:9px;font-size:17px}
+.agencyRankArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#agencyRankingDialog{width:min(92vw,460px);max-height:80dvh;overflow:auto;background:#231730;color:var(--ink);border:1px solid #9e744a;border-radius:18px;padding:15px;overscroll-behavior:contain}
+#agencyRankingDialog::backdrop{background:#10081cba}
+#agencyRankingPeriod{margin:8px 0;color:#efcb91}
+#agencyStandings .agencyRankEntry{padding:8px 4px;border-bottom:1px solid var(--border)}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
@@ -321,6 +335,7 @@ body.in-room .seats{grid-auto-rows:84px}
 <script defer src="/pull-refresh.js"></script>
 <script defer src="/voice-room.js"></script>
 <script defer src="/room-games-client.js"></script>
+<script defer src="/agency-ranking-client.js"></script>
 </head>
 <body><main><button type="button" data-room-inbox hidden>Oda davetleri</button>
 <a href="/">← PartyGo ana sayfa</a>
@@ -329,6 +344,17 @@ body.in-room .seats{grid-auto-rows:84px}
 <button type="button" id="open" hidden>Odamı aç</button>
 <section id="directory" hidden>
 <h2>Açık odalar</h2>
+<button type="button" id="agencyRankingOpen" aria-haspopup="dialog" hidden>
+  <span class="agencyRankingHeading"><strong>🏆 En çok puan alan ajanslar</strong><span aria-label="Sıralamayı aç">›</span></span>
+  <span id="agencyPodium"></span>
+</button>
+<dialog id="agencyRankingDialog" aria-labelledby="agencyRankingTitle">
+  <div class="agencyRankingHeading"><h2 id="agencyRankingTitle">Ajans sıralaması</h2>
+    <form method="dialog"><button aria-label="Sıralamayı kapat">✕</button></form>
+  </div>
+  <p id="agencyRankingPeriod" role="status"></p>
+  <ol id="agencyStandings"></ol>
+</dialog>
 <ul id="rooms"></ul>
 </section>
 <div id="minimizedRoom" hidden>

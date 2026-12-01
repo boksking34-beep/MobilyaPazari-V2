@@ -86,7 +86,7 @@ async function liveSignal(req,url,reply){const u=await account(req);if(u?.role!=
 const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { createLiveGifts } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
-const liveGiftScripts = Object.fromEntries(['gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
+const liveGiftScripts = Object.fromEntries(['gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','agency-ranking-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
 const paymentAdminPage = fs.readFileSync(path.join(__dirname,'payment-admin.html'));
 const giftVideoPaths = new Map(Object.keys(require('./gift-wallet').gifts)
@@ -225,7 +225,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     return reply(503,{error:'Aile grubu geçici olarak açılamadı.'});
   }
 }if(url==='/broadcaster'){
-  try{return await broadcasters(req,reply)}
+  try{return await broadcasters(req,reply,res)}
   catch(error){
     if(error.constraint==='broadcaster_guild_registration_pkey')return reply(409,{error:'Yayıncı yalnızca ilk kayıt olduğu ajansya üye olabilir.'});
     if(error.code==='23505')return reply(409,{error:'Bu ajans adı kullanılıyor veya zaten bir ajansdasın.'});

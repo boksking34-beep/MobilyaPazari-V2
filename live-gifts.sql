@@ -122,6 +122,7 @@ CREATE OR REPLACE TRIGGER broadcaster_guild_registration_guard
 BEFORE INSERT OR UPDATE ON broadcaster_guild_members
 FOR EACH ROW EXECUTE FUNCTION enforce_broadcaster_guild_registration();
 
+ALTER TABLE broadcaster_guilds ADD COLUMN IF NOT EXISTS photo bytea;
 ALTER TABLE broadcaster_guilds ADD COLUMN IF NOT EXISTS management boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS broadcaster_management_guild_idx
   ON broadcaster_guilds(management) WHERE management;
