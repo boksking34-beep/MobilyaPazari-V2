@@ -2,7 +2,7 @@
   const consolePanel = el('roomGameConsole');
   const toggle = el('roomGamesOpen');
   const menu = el('roomGamesMenu');
-  const gameNames = {ludo:'Ludo',carrom:'Carrom'};
+  const gameNames = {ludo:'Ludo',carrom:'Carrom',penalty:'Penaltı Düellosu',racing:'Pist Düellosu'};
   const board = el('roomGamesBoard');
   const ctx = board.getContext('2d');
   const actions = el('roomGameActions');
@@ -104,10 +104,33 @@
     actions.append(item);
   }
 
+  function renderDuel(summary, player, yourTurn) {
+    const score = game.players.map(p => p.name + ' ' + p.score).join(' / ');
+    if (game.winner) {
+      status.textContent = summary + ' · ' + score;
+      return;
+    }
+    if (game.kind === 'penalty') {
+      const lastPlay = game.lastPlay ? (game.lastPlay.goal ? 'Gol!' : 'Kurtarış!') + ' · ' : '';
+      status.textContent = lastPlay + summary + ' · ' + score + ' · ' + (game.defending ? 'Kurtarış' : 'Penaltı') + ' ' + (game.round + 1) + '/10';
+      if (yourTurn) ['Sol','Orta','Sağ'].forEach((label, lane) =>
+        add(label, game.defending ? 'save' : 'kick', {lane}));
+      return;
+    }
+    const straight = game.course[game.round] === 'straight';
+    status.textContent = summary + ' · ' + score + ' · Etap ' + (game.round + 1) + '/' + game.course.length +
+      (straight ? ' · Düzlük' : ' · Viraj') + (yourTurn ? ' · Enerji ' + player.fuel + '/2' : '');
+    if (yourTurn) {
+      add('Dengeli sürüş +' + (straight ? 4 : 5), 'drive', {driving:'steady'});
+      if (player.fuel) add('Hızlan +' + (straight ? 9 : 2), 'drive', {driving:'boost'});
+      add('Enerji topla +' + (straight ? 2 : 3), 'drive', {driving:'recharge'});
+    }
+  }
+
   function render() {
     actions.replaceChildren();
     aim.hidden=true;
-    board.hidden=!game || game.kind!==selectedKind;
+    board.hidden=!game || game.kind!==selectedKind || !['ludo','carrom'].includes(game.kind);
     el('roomGameTitle').textContent=gameNames[selectedKind];
     if (animation!==null) cancelAnimationFrame(animation);
     animation=null;
@@ -134,7 +157,7 @@
         (isOwner(room)?'Hazırsanız Oyunu başlat’a dokun.':'Oda sahibinin oyunu başlatması bekleniyor.');
       status.textContent=game.players.length+'/'+capacity+' oyuncu'+(names?' · '+names:'')+' — '+waiting;
       if (game.kind==='ludo') drawLudo();
-      else drawCarrom();
+      else if (game.kind==='carrom') drawCarrom();
       if (index<0 && game.players.length<capacity) add('Masaya katıl','join');
       if (index>=0) add('Masadan ayrıl','leave');
       if (isOwner(room) && game.players.length>=2) add('Oyunu başlat','start');
@@ -154,7 +177,7 @@
           if ((step===-1&&game.die===6)||(step>=0&&step+game.die<=57)) add((token+1)+'. taşı oynat','move',{token});
         });
       }
-    } else {
+    } else if (game.kind==='carrom') {
       status.textContent=summary+' · '+game.players.map(p=>p.name+' '+p.score).join(' / ');
       const showTurn=()=>{
         aim.hidden=!yourTurn;
@@ -172,7 +195,7 @@
         animation=requestAnimationFrame(animate);
       };
       animation=requestAnimationFrame(animate);
-    }
+    } else renderDuel(summary, player, yourTurn);
   }
 
   async function request(gameAction,extra) {
@@ -223,8 +246,9 @@
     el('roomGamesClose').focus();
     request('read');
   }
-  el('roomChooseLudo').onclick=()=>selectGame('ludo');
-  el('roomChooseCarrom').onclick=()=>selectGame('carrom');
+  for (const tile of menu.querySelectorAll('[data-room-game]')) {
+    tile.onclick=()=>selectGame(tile.dataset.roomGame);
+  }
   function collapse() {
     consolePanel.hidden=true;
     showMenu(false);

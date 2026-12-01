@@ -18,7 +18,6 @@ ul,ol{padding:0;margin:0;list-style:none}.actions{display:flex;gap:7px;flex-wrap
 .stage{padding:15px 10px 10px;background:linear-gradient(180deg,#150b20ba 0%,#1b0d2cab 47%,#190e25e8 88%,#1a1124),url('/voice-lounge.webp') center 43%/cover,#322047}
 .stageHeading{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px}
 #roomName{font-size:clamp(16px,4.4vw,22px);overflow-wrap:anywhere}#seatCount{color:#fff5ff;background:#301d41da;border:1px solid #e0beff4d;border-radius:99px;padding:4px 8px;white-space:nowrap;font-size:12px;font-weight:700}
-#hostSeat{min-height:84px;display:flex;justify-content:center;margin:0 auto 3px}
 .seats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px 3px;max-width:475px;margin:auto}
 .seats[data-scrollable]{max-height: min(40dvh, 340px);overflow-y:auto;padding:4px;scrollbar-width:thin}
 #roomSeatLimitSetting{padding:7px 3px}
@@ -247,7 +246,31 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 #minimizedHome{display:block;width:100%;height:100%;border:0}
 #restoreRoom{position:absolute;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:56px;height:56px;border:2px solid #e4c6ff;border-radius:50%;padding:0;overflow:hidden;background:#352246;box-shadow:0 3px 12px #0009}
 #restoreRoom img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
-#leaveRoomDialog button{min-height:44px}</style><link rel="stylesheet" href="/level-tiers.css">
+#leaveRoomDialog button{min-height:44px}
+body.in-room .seats{grid-template-columns:repeat(var(--seat-columns, 6),minmax(0,1fr));gap:10px clamp(3px,1vw,9px);padding:4px}
+.seats .seat{min-height:70px}
+.seat .chair{width:min(49px,100%);height:auto;aspect-ratio:1;border-radius:50%;background:#251b35b8;border:1px solid #9e83bf70}
+.seat .chair::before,.seat .chair::after{content:none}
+.seat .chair-mark{display:grid;place-items:center;align-self:center;margin:0;color:#dec7fb}
+.chair-mark svg,.seat-mic svg{width:19px;height:19px}
+.seat-locked .chair-mark{color:#f4b4c9}
+.seat[data-member] .chair{border:0;background:none}
+.seat .chair .avatar{align-self:center;margin:0;width:83%;height:83%;border:0}
+.seat[data-member] .chair::before{content:"";inset:0;border-radius:50%;border:0;background:conic-gradient(from 25deg,#4a2765,#8c62c2,#f2dbff,#543377,#a675ce,#e5beff,#4a2765);box-shadow:none}
+.seat[data-frame="silver"] .chair::before{background:conic-gradient(#ebf6ff,#596a88,#f8ffff,#8192bf,#ebf6ff)}
+.seat[data-frame="blue"] .chair::before{background:conic-gradient(#c0fbff,#227697,#b9e3ff,#3d63be,#c0fbff)}
+.seat[data-frame="gold"] .chair::before{background:conic-gradient(#fff3a5,#986227,#ffe988,#cc8241,#fff3a5);box-shadow:0 0 7px #e6a94c70}
+.seat.speaking .chair{outline:2px solid #80edbe;outline-offset:1px}
+.seat .seat-mic{display:grid;place-items:center;position:absolute;bottom:-1px;right:-2px;width:18px;height:18px;border:1px solid #bda4d2;border-radius:50%;color:#eee2ff;background:#261c37}
+.seat .seat-mic[hidden]{display:none}
+.seat .seat-mic svg{width:12px;height:12px}
+.seat .voiceIdentity{flex-direction:column;flex-wrap:nowrap}
+.seat .voiceLevel,.seat .voiceAdminBadge{margin-inline-start:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#roomGamesMenu{position:fixed;top:auto;right:0;bottom:0;left:0;z-index:20;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:16px 16px max(16px,env(safe-area-inset-bottom));max-width:540px;margin-inline:auto;border-radius:22px 22px 0 0;background:#241633}
+#roomGamesMenu h3{grid-column:1/-1;margin:0;font-size:17px}
+#roomGamesMenu button{display:grid;justify-items:center;gap:5px;text-align:center;padding:12px 6px;background:#3a2851}
+#roomGamesMenu button span{font-size:24px}
+</style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
 <script defer src="/gift-topup-client.js"></script>
@@ -274,8 +297,11 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <div class="stageHeading"><button class="roomInviteToggle" type="button" data-room-invitations aria-label="Davetler" aria-haspopup="dialog" hidden>✉</button><img id="roomAvatar" alt="" hidden><h2 id="roomName"></h2><span id="seatCount" aria-label="Dolu mikrofon koltukları">0/20</span>
 <button id="roomGamesOpen" type="button" aria-label="Oda oyunları" aria-controls="roomGamesMenu" aria-expanded="false">🎮</button>
 <div id="roomGamesMenu" aria-label="Oyun seçenekleri" hidden>
-<button id="roomChooseLudo" type="button">Ludo</button>
-<button id="roomChooseCarrom" type="button">Carrom</button>
+<h3>Oyun Merkezi</h3>
+<button type="button" data-room-game="ludo"><span aria-hidden="true">🎲</span>Ludo</button>
+<button type="button" data-room-game="carrom"><span aria-hidden="true">🎯</span>Carrom</button>
+<button type="button" data-room-game="penalty"><span aria-hidden="true">⚽</span>Penaltı Düellosu</button>
+<button type="button" data-room-game="racing"><span aria-hidden="true">🏁</span>Pist Düellosu</button>
 </div>
 <details id="roomMenu"><summary aria-label="Oda menüsü">☰</summary><div class="roomMenuPanel"><button id="voiceInvisible" type="button" aria-pressed="false" hidden>Görünmez modu aç</button>
 <details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="menuContent"><ul id="listeners"></ul></div></details>
@@ -331,7 +357,6 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 <p id="adminEntry" role="status" hidden></p>
 <p id="seatInvite" class="actions" hidden><span>Oda sahibi seni mikrofona davet etti.</span><button id="acceptInvite">Kabul et</button><button id="declineInvite">Reddet</button></p>
 <img id="feedbackCover" alt="Yönetim Feedback" hidden>
-<ol id="hostSeat" aria-label="Oda sahibi koltuğu"></ol>
 <ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
 </div>
 <div class="room-tools">

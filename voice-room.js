@@ -212,6 +212,7 @@ function render(room) {
   el('roomSeatLimitSetting').hidden = !owner || permanent || room.invisible || seatState.seatLimit == null;
   if (!el('roomSeatLimit').disabled) el('roomSeatLimit').value = String(seatLimit);
   el('seatCount').textContent = seats.length + '/' + seatLimit;
+  el('seats').style.setProperty('--seat-columns', seatLimit <= 4 ? seatLimit : seatLimit === 8 ? 4 : seatLimit === 20 ? 5 : 6);
   el('seats').toggleAttribute('data-scrollable', seatLimit === 50);
   if (selectedSeat > seatLimit) selectedSeat = null;
   el('listenerCount').textContent = 'Dinleyiciler · ' + listeners.length;
@@ -221,17 +222,19 @@ function render(room) {
   const key = JSON.stringify([permanent, owner, admin,room.invisible, canSpeak, requested, selectedMember, selectedSeat, local.isMicrophoneEnabled,
     seatLimit, seatState.seats, seatState.lockedSeats, seatState.hostSeat,
     [host, ...others, ...listeners].map(participant => participant &&
-      [participant.identity, participant.name, participant.permissions?.canPublish, isAdminParticipant(participant), participantLevel(participant)])]);
+      [participant.identity, participant.name, participant.permissions?.canPublish, participant.metadata])]);
   if (key !== rosterKey) {
     rosterKey = key;
     if(el('giftDialog').open)paintGiftRecipients(room);
     paintReactionTargets(host,others);
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
     if (host) assigned.set(seatState.hostSeat || 1, host);
-    el('hostSeat').replaceChildren(seatNode(assigned.get(1), 1, !permanent && (owner || admin), !permanent && owner, host));
-    el('seats').replaceChildren(...Array.from({ length: seatLimit - 1 }, (_, index) => {
-      const number = index+2;
-      return seatNode(assigned.get(number), number, canManage, true, host);
+    el('seats').replaceChildren(...Array.from({ length: seatLimit }, (_, index) => {
+      const number = index + 1;
+      const reserved = number === 1;
+      return seatNode(assigned.get(number), number,
+        reserved ? !permanent && (owner || admin) : canManage,
+        reserved ? !permanent && owner : true, host);
     }));
     const lockTools = el('seatActions');
     lockTools.replaceChildren();
@@ -295,7 +298,16 @@ function render(room) {
   const speakers = new Set(participants.filter(participant => participant.isSpeaking).map(participant => participant.identity));
   for (const node of el('room').querySelectorAll('.seat[data-member]')) {
     node.classList.toggle('speaking', speakers.has(node.dataset.member));
+    const participant = seats.find(member => member.identity === node.dataset.member);
+    const mic = node.querySelector('.seat-mic');
+    mic.hidden = Boolean(participant?.isMicrophoneEnabled);
+    const chair = node.querySelector('.chair');
+    chair.setAttribute('aria-label', chair.dataset.label + (mic.hidden ? ', mikrofon açık' : ', mikrofon kapalı'));
   }
+}
+
+function seatIcon(path) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 }
 
 function seatNode(participant, number, canManage, canUse, owner) {
@@ -313,7 +325,8 @@ function seatNode(participant, number, canManage, canUse, owner) {
   if (participant || (!participant && (canManage || maySit))) {
     chair = document.createElement('button');
     chair.type = 'button';
-    chair.setAttribute('aria-label', number + '. koltuk · ' + name);
+    chair.dataset.label = number + '. koltuk · ' + name;
+    chair.setAttribute('aria-label', chair.dataset.label);
     const selected = participant ? selectedMember === participant.identity : number === selectedSeat;
     chair.setAttribute('aria-expanded', String(selected));
     if (selected) row.setAttribute('aria-current','true');
@@ -329,11 +342,22 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const mark = document.createElement('span');
   mark.className = 'chair-mark';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = locked || (number===1 && isFeedback(connection)) ? '🔒' : '+';
-  chair.append(participant ? avatar(participant.identity, name) : mark);
+  mark.innerHTML = locked || (number === 1 && !participant)
+    ? seatIcon('M6 11h12v9H6z M9 11V7a3 3 0 0 1 6 0v4')
+    : seatIcon('M6 12V8a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v4 M6 11a2 2 0 0 0-2 2v4h16v-4a2 2 0 0 0-4 0v1H8v-1a2 2 0 0 0-2-2 M7 17v2m10-2v2');
+  if (participant) {
+    const level = participantLevel(participant);
+    row.dataset.frame = host || isAdminParticipant(participant) || level >= 60 ? 'gold'
+      : level >= 30 ? 'blue' : level >= 10 ? 'silver' : 'violet';
+    const mic = document.createElement('span');
+    mic.className = 'seat-mic';
+    mic.setAttribute('aria-hidden', 'true');
+    mic.innerHTML = seatIcon('M9 9V6a3 3 0 0 1 6 0v5 M6 10v2a6 6 0 0 0 10 4m2-5v1l-.2 1 M12 18v3 M3 3l18 18');
+    chair.append(avatar(participant.identity, name), mic);
+  } else chair.append(mark);
   const caption = document.createElement('span');
   caption.className = 'seat-name' + (isAdminParticipant(participant) ? ' gold-name' : '');
-  caption.textContent = participant ? name : number + ' · ' + name;
+  caption.textContent = participant ? name : String(number);
   caption.title = label;
   const identity = document.createElement('span');
   identity.className = 'voiceIdentity';

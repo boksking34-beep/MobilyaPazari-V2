@@ -117,9 +117,52 @@ function carromShot(game, { position, angle, power }) {
   return true;
 }
 
+const raceCourse = ['straight', 'curve', 'straight', 'curve', 'straight', 'curve'];
+
+function finishDuelRound(game, totalRounds) {
+  game.round++;
+  if (game.round < totalRounds) return;
+  const [a, b] = game.players;
+  game.winner = a.score === b.score ? {draw:true} : {name:a.score > b.score ? a.name : b.name};
+}
+
+function penaltyMove(game, action, lane, state) {
+  if (!Number.isInteger(lane) || lane < 0 || lane > 2) return false;
+  if (action === 'kick' && state.kick === undefined) {
+    state.kick = lane;
+    game.defending = true;
+  } else if (action === 'save' && state.kick !== undefined) {
+    const shooter = game.players[1 - game.turn];
+    const goal = state.kick !== lane;
+    if (goal) shooter.score++;
+    game.lastPlay = {lane:state.kick, save:lane, goal};
+    delete state.kick;
+    game.defending = false;
+    finishDuelRound(game, 10);
+    return true;
+  } else return false;
+  nextTurn(game);
+  return true;
+}
+
+function raceMove(game, action, driving) {
+  if (action !== 'drive' || !['steady','boost','recharge'].includes(driving)) return false;
+  const player = game.players[game.turn];
+  if (driving === 'boost' && !player.fuel) return false;
+  const straight = raceCourse[game.round] === 'straight';
+  const distances = {steady:straight ? 4 : 5, boost:straight ? 9 : 2, recharge:straight ? 2 : 3};
+  if (driving === 'boost') player.fuel--;
+  if (driving === 'recharge') player.fuel = Math.min(2, player.fuel + 1);
+  player.score += distances[driving];
+  if (game.turn === 1) finishDuelRound(game, raceCourse.length);
+  nextTurn(game);
+  return true;
+}
+
 function seatPlayer(game, participant) {
   const color = [0, 2, 1, 3].find(option => !game.players.some(player => player.color === option));
   game.players.push({id:participant.identity,name:participant.name||'Üye',color,score:0,tokens:[-1,-1,-1,-1]});
+  if (game.kind === 'racing') game.players.at(-1).fuel = 1;
 }
 
 function playRoomGame(roomState, participant, owner, online, data, reply) {
@@ -131,9 +174,12 @@ function playRoomGame(roomState, participant, owner, online, data, reply) {
     if (!owner) return reply(403,{error:'Bu işlemi oda sahibi yapabilir.'});
   }
   if (action === 'open') {
-    if (game || !['ludo','carrom'].includes(data.kind)) return reply(409,{error:'Önce mevcut oyunu kapat.'});
+    if (game || !['ludo','carrom','penalty','racing'].includes(data.kind)) return reply(409,{error:'Önce mevcut oyunu kapat.'});
     roomState.game={id:randomUUID(),kind:data.kind,players:[],turn:0,die:null,revision:0,started:false};
     seatPlayer(roomState.game,participant);
+    if (data.kind === 'penalty' || data.kind === 'racing') roomState.game.round = 0;
+    if (data.kind === 'racing') roomState.game.course = raceCourse;
+    if (data.kind === 'penalty') roomState.penalty = {};
     if (data.kind==='carrom') roomState.game.pieces=carromPieces();
     return reply(201,{game:roomState.game});
   }
@@ -141,6 +187,7 @@ function playRoomGame(roomState, participant, owner, online, data, reply) {
     return reply(409,{error:'Oyun güncellendi. Tekrar dene.'});
   if (action === 'reset') {
     delete roomState.game;
+    delete roomState.penalty;
     return reply(200,{game:null});
   }
   if (action === 'join') {
@@ -157,7 +204,12 @@ function playRoomGame(roomState, participant, owner, online, data, reply) {
   } else {
     if (!game.started || game.winner || game.players[game.turn].id!==id)
       return reply(409,{error:'Şu anda hamle yapamazsın.'});
-    const valid = game.kind==='ludo' ? ludoMove(game,action,data) : action==='shoot' && carromShot(game,data);
+    const valid = {
+      ludo: () => ludoMove(game, action, data),
+      carrom: () => action === 'shoot' && carromShot(game, data),
+      penalty: () => penaltyMove(game, action, data.lane, roomState.penalty),
+      racing: () => raceMove(game, action, data.driving)
+    }[game.kind]();
     if (!valid) return reply(400,{error:'Geçersiz hamle.'});
   }
   game.revision++;
