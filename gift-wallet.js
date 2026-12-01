@@ -6,6 +6,7 @@ async function transaction(db,fn){
  catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
 }
 async function submit(db,user,coins,reference,receipt){
+ if(process.env.GIFT_REAL_PAYMENTS_ENABLED!=='true')throw Error('Gerçek ödeme kapalı');
  if(!user||!packages.has(coins))throw Error('Geçersiz paket');
  reference=String(reference||'').trim().toUpperCase();
  if(!/^[A-Z0-9-]{4,100}$/.test(reference))throw Error('Geçersiz işlem numarası');
@@ -13,6 +14,7 @@ async function submit(db,user,coins,reference,receipt){
  return (await db.query('INSERT INTO gift_topups(id,user_id,coins,payment_reference,receipt) VALUES($1,$2,$3,$4,$5) RETURNING id,status,amount_kurus',[crypto.randomUUID(),user.id,coins,reference,receipt||null])).rows[0];
 }
 async function review(db,actor,id,approve){
+ if(process.env.GIFT_REAL_PAYMENTS_ENABLED!=='true')throw Error('Gerçek ödeme kapalı');
  if(actor?.role!=='admin')throw Error('Yetki yok');
  return transaction(db,async c=>{
  const r=(await c.query("UPDATE gift_topups SET status=$2,reviewed_at=now(),reviewed_by=$3 WHERE id=$1 AND status='pending' RETURNING user_id,coins,status",[id,approve?'approved':'rejected',actor.id])).rows[0];
@@ -26,6 +28,7 @@ async function review(db,actor,id,approve){
 }
 const gifts=Object.freeze({rose:5,heart:10,diamond:50,money:100,crown:250,rocket:500,lion:1000,car:2500,jet:5000});
 async function spend(db,user,gift){
+ if(user?.role!=='admin')throw Error('Hediye testi yalnızca yöneticiye açık');
  if(!user||!Object.hasOwn(gifts,gift))throw Error('Geçersiz hediye');
  return transaction(db,async c=>{
  const admin=user.role==='admin',cost=admin?0:gifts[gift];
