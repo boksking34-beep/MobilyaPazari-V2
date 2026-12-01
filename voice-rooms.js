@@ -1,3 +1,4 @@
+const { roomPublicId, feedbackRoomId } = require('./room-presence');
 const { playRoomGame } = require('./room-games');
 const { randomUUID, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
 const { promisify } = require('node:util');
@@ -48,7 +49,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
 
   async function settings(id) {
     await ensureSettings();
-    return (await db.query('SELECT background,password_hash,title,art_version,seat_limit,is_open,moderators,avatar IS NOT NULL AS has_avatar,cover IS NOT NULL AS has_cover FROM voice_room_settings WHERE owner_id=$1', [id])).rows[0]
+    return (await db.query('SELECT u.public_id,COALESCE(s.background,\'lounge\') AS background,s.password_hash,s.title,s.art_version,s.seat_limit,s.is_open,s.moderators,s.avatar IS NOT NULL AS has_avatar,s.cover IS NOT NULL AS has_cover FROM users u LEFT JOIN voice_room_settings s ON s.owner_id=u.id WHERE u.id=$1', [id])).rows[0]
       || { background:'lounge', password_hash:null };
   }
 
@@ -153,7 +154,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
   async function list(client) {
     const live = (await client.listRooms()).filter(room => roomPattern.test(room.name));
     await ensureSettings();
-    const {rows:openRooms} = await db.query(`SELECT s.owner_id, s.title, s.art_version,
+    const {rows:openRooms} = await db.query(`SELECT s.owner_id, u.public_id, s.title, s.art_version,
       s.password_hash IS NOT NULL AS locked, s.avatar IS NOT NULL AS has_avatar, s.cover IS NOT NULL AS has_cover,
       CASE WHEN u.role='admin' THEN 'ARAS' ELSE COALESCE(u.username,'uye'||u.public_id::text) END AS name
       FROM voice_room_settings s JOIN users u ON u.id=s.owner_id WHERE s.is_open AND NOT u.blocked`);
@@ -166,15 +167,15 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       const host = owner(name, participants);
       const ownerId = name.slice(6);
       const count = participants.filter(p=>!isMonitor(p)).length;
-      if (open) return {room:name,name:open.name,listeners:count,locked:open.locked,...appearance(open)};
+      if (open) return {room:name,id:roomPublicId('voice',open.public_id),name:open.name,listeners:count,locked:open.locked,...appearance(open)};
       if (!host || !await eligible(ownerId)) return null;
       const config = await settings(ownerId);
       if (config.is_open===false) return null;
       if (config.is_open==null) await setRoomOpen(ownerId,true,true);
-      return {room:name,name:isMonitor(host)?'Sesli oda':host.name,listeners:count,locked:Boolean(config.password_hash),...appearance(config)};
+      return {room:name,id:roomPublicId('voice',config.public_id),name:isMonitor(host)?'Sesli oda':host.name,listeners:count,locked:Boolean(config.password_hash),...appearance(config)};
     }));
     const participants = await client.listParticipants(feedbackRoom).catch(()=>[]);
-    const permanent = {room:feedbackRoom,name:feedbackTitle,listeners:participants.filter(p=>!isMonitor(p)).length,locked:false,permanent:true,...feedbackAppearance};
+    const permanent = {room:feedbackRoom,id:feedbackRoomId,name:feedbackTitle,listeners:participants.filter(p=>!isMonitor(p)).length,locked:false,permanent:true,...feedbackAppearance};
     return [permanent,...results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])];
   }
 
@@ -371,6 +372,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
         chat: state.chat,
+        roomId:permanent ? feedbackRoomId : roomPublicId('voice',config.public_id),
         appearance:permanent ? feedbackAppearance : appearance(config),
         perks,
         hostSeat: state.hostSeat, seatLimit: state.seatLimit,
@@ -600,7 +602,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
     return reply(200, { ok: true });
   }
 
-  return { handle };
+  return { handle, ensureSettings };
 }
 
 module.exports = { createVoiceRooms, feedbackRoom };

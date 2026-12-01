@@ -293,6 +293,8 @@ function render(room) {
   const canSpeak = !room.invisible && (owner || hasRoomMic(local));
   const profile = seatState.appearance || {};
   el('roomName').textContent = permanent ? 'Yönetim Feedback' : profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
+  el('voiceRoomId').textContent = seatState.roomId ? 'Oda ID · '+seatState.roomId : '';
+  el('voiceRoomId').hidden = !seatState.roomId;
   renderAppearance(room, profile);
   el('mic').hidden = !canSpeak;
   paintAudioControls(room);
@@ -515,6 +517,7 @@ async function openPerson(participant,canManage,hasSeat=false) {
     icon.title=label;
     name.append(icon);
   }).catch(()=>{});
+  el('personCurrentRoom').replaceChildren(window.memberPresence.roomLink(id,()=>card.open));
   const feedback=el('personFeedback');
   feedback.textContent='';
   el('personMessageForm').hidden=true;
@@ -1560,7 +1563,7 @@ async function refresh() {
         const name=document.createElement('strong');
         name.textContent=(row.locked?'🔒 ':'')+title;
         const detail=document.createElement('small');
-        detail.textContent=row.listeners+' kişi'+(row.permanent?' · Sürekli açık':'');
+        detail.textContent=(row.id ? row.id+' · ' : '')+row.listeners+' kişi'+(row.permanent?' · Sürekli açık':'');
         enter.append(cover,name,detail);
         card.append(enter);
         return card;
