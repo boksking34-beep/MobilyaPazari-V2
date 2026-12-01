@@ -503,15 +503,17 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       }
       const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, roles:await rolesFor(user.id), text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
       state.chat.push(event);
+      let supportReply;
       if (permanent && !hidden && !reaction) {
         const answer = supportAnswer(text);
         if (answer) {
-          const spoken = data.spoken === true && hasMic(self) && /^@Destek\b/i.test(text);
-          state.chat.push(spoken ? {...answer,spoken:true,at:Date.now()} : answer);
+          const spoken = /^@Destek\b/i.test(text) && (data.spoken !== true || hasMic(self));
+          supportReply = spoken ? {...answer,spoken:true,at:Date.now()} : answer;
+          state.chat.push(supportReply);
         }
       }
       if (state.chat.length > 50) state.chat.splice(0,state.chat.length-50);
-      return reply(201, event);
+      return reply(201,supportReply ? {...event,supportReply} : event);
     }
     if (action === 'request') {
       if (hasMic(self)) return reply(409, { error: 'Zaten mikrofon koltuğundasın.' });

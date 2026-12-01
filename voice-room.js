@@ -440,7 +440,8 @@ function supportSeat() {
   name.textContent = 'PartyGo Destek';
   const label = document.createElement('span');
   label.className = 'seat-role';
-  label.textContent = '“Destek” diye seslen';
+  label.id = 'supportVoiceStatus';
+  label.textContent = connection?.supportVoiceStatus || '“Destek” diye seslen';
   row.append(chair,name,label);
   return row;
 }
@@ -750,13 +751,22 @@ let supportRecognition;
 let supportRecognitionRetry;
 let supportSpeaking = false;
 
+function supportVoiceStatus(room, message) {
+  if (connection !== room) return;
+  room.supportVoiceStatus = message;
+  const label = el('supportVoiceStatus');
+  if (label) label.textContent = message;
+}
+
 async function prepareSupportRecognition(room) {
   if (!SupportSpeechRecognition) {
+    supportVoiceStatus(room,'Ses tanıma yok');
     status('Bu tarayıcı sesli soruyu desteklemiyor. Sohbete @Destek yazarak sorabilirsin.');
     return;
   }
   if (room.supportRecognitionMode || room.supportLanguageRequest) return;
   room.supportLanguageRequest = true;
+  supportVoiceStatus(room,'Mikrofon hazırlanıyor…');
   try {
     const availability = room.supportLocalFailed ? null :
       await SupportSpeechRecognition.available?.(supportLanguage).catch(() => null);
@@ -765,6 +775,7 @@ async function prepareSupportRecognition(room) {
     else if (confirm('Sesli Destek için tarayıcın, mikrofonun açıkken konuşmanı kendi ses tanıma servisine gönderebilir. PartyGo sohbetine yalnızca “Destek” diye sorduğun soru yazılır. Sesli Destek açılsın mı?')) {
       room.supportRecognitionMode = 'browser';
     } else {
+      supportVoiceStatus(room,'Yazılı destek açık');
       status('Sorunu yazılı sohbette @Destek ile sorabilirsin.');
     }
     syncSupportRecognition();
@@ -788,12 +799,18 @@ function syncSupportRecognition() {
   const mode = room.supportRecognitionMode;
   if (!mode || supportRecognition || Date.now() < (room.supportVoiceRetryAt || 0)) return;
   const track = room.localParticipant.getTrackPublication('microphone')?.track?.mediaStreamTrack;
-  if (!track || track.readyState !== 'live') return;
+  if (mode === 'local' && (!track || track.readyState !== 'live')) {
+    supportVoiceStatus(room,'Mikrofon hazırlanıyor…');
+    return;
+  }
   const recognition = new SupportSpeechRecognition();
   if ('processLocally' in recognition) recognition.processLocally = mode === 'local';
   recognition.lang = 'tr-TR';
   recognition.continuous = mode === 'local';
   supportRecognition = recognition;
+  recognition.onaudiostart = () => {
+    if (supportRecognition === recognition) supportVoiceStatus(room,'Dinliyor · “Destek” diye seslen');
+  };
   recognition.onresult = async event => {
     if (supportRecognition !== recognition || connection !== room || supportSpeaking ||
         !room.localParticipant.isMicrophoneEnabled || document.hidden) return;
@@ -805,14 +822,16 @@ function syncSupportRecognition() {
       const question = (call ? text.slice(call[0].length) : text).trim();
       if (!question) {
         room.supportWaitingUntil = Date.now()+8000;
+        supportVoiceStatus(room,'Dinliyor · Sorunu söyle');
         continue;
       }
       room.supportWaitingUntil = 0;
+      supportVoiceStatus(room,'Soru alındı');
       const message = '@Destek '+question.slice(0,Math.max(0,el('chatInput').maxLength-8));
       try {
         const reply = await api('/voice/control',{action:'chat',room:room.name,message,spoken:true});
         if (connection === room) {
-          showChat([reply],true);
+          showSupportReply(reply);
           if (!roomAudioOn) status('Yanıt sohbetten okunabilir. Sesli yanıtı duymak için oda sesini aç.');
         }
       } catch (error) { if (connection === room) status(error.message); }
@@ -821,7 +840,15 @@ function syncSupportRecognition() {
   };
   recognition.onerror = event => {
     if (supportRecognition !== recognition) return;
+    if (event.error === 'network') {
+      room.supportVoiceRetryAt = Date.now()+8000;
+      stopSupportRecognition();
+      supportVoiceStatus(room,'Ses tanıma bağlantısı yok');
+      supportRecognitionRetry = setTimeout(syncSupportRecognition,8100);
+      return;
+    }
     if (['not-allowed','service-not-allowed','language-not-supported','audio-capture'].includes(event.error)) {
+      supportVoiceStatus(room,'Ses tanıma kullanılamıyor');
       room.supportVoiceRetryAt = Infinity;
       stopSupportRecognition();
       if (mode === 'local') {
@@ -842,6 +869,7 @@ function syncSupportRecognition() {
     else recognition.start();
   }
   catch {
+    supportVoiceStatus(room,'Ses tanıma başlatılamadı');
     room.supportVoiceRetryAt = Infinity;
     stopSupportRecognition();
     if (mode === 'local') {
@@ -853,8 +881,12 @@ function syncSupportRecognition() {
 }
 
 function speakSupport(text) {
-  if (!roomAudioOn || !window.speechSynthesis || !window.SpeechSynthesisUtterance ||
-      document.hidden || el('room').hidden) return;
+  if (!roomAudioOn || document.hidden || el('room').hidden) return;
+  const room = connection;
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    supportVoiceStatus(room,'Seslendirme yok · Yanıt sohbette');
+    return;
+  }
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'tr-TR';
   const turkish = speechSynthesis.getVoices().find(voice => voice.lang === 'tr-TR') ||
@@ -862,7 +894,9 @@ function speakSupport(text) {
   if (turkish) utterance.voice = turkish;
   supportSpeaking = true;
   stopSupportRecognition();
-  utterance.onend = utterance.onerror = () => {
+  utterance.onend = utterance.onerror = event => {
+    if (event?.type === 'error' && !['canceled','interrupted'].includes(event.error))
+      supportVoiceStatus(room,'Seslendirilemedi · Yanıt sohbette');
     supportSpeaking = speechSynthesis.pending;
     syncSupportRecognition();
   };
@@ -943,6 +977,11 @@ function floatReaction(emoji,effect,target) {
     setTimeout(()=>mark.remove(),1700);
   });
 }
+function showSupportReply(result) {
+  if (!result.supportReply) { showChat([result],true); return; }
+  showChat([result,result.supportReply],true,result.supportReply.at);
+}
+
 function showChat(messages, forceScroll = false, serverNow = null) {
   const log = el('chatLog');
   if (messages.length) log.querySelector('.chat-empty')?.remove();
@@ -1805,7 +1844,7 @@ el('chatForm').onsubmit = async event => {
     const result = await api('/voice/control', { action: 'chat', room: room.name, message });
     if (connection === room) {
       if (input.value.trim() === message) input.value = '';
-      showChat([result], true);
+      showSupportReply(result);
     }
   } catch (error) { status(error.message); }
   finally { send.disabled = false; }
@@ -1949,6 +1988,7 @@ el('mic').onclick = async () => {
     await toggleMic(room);
     if (connection === room && isFeedback(room) && !room.invisible && room.localParticipant.isMicrophoneEnabled)
       await prepareSupportRecognition(room);
+    else if (connection === room && isFeedback(room)) supportVoiceStatus(room,'Sesli soru için mikrofonu aç');
   } catch (error) { status(error.message); }
 };
 el('audio').onclick = async () => {
