@@ -1,4 +1,5 @@
 const { roomPublicId, feedbackRoomId } = require('./room-presence');
+const { supportAnswer, welcomeMember } = require('./feedback-support');
 const { playRoomGame } = require('./room-games');
 const { randomUUID, randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
 const { promisify } = require('node:util');
@@ -357,6 +358,13 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
     const perks=['state','chat','reaction'].includes(action)
       ? voicePerks(memberLevel,await vipFor(user).catch(()=>0)) : null;
     if (action === 'state') {
+      if (permanent && !hidden) {
+        const welcome = welcomeMember(state,self.identity);
+        if (welcome) {
+          state.chat.push(welcome);
+          if (state.chat.length > 50) state.chat.shift();
+        }
+      }
       const key=state.resumes.get(self.identity)?.key || randomUUID();
       const until=Date.now()+resumeWindow;
       state.resumes.set(self.identity,{key,until,passwordHash:config.password_hash});
@@ -495,7 +503,11 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       }
       const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, roles:await rolesFor(user.id), text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
       state.chat.push(event);
-      if (state.chat.length > 50) state.chat.shift();
+      if (permanent && !hidden && !reaction) {
+        const answer = supportAnswer(text);
+        if (answer) state.chat.push(answer);
+      }
+      if (state.chat.length > 50) state.chat.splice(0,state.chat.length-50);
       return reply(201, event);
     }
     if (action === 'request') {

@@ -347,6 +347,7 @@ function render(room) {
     grid.replaceChildren(...Array.from({ length: seatLimit }, (_, index) => {
       const number = index + 1;
       const reserved = number === 1;
+      if (permanent && reserved && !host) return supportSeat();
       return seatNode(assigned.get(number), number,
         reserved ? !permanent && (owner || admin) : canManage,
         reserved ? !permanent && owner : true, host);
@@ -424,6 +425,22 @@ function render(room) {
 
 function seatIcon(path) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
+
+function supportSeat() {
+  const row = item('');
+  row.className = 'seat seat-host supportSeat';
+  const chair = document.createElement('span');
+  chair.className = 'chair';
+  chair.append(avatar('partygo-support','PartyGo Destek'));
+  const name = document.createElement('span');
+  name.className = 'seat-name';
+  name.textContent = 'PartyGo Destek';
+  const label = document.createElement('span');
+  label.className = 'seat-role';
+  label.textContent = 'Oda rehberi';
+  row.append(chair,name,label);
+  return row;
 }
 
 function seatNode(participant, number, canManage, canUse, owner) {
@@ -791,7 +808,8 @@ function showChat(messages, forceScroll = false) {
     const row = item('');
     const name = document.createElement('strong');
     name.textContent = event.admin ? 'ARAS' : event.name;
-    nameBadges(name,event.level,event.admin,event.badge,event.roles);
+    if (event.support) name.classList.add('supportChatName');
+    else nameBadges(name,event.level,event.admin,event.badge,event.roles);
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
     const message = document.createElement('span');
@@ -802,6 +820,12 @@ function showChat(messages, forceScroll = false) {
       if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text,event.effect,event.target);
     }
     content.append(name,' ',message);
+    if (event.support && ['/yayinci#guildName','/sesli-odalar','/canli','/'].includes(event.href)) {
+      const link = document.createElement('a');
+      link.href = event.href;
+      link.textContent = ' İlgili bölümü aç →';
+      content.append(link);
+    }
     if(event.reaction && event.targetName) {
       const target=document.createElement('span');
       target.className='reactionTargetName';
