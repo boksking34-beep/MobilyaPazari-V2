@@ -210,7 +210,8 @@ function render(room) {
   el('request').disabled = requested;
   el('request').textContent = requested ? 'İstek gönderildi' : 'Mikrofon iste';
   el('release').hidden = owner || !canSpeak;
-  const leaveLabel = owner && !permanent ? 'Odayı kapat' : 'Odadan ayrıl';
+  const leaveLabel = 'Odadan ayrıl';
+  el('confirmCloseRoom').hidden = !owner || permanent;
   el('leave').setAttribute('aria-label',leaveLabel);
   el('leave').title = leaveLabel;
   el('musicPanel').hidden = !owner || room.invisible;
@@ -1291,14 +1292,14 @@ el('minimizedHome').addEventListener('load',()=>{
   });
 });
 
-el('confirmLeaveRoom').onclick=async()=>{
+async function leaveVoiceRoom(close){
   const room=connection;
-  const confirm=el('confirmLeaveRoom');
-  if(!room||confirm.disabled)return;
+  const confirm=el(close?'confirmCloseRoom':'confirmLeaveRoom');
+  if(!room||room.leaving)return;
   confirm.disabled=true;
   room.leaving=true;
   try{
-    if(isOwner(room)&&!isFeedback(room))await api('/voice/control',{action:'close',room:room.name,invisible:room.invisible});
+    if(close)await action('close');
     else await action('leave').catch(()=>{});
     rememberRoom(null);
     await room.disconnect();
@@ -1307,6 +1308,10 @@ el('confirmLeaveRoom').onclick=async()=>{
     leaveRoomDialog.close();
     status(error.message);
   }finally{room.leaving=false;confirm.disabled=false}
+}
+el('confirmLeaveRoom').onclick=()=>leaveVoiceRoom(false);
+el('confirmCloseRoom').onclick=()=>{
+  if (confirm('Oda herkes için kapatılsın mı?')) leaveVoiceRoom(true);
 };
 async function updateRoom(action, values) {
   if (!connection) return;
