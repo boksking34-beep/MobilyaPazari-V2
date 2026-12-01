@@ -298,6 +298,7 @@ function render(room) {
   renderAppearance(room, profile);
   el('mic').hidden = !canSpeak;
   paintAudioControls(room);
+  syncSupportRecognition();
   const invisible=el('voiceInvisible');
   invisible.hidden=!admin;
   invisible.setAttribute('aria-pressed',String(Boolean(room.invisible)));
@@ -325,7 +326,7 @@ function render(room) {
   el('roomSeatLimitSetting').hidden = !owner || permanent || room.invisible || seatState.seatLimit == null;
   if (!el('roomSeatLimit').disabled) el('roomSeatLimit').value = String(seatLimit);
   el('seatCount').textContent = seats.length + '/' + seatLimit;
-  el('seats').style.setProperty('--seat-columns', seatLimit <= 4 ? seatLimit : seatLimit === 8 ? 4 : seatLimit === 20 ? 5 : 6);
+  el('seats').style.setProperty('--seat-columns', permanent ? 4 : seatLimit <= 4 ? seatLimit : seatLimit === 8 ? 4 : seatLimit === 20 ? 5 : 6);
   el('seats').toggleAttribute('data-scrollable', seatLimit === 50);
   if (selectedSeat > seatLimit) selectedSeat = null;
   el('listenerCount').textContent = 'Dinleyiciler · ' + listeners.length;
@@ -344,14 +345,15 @@ function render(room) {
     if (host) assigned.set(seatState.hostSeat || 1, host);
     const grid = el('seats');
     const scrollTop = grid.scrollTop;
-    grid.replaceChildren(...Array.from({ length: seatLimit }, (_, index) => {
+    const chairs = Array.from({ length: seatLimit }, (_, index) => {
       const number = index + 1;
       const reserved = number === 1;
-      if (permanent && reserved && !host) return supportSeat();
       return seatNode(assigned.get(number), number,
         reserved ? !permanent && (owner || admin) : canManage,
         reserved ? !permanent && owner : true, host);
-    }));
+    });
+    if (permanent) chairs.splice(1,0,supportSeat());
+    grid.replaceChildren(...chairs);
     grid.scrollTop = scrollTop;
     const lockTools = el('seatActions');
     lockTools.replaceChildren();
@@ -438,7 +440,7 @@ function supportSeat() {
   name.textContent = 'PartyGo Destek';
   const label = document.createElement('span');
   label.className = 'seat-role';
-  label.textContent = 'Oda rehberi';
+  label.textContent = '“Destek” diye seslen';
   row.append(chair,name,label);
   return row;
 }
@@ -713,6 +715,14 @@ function avatar(id, name) {
   avatar.setAttribute('aria-hidden', 'true');
   avatar.textContent = name.trim().split(/\s+/).slice(0, 2)
     .map(word => Array.from(word)[0]).join('').toLocaleUpperCase('tr') || 'Ü';
+  if (id === 'partygo-support') {
+    const logo = document.createElement('img');
+    logo.src = '/icon-192.png';
+    logo.alt = '';
+    avatar.classList.add('supportAvatar');
+    avatar.append(logo);
+    return avatar;
+  }
   if (!/^[a-f0-9-]{36}$/i.test(id || '')) return avatar;
   if (!avatars.has(id)) {
     if (avatars.size >= 100) avatars.delete(avatars.keys().next().value);
@@ -733,6 +743,121 @@ function avatar(id, name) {
   });
   return avatar;
 }
+
+const SupportSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const supportLanguage = {langs:['tr-TR'],processLocally:true};
+let supportLanguageReady = false;
+let supportLanguageRequest;
+let supportRecognition;
+let supportRecognitionRetry;
+let supportSpeaking = false;
+
+function prepareSupportRecognition() {
+  if (supportLanguageReady || supportLanguageRequest || !SupportSpeechRecognition?.available) return;
+  supportLanguageRequest = SupportSpeechRecognition.available(supportLanguage)
+    .then(availability => {
+      if (availability === 'available') return true;
+      if (availability === 'downloadable' && SupportSpeechRecognition.install)
+        return SupportSpeechRecognition.install(supportLanguage);
+      return false;
+    })
+    .then(ready => {
+      supportLanguageReady = ready;
+      syncSupportRecognition();
+    }).catch(() => {}).finally(() => { supportLanguageRequest = null; });
+}
+
+function stopSupportRecognition() {
+  clearTimeout(supportRecognitionRetry);
+  const recognition = supportRecognition;
+  supportRecognition = null;
+  recognition?.abort();
+}
+
+function syncSupportRecognition() {
+  const room = connection;
+  if (!isFeedback(room) || room.invisible || room.state !== 'connected' || document.hidden ||
+      el('room').hidden || !room.localParticipant.isMicrophoneEnabled || supportSpeaking) {
+    stopSupportRecognition();
+    return;
+  }
+  if (!supportLanguageReady || supportRecognition || Date.now() < (room.supportVoiceRetryAt || 0)) return;
+  const track = room.localParticipant.getTrackPublication('microphone')?.track?.mediaStreamTrack;
+  if (!track || track.readyState !== 'live') return;
+  const recognition = new SupportSpeechRecognition();
+  if (!('processLocally' in recognition)) return;
+  recognition.processLocally = true;
+  recognition.lang = 'tr-TR';
+  recognition.continuous = true;
+  supportRecognition = recognition;
+  recognition.onresult = async event => {
+    if (supportRecognition !== recognition || connection !== room || supportSpeaking ||
+        !room.localParticipant.isMicrophoneEnabled || document.hidden) return;
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (!event.results[i].isFinal) continue;
+      const text = event.results[i][0].transcript.trim();
+      const call = /^(?:hey\s+)?(?:party\s*go\s+)?destek\b[\s,.:!?]*/i.exec(text);
+      if (!call && Date.now() > (room.supportWaitingUntil || 0)) continue;
+      const question = (call ? text.slice(call[0].length) : text).trim();
+      if (!question) {
+        room.supportWaitingUntil = Date.now()+8000;
+        continue;
+      }
+      room.supportWaitingUntil = 0;
+      const message = '@Destek '+question.slice(0,Math.max(0,el('chatInput').maxLength-8));
+      try {
+        const reply = await api('/voice/control',{action:'chat',room:room.name,message,spoken:true});
+        if (connection === room) showChat([reply],true);
+      } catch (error) { if (connection === room) status(error.message); }
+      return;
+    }
+  };
+  recognition.onerror = event => {
+    if (supportRecognition !== recognition) return;
+    if (['not-allowed','service-not-allowed','language-not-supported','audio-capture'].includes(event.error)) {
+      room.supportVoiceRetryAt = Infinity;
+      stopSupportRecognition();
+    }
+  };
+  recognition.onend = () => {
+    if (supportRecognition !== recognition) return;
+    supportRecognition = null;
+    room.supportVoiceRetryAt = Date.now()+1200;
+    supportRecognitionRetry = setTimeout(syncSupportRecognition,1250);
+  };
+  try { recognition.start(track); }
+  catch {
+    room.supportVoiceRetryAt = Date.now()+10000;
+    stopSupportRecognition();
+  }
+}
+
+function speakSupport(text) {
+  if (!roomAudioOn || !window.speechSynthesis || !window.SpeechSynthesisUtterance ||
+      document.hidden || el('room').hidden) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'tr-TR';
+  const turkish = speechSynthesis.getVoices().find(voice => voice.lang === 'tr-TR') ||
+    speechSynthesis.getVoices().find(voice => voice.lang.startsWith('tr'));
+  if (turkish) utterance.voice = turkish;
+  supportSpeaking = true;
+  stopSupportRecognition();
+  utterance.onend = utterance.onerror = () => {
+    supportSpeaking = speechSynthesis.pending;
+    syncSupportRecognition();
+  };
+  speechSynthesis.speak(utterance);
+}
+
+function silenceSupport() {
+  if (supportSpeaking) window.speechSynthesis?.cancel();
+  supportSpeaking = false;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) silenceSupport();
+  syncSupportRecognition();
+});
 
 function paintAudioControls(room) {
   const micOn = Boolean(room.localParticipant.isMicrophoneEnabled);
@@ -798,7 +923,7 @@ function floatReaction(emoji,effect,target) {
     setTimeout(()=>mark.remove(),1700);
   });
 }
-function showChat(messages, forceScroll = false) {
+function showChat(messages, forceScroll = false, serverNow = null) {
   const log = el('chatLog');
   if (messages.length) log.querySelector('.chat-empty')?.remove();
   else if (!log.children.length) log.append(Object.assign(item('Henüz mesaj yok.'),{className:'chat-empty'}));
@@ -835,6 +960,8 @@ function showChat(messages, forceScroll = false) {
     row.append(avatar(event.member, event.name), content);
     chatSeen.set(event.id, row);
     log.append(row);
+    if (event.support && event.spoken && serverNow !== null && serverNow-event.at < 12000)
+      speakSupport(event.text);
     if (chatSeen.size > 50) {
       const first = chatSeen.keys().next().value;
       chatSeen.get(first).remove();
@@ -1146,7 +1273,9 @@ function minimizeRoom(minimized){
   if(!connection)return;
   el('room').hidden=minimized;
   el('minimizedRoom').hidden=!minimized;
+  syncSupportRecognition();
   if(minimized){
+    silenceSupport();
     const home=el('minimizedHome');
     if(!home.hasAttribute('src'))home.src='/sesli-oda-anasayfa';
     const restore=el('restoreRoom');
@@ -1330,6 +1459,8 @@ el('roomYoutubeStop').onclick = ()=>updateYoutube(null);
 el('roomYoutubeSync').onclick = ()=>syncYoutube(youtubeSession,true);
 
 function clearRoomView() {
+  stopSupportRecognition();
+  silenceSupport();
   renderYoutube(null);
   if (el('leaveRoomDialog').open) el('leaveRoomDialog').close();
   if (!el('roomGameConsole').hidden) el('roomGamesClose').click();
@@ -1409,10 +1540,10 @@ async function join(name, invisible=false, previous=null, resume=null) {
       });
     }
     room.on(RoomEvent.Reconnecting,()=>{
-      if(connection===room)status(connectingMessage);
+      if (connection===room) { stopSupportRecognition(); status(connectingMessage); }
     });
     room.on(RoomEvent.Reconnected,()=>{
-      if(connection===room&&!document.hidden)resumeRoomAudio();
+      if (connection===room&&!document.hidden) { syncSupportRecognition(); resumeRoomAudio(); }
     });
     room.on(RoomEvent.Disconnected, reason => {
       if (connection !== room) return;
@@ -1544,7 +1675,9 @@ async function refresh() {
         rememberRoom(room.resume);
       }
       paintPerks(state.perks || basicPerks);
-      showChat(state.chat || []);
+      const recent = room.supportChatReady && isFeedback(room) && !room.invisible;
+      showChat(state.chat || [],false,recent ? state.serverNow : null);
+      room.supportChatReady = true;
       requested = state.requested;
       el('requestCount').textContent = 'Mikrofon istekleri · ' + state.requests.length;
       el('requests').replaceChildren(...state.requests.map(request => {
@@ -1789,11 +1922,18 @@ async function toggleMic(room) {
   await room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
   render(room);
 }
-el('mic').onclick = () => toggleMic(connection).catch(error=>status(error.message));
+el('mic').onclick = () => {
+  if (isFeedback(connection) && !connection.invisible && !connection.localParticipant.isMicrophoneEnabled) {
+    connection.supportVoiceRetryAt = 0;
+    prepareSupportRecognition();
+  }
+  toggleMic(connection).catch(error=>status(error.message));
+};
 el('audio').onclick = async () => {
   const room = connection;
   if (!room) return;
   roomAudioOn = !roomAudioOn;
+  if (!roomAudioOn) { silenceSupport(); syncSupportRecognition(); }
   applyRoomAudio(room);
   if (!roomAudioOn) return;
   try {

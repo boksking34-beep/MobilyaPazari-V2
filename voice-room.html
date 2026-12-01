@@ -326,8 +326,11 @@ body.in-room .seats{grid-auto-rows:84px}
 #agencyRankingDialog::backdrop{background:#10081cba}
 #agencyRankingPeriod{margin:8px 0;color:#efcb91}
 #agencyStandings .agencyRankEntry{padding:8px 4px;border-bottom:1px solid var(--border)}
-#seats .supportSeat .seat-name{color:#edd2ff;font-weight:750}
-#chatLog .supportChatName{color:#edd2ff}
+#seats .supportSeat .seat-name,#chatLog .supportChatName{color:#65ffe4;text-shadow:0 0 9px #1feac7a0;font-weight:750}
+.supportAvatar{background:#112b39;border-color:#65ffe4}
+.supportAvatar img{width:100%;height:100%;object-fit:contain;animation:supportLogoPulse 2.8s ease-in-out infinite}
+@keyframes supportLogoPulse{50%{transform:scale(.83) rotate(-7deg);filter:brightness(1.25)}}
+@media(prefers-reduced-motion:reduce){.supportAvatar img{animation:none}}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>

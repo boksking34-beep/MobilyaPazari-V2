@@ -505,7 +505,10 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       state.chat.push(event);
       if (permanent && !hidden && !reaction) {
         const answer = supportAnswer(text);
-        if (answer) state.chat.push(answer);
+        if (answer) {
+          const spoken = data.spoken === true && hasMic(self) && /^@Destek\b/i.test(text);
+          state.chat.push(spoken ? {...answer,spoken:true,at:Date.now()} : answer);
+        }
       }
       if (state.chat.length > 50) state.chat.splice(0,state.chat.length-50);
       return reply(201, event);
