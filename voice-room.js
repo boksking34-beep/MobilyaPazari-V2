@@ -761,7 +761,7 @@ function supportVoiceStatus(room, message) {
 async function prepareSupportRecognition(room) {
   if (!SupportSpeechRecognition) {
     supportVoiceStatus(room,'Ses tanıma yok');
-    status('Bu tarayıcı sesli soruyu desteklemiyor. Sohbete @Destek yazarak sorabilirsin.');
+    status('Bu tarayıcı sesli soruyu desteklemiyor. Sohbete @destek yazarak sorabilirsin.');
     return;
   }
   if (room.supportRecognitionMode || room.supportLanguageRequest) return;
@@ -776,7 +776,7 @@ async function prepareSupportRecognition(room) {
       room.supportRecognitionMode = 'browser';
     } else {
       supportVoiceStatus(room,'Yazılı destek açık');
-      status('Sorunu yazılı sohbette @Destek ile sorabilirsin.');
+      status('Sorunu yazılı sohbette @destek ile sorabilirsin.');
     }
     syncSupportRecognition();
   } finally { room.supportLanguageRequest = false; }
@@ -827,7 +827,7 @@ function syncSupportRecognition() {
       }
       room.supportWaitingUntil = 0;
       supportVoiceStatus(room,'Soru alındı');
-      const message = '@Destek '+question.slice(0,Math.max(0,el('chatInput').maxLength-8));
+      const message = '@destek '+question.slice(0,Math.max(0,el('chatInput').maxLength-8));
       try {
         const reply = await api('/voice/control',{action:'chat',room:room.name,message,spoken:true});
         if (connection === room) {
@@ -855,7 +855,7 @@ function syncSupportRecognition() {
         room.supportLocalFailed = true;
         room.supportRecognitionMode = null;
         status('Cihaz içi Türkçe tanıma çalışmadı. Mikrofonu kapatıp açarak tarayıcı tanımayı kullanabilirsin.');
-      } else status('Sesli soru alınamadı. Mikrofon iznini kontrol et veya sohbete @Destek yaz.');
+      } else status('Sesli soru alınamadı. Mikrofon iznini kontrol et veya sohbete @destek yaz.');
     }
   };
   recognition.onend = () => {
@@ -876,7 +876,7 @@ function syncSupportRecognition() {
       room.supportLocalFailed = true;
       room.supportRecognitionMode = null;
     }
-    status('Sesli soru başlatılamadı. Mikrofonu kapatıp aç veya sohbete @Destek yaz.');
+    status('Sesli soru başlatılamadı. Mikrofonu kapatıp aç veya sohbete @destek yaz.');
   }
 }
 

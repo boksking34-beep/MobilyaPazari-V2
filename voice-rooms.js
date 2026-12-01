@@ -507,7 +507,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       if (permanent && !hidden && !reaction) {
         const answer = supportAnswer(text);
         if (answer) {
-          const spoken = /^@Destek\b/i.test(text) && (data.spoken !== true || hasMic(self));
+          const spoken = /^@destek\b/i.test(text) && (data.spoken !== true || hasMic(self));
           supportReply = spoken ? {...answer,spoken:true,at:Date.now()} : answer;
           state.chat.push(supportReply);
         }

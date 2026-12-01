@@ -31,7 +31,8 @@ function supportAnswer(text) {
   const mentioned = mention.test(normalized);
   const asks = /[?]|\b(nasil|nereden|nereye|nerede|nedir|ne kadar|kac|hangisi|istiyorum)\b/.test(normalized);
   if (!mentioned && !asks) return null;
-  const question = normalized.replace(mention,'').trim();
+  const question = normalized.replace(mention,'').replace(/^[\s,.:!?]+/,'').trim();
+  if (mentioned && !question) return supportEvent('Buradayım. PartyGo hakkında ne sormak istersin?');
   const topic = topics.find(([pattern]) => pattern.test(question));
   if (topic) return supportEvent(topic[1],topic[2]);
   if (mentioned) return supportEvent('Bu soruya kesin bir cevap veremiyorum. Uygulamayla ilgili ayrıntıyı yazabilir veya Yönetim’den destek isteyebilirsin.');
@@ -43,7 +44,7 @@ function welcomeMember(state, memberId) {
   if (state.supportWelcomes.has(memberId)) return null;
   if (state.supportWelcomes.size >= 5000) state.supportWelcomes.delete(state.supportWelcomes.values().next().value);
   state.supportWelcomes.add(memberId);
-  return supportEvent('Feedback odasına hoş geldin! Ajans, jeton, hediye veya odalar hakkında soru sorabilirsin. Örnek: @Destek ajansa nasıl katılırım?');
+  return supportEvent('Feedback odasına hoş geldin! Ajans, jeton, hediye veya odalar hakkında soru sorabilirsin. Örnek: @destek ajansa nasıl katılırım?');
 }
 
 module.exports = {supportAnswer, welcomeMember};
