@@ -9,6 +9,7 @@ const status = message => {
 let user;
 let connection;
 let pendingRoomResume;
+let nextRoomResumeAttempt = 0;
 const connectingMessage = 'Bağlanıyor…';
 
 function rememberRoom(resume) {
@@ -1595,7 +1596,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
   const changingRoom = previous && previous.name !== name;
   if (resume || changingRoom) status(connectingMessage);
   pendingRoomResume = null;
-  if (!previous) rememberRoom(null);
+  if (!previous && !resume) rememberRoom(null);
   let room;
   try {
     if (!window.LivekitClient) throw Error('Sesli oda oynatıcısı yüklenemedi.');
@@ -1634,7 +1635,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
       if (connection !== room) return;
       const terminal = ['CLIENT_INITIATED','DUPLICATE_IDENTITY','PARTICIPANT_REMOVED','ROOM_DELETED']
         .some(key => DisconnectReason?.[key] !== undefined && DisconnectReason[key] === reason);
-      if (!joining && !room.leaving && !terminal && room.resume?.until > Date.now()) {
+      if (!room.leaving && !terminal && room.resume?.until > Date.now()) {
         pendingRoomResume = {...room.resume, audio:roomAudioOn, mic:room.micWanted};
       } else if (!room.leaving) {
         rememberRoom(null);
@@ -1684,6 +1685,10 @@ async function join(name, invisible=false, previous=null, resume=null) {
     }
     if (connection !== room) return;
     if (!previous) roomAudioOn = resume?.audio ?? true;
+    if (token.resume) {
+      room.resume = {...token.resume, name, invisible, audio:roomAudioOn, mic:room.micWanted};
+      rememberRoom(room.resume);
+    }
     el('directory').hidden = true;
     el('open').hidden = true;
     el('room').hidden = false;
@@ -1700,7 +1705,15 @@ async function join(name, invisible=false, previous=null, resume=null) {
   } catch (error) {
     if (room) await room.disconnect().catch(() => {});
     if(!previous)disconnected(room, error.message);
-    status(error.message);
+    if (resume?.until > Date.now() && (!error.status || error.status >= 500 || error.status === 429)) {
+      pendingRoomResume = resume;
+      nextRoomResumeAttempt = Date.now()+3500;
+      rememberRoom(resume);
+      status(connectingMessage);
+    } else {
+      if (resume) rememberRoom(null);
+      status(error.message);
+    }
   } finally { joining = false; refresh(); }
 }
 
@@ -1811,7 +1824,17 @@ async function refresh() {
   } catch (error) {
     if (room && connection !== room) return;
     if (room && error.status===409 && error.message==='Önce odaya bağlan.') {
-      status(connectingMessage);
+      if (room.resume?.until > Date.now() && !room.leaving) {
+        pendingRoomResume = {...room.resume, audio:roomAudioOn, mic:room.micWanted};
+        nextRoomResumeAttempt = 0;
+        disconnected(room, connectingMessage);
+        await room.disconnect().catch(() => {});
+        await resumeRoomAudio();
+      } else {
+        rememberRoom(null);
+        disconnected(room, 'Oda bağlantısı kapandı.');
+        await room.disconnect().catch(() => {});
+      }
       return;
     }
     if (room && connection === room && [401, 403, 404].includes(error.status)) {
@@ -2076,7 +2099,7 @@ el('nextMusic').onclick=()=>{if(music)advanceMusic(music)};
 renderMusic();
 el('stopMusic').onclick = stopMusic;
 async function resumeRoomAudio(){
-  if (!connection && !joining && !document.hidden && pendingRoomResume) {
+  if (!connection && !joining && !document.hidden && pendingRoomResume && Date.now() >= nextRoomResumeAttempt) {
     const resume=pendingRoomResume;
     pendingRoomResume=null;
     if (resume.until>Date.now()) return join(resume.name,resume.invisible,null,resume);
@@ -2104,7 +2127,11 @@ window.installPullRefresh?.(
     if (el('status').textContent==='Yenileniyor…') status('');
   }
 );
-setInterval(refresh, 3500);
+addEventListener('online',resumeRoomAudio);
+setInterval(() => {
+  if (pendingRoomResume) resumeRoomAudio();
+  else refresh();
+}, 3500);
 async function presence() {
   if (user && !document.hidden) await fetch('/presence', { method: 'POST' }).catch(() => {});
 }
