@@ -215,6 +215,7 @@ function render(room) {
   el('leave').setAttribute('aria-label',leaveLabel);
   el('leave').title = leaveLabel;
   el('musicPanel').hidden = !owner || room.invisible;
+  el('roomYoutubeMenu').hidden = !owner || room.invisible;
   el('requestsPanel').hidden = !canManage;
   el('roomSettings').hidden = !owner || permanent || room.invisible;
   el('guildApplication').hidden = !owner || permanent;
@@ -994,9 +995,144 @@ function minimizeRoom(minimized){
   }
 }
 
+let youtubeSession;
+let youtubeApi;
+let youtubeStateAt = 0;
+
+function youtubeId(input) {
+  try {
+    const url = new URL(input);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    let id;
+    if (url.hostname === 'youtu.be') id = url.pathname.slice(1);
+    else if (['youtube.com','www.youtube.com','m.youtube.com'].includes(url.hostname)) {
+      id = url.pathname === '/watch' ? url.searchParams.get('v') :
+        url.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)$/)?.[1];
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
+  } catch { return null; }
+}
+
+function loadYoutubeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!youtubeApi) youtubeApi = new Promise((resolve,reject)=>{
+    const script = document.createElement('script');
+    const timer = setTimeout(()=>fail(),12000);
+    const fail = ()=>{
+      clearTimeout(timer);
+      script.remove();
+      youtubeApi = null;
+      reject(new Error('YouTube oynatıcısına bağlanılamadı.'));
+    };
+    window.onYouTubeIframeAPIReady = ()=>{
+      clearTimeout(timer);
+      resolve(window.YT);
+    };
+    script.onerror = fail;
+    script.src = 'https://www.youtube.com/iframe_api';
+    document.head.append(script);
+  });
+  return youtubeApi;
+}
+
+function youtubePosition(session) {
+  return Math.max(0,(session.serverAt + performance.now() - session.receivedAt - session.startedAt)/1000);
+}
+
+function syncYoutube(session, manual = false) {
+  const player = session?.ready ? session.player : null;
+  if (!player) return;
+  const position = youtubePosition(session);
+  const duration = player.getDuration();
+  if (duration > 0 && position >= duration) return;
+  if (manual || (player.getPlayerState() === 1 && Math.abs(player.getCurrentTime()-position)>5)) {
+    player.seekTo(position,true);
+    if (manual) player.playVideo();
+  }
+}
+
+function renderYoutube(video, serverNow = 0) {
+  if (serverNow && serverNow < youtubeStateAt) return;
+  youtubeStateAt = serverNow;
+  el('roomYoutubeStop').disabled = !video;
+  if (!video || !connection || connection.invisible) {
+    youtubeSession?.player?.destroy();
+    youtubeSession = null;
+    el('roomYoutubePlayer').replaceChildren();
+    el('roomYoutube').hidden = true;
+    return;
+  }
+  if (youtubeSession?.id === video.id) {
+    youtubeSession.serverAt = serverNow;
+    youtubeSession.receivedAt = performance.now();
+    syncYoutube(youtubeSession);
+    return;
+  }
+  youtubeSession?.player?.destroy();
+  const session = {...video,serverAt:serverNow,receivedAt:performance.now()};
+  youtubeSession = session;
+  el('roomYoutube').hidden = false;
+  el('roomYoutubeStatus').textContent = '';
+  const frame = document.createElement('iframe');
+  frame.title = 'YouTube · Birlikte izle';
+  frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+  frame.allowFullscreen = true;
+  const params = new URLSearchParams({autoplay:1,playsinline:1,enablejsapi:1,origin:location.origin,
+    start:Math.floor(youtubePosition(session))});
+  frame.src = 'https://www.youtube.com/embed/'+video.videoId+'?'+params;
+  el('roomYoutubePlayer').replaceChildren(frame);
+  loadYoutubeApi().then(YT=>{
+    if (youtubeSession!==session) return;
+    session.player = new YT.Player(frame,{
+      events:{
+        onReady(event) {
+          session.player = event.target;
+          session.ready = true;
+        },
+        onAutoplayBlocked() {
+          if (youtubeSession===session) el('roomYoutubeStatus').textContent='Videoyu oynatmak için dokun.';
+        },
+        onStateChange(event) {
+          if (youtubeSession!==session) return;
+          if (event.data===1) {
+            el('roomYoutubeStatus').textContent='';
+            syncYoutube(session);
+          }
+        },
+        onError() {
+          if (youtubeSession===session) el('roomYoutubeStatus').textContent='Bu video oda içinde oynatılamıyor.';
+        }
+      }
+    });
+  }).catch(error=>{
+    if (youtubeSession===session) el('roomYoutubeStatus').textContent=error.message;
+  });
+}
+
+async function updateYoutube(videoId) {
+  const room = connection;
+  if (!room || !isOwner(room) || room.invisible) return;
+  try {
+    const result = await api('/voice/control',{action:'youtube',room:room.name,videoId});
+    if (connection!==room) return;
+    renderYoutube(result.youtube,result.serverNow);
+    el('roomMenu').open = false;
+  } catch(error) { status(error.message); }
+}
+
+el('roomYoutubeForm').onsubmit = event=>{
+  event.preventDefault();
+  const id = youtubeId(el('roomYoutubeUrl').value.trim());
+  if (!id) { status('Geçerli bir YouTube video bağlantısı gir.'); return; }
+  updateYoutube(id);
+};
+el('roomYoutubeStop').onclick = ()=>updateYoutube(null);
+el('roomYoutubeSync').onclick = ()=>syncYoutube(youtubeSession,true);
+
 function disconnected(room, message) {
   if (connection !== room) return;
   connection = null;
+  renderYoutube(null);
   el('minimizedRoom').hidden=true;
   if(el('leaveRoomDialog').open)el('leaveRoomDialog').close();
   updateMediaSession(null);
@@ -1100,6 +1236,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
     if(previous){
       if(connection!==previous){await room.disconnect();return}
       connection=room;
+      renderYoutube(null);
       stopMusic();
       el('tracks').replaceChildren();
       for(const participant of room.remoteParticipants.values())
@@ -1138,6 +1275,7 @@ async function refresh() {
       const state = await action('state');
       if (connection !== room) return;
       seatState = state;
+      renderYoutube(state.youtube,state.serverNow);
       if (state.resume) {
         room.resume = {...state.resume, name:room.name, invisible:room.invisible, audio:roomAudioOn};
         rememberRoom(room.resume);

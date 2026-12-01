@@ -268,6 +268,14 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       return reply(200,{ok:true});
     }
     if (!self) return reply(409, { error: 'Önce odaya bağlan.' });
+    if (action === 'youtube') {
+      if (!isOwner || hidden) return reply(403,{error:'YouTube videosunu oda sahibi yönetebilir.'});
+      const videoId = data.videoId;
+      if (videoId !== null && (typeof videoId !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(videoId)))
+        return reply(400,{error:'Geçerli bir YouTube video bağlantısı gir.'});
+      state.youtube = videoId === null ? null : {videoId,startedAt:Date.now(),id:randomUUID()};
+      return reply(200,{youtube:state.youtube,serverNow:Date.now()});
+    }
     if (action === 'game') return playRoomGame(state, self, isOwner, participants, data, reply);
     reconcileSeats(state, participants, host);
     let memberLevel = admin ? 180 : 0;
@@ -289,6 +297,7 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       }) : [];
       return reply(200, {
         resume:{key,until},
+        youtube:state.youtube || null, serverNow:Date.now(),
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
         chat: state.chat,

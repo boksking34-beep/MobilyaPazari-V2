@@ -291,6 +291,13 @@ body.in-room .seats{grid-auto-rows:84px}
 #roomGamesMenu h3{grid-column:1/-1;margin:0;font-size:17px}
 #roomGamesMenu button{display:grid;justify-items:center;gap:5px;text-align:center;padding:12px 6px;background:#3a2851}
 #roomGamesMenu button span{font-size:24px}
+
+#roomYoutube{width:min(600px,calc(100% - 24px));margin:0 auto 12px;padding:10px;background:#24172e;border:1px solid var(--border);border-radius:14px}
+#roomYoutube .actions{justify-content:space-between;margin-bottom:6px}
+#roomYoutubePlayer iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;border:0;border-radius:8px}
+#roomYoutubeStatus{margin:6px 0 0;font-size:12px}
+#roomYoutubeStatus:empty{display:none}
+#roomYoutubeUrl{width:100%;margin-top:4px;padding:8px;background:#332343;color:inherit;border:1px solid var(--border);border-radius:8px}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-effects.js"></script>
@@ -355,6 +362,12 @@ body.in-room .seats{grid-auto-rows:84px}
 </form>
 </details>
 
+<details id="roomYoutubeMenu" hidden><summary>YouTube</summary>
+<form id="roomYoutubeForm">
+<label>YouTube bağlantısı <input id="roomYoutubeUrl" type="url" placeholder="https://youtu.be/…" required maxlength="500"></label>
+<div class="actions"><button type="submit">Herkes için başlat</button><button id="roomYoutubeStop" type="button" disabled>Videoyu durdur</button></div>
+</form>
+</details>
 <details><summary>Oda müziği</summary>
 <label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
 <div id="musicPanel" hidden>
@@ -380,6 +393,11 @@ body.in-room .seats{grid-auto-rows:84px}
 <img id="feedbackCover" alt="Yönetim Feedback" hidden>
 <ol class="seats" id="seats" aria-label="Üye mikrofon koltukları"></ol>
 </div>
+<section id="roomYoutube" aria-labelledby="roomYoutubeTitle" hidden>
+<div class="actions"><strong id="roomYoutubeTitle">Birlikte izle</strong><button id="roomYoutubeSync" type="button">Yayına yetiş</button></div>
+<div id="roomYoutubePlayer"></div>
+<p id="roomYoutubeStatus" role="status"></p>
+</section>
 <div class="room-tools">
 <div id="seatActions" class="actions seat-actions"></div>
 <div id="memberTools" hidden><strong id="memberName"></strong><div id="memberActions" class="actions"></div></div>
