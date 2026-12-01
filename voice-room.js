@@ -1819,6 +1819,14 @@ addEventListener('pageshow',resumeRoomAudio);
 document.addEventListener('resume',()=>{
   if(!document.hidden)resumeRoomAudio();
 });
+window.installPullRefresh?.(
+  () => Boolean(user && !connection && !joining && !refreshing && !el('directory').hidden),
+  async () => {
+    status('Yenileniyor…');
+    await refresh();
+    if (el('status').textContent==='Yenileniyor…') status('');
+  }
+);
 setInterval(refresh, 3500);
 async function presence() {
   if (user && !document.hidden) await fetch('/presence', { method: 'POST' }).catch(() => {});

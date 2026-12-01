@@ -245,4 +245,15 @@ const liveList=document.createElement('a');liveList.href='/canli';liveList.style
  #feedRoomLinks a{padding-inline:6px;font-size:10px}
 }
 .partyBrand{display:flex;align-items:center;gap:6px}.partyBrand img{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:0}
-</style><script src="/room-invitation-client.js" defer></script></html>
+</style><script src="/room-invitation-client.js" defer></script>
+<script src="/pull-refresh.js"></script>
+<script>
+window.installPullRefresh?.(
+  () => !document.body.classList.contains('profilePage') && $('#accountDrawer').hidden,
+  async () => {
+    status('Yenileniyor…');
+    try { await load(); status(''); }
+    catch (error) { status(error.message); }
+  }
+);
+</script></html>
