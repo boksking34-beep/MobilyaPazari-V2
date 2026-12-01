@@ -385,9 +385,13 @@ async function openPerson(participant,canManage,hasSeat=false) {
   const name=document.createElement('strong');
   name.id='personProfileName';
   name.textContent=displayName(participant);
+  const level=participantLevel(participant);
+  const admin=isAdminParticipant(participant);
+  if (admin) name.classList.add('gold-name');
+  card.dataset.frame=admin || level>=60 ? 'gold' : level>=30 ? 'blue' : level>=10 ? 'silver' : 'violet';
   const badges=document.createElement('span');
   badges.className='voiceIdentity';
-  nameBadges(badges,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
+  nameBadges(badges,level,admin,participantBadge(participant),participantRoles(participant));
   profile.replaceChildren(avatar(id,name.textContent),name,badges,window.memberPresence.badge(id,()=>card.open));
   const feedback=el('personFeedback');
   feedback.textContent='';
@@ -398,8 +402,12 @@ async function openPerson(participant,canManage,hasSeat=false) {
   block.hidden=own;
   block.disabled=true;
   block.textContent='Engelle';
-  el('personMessage').hidden=own;
-  el('personMessage').disabled=false;
+  const friend=el('personFriend');
+  const message=el('personMessage');
+  friend.hidden=message.hidden=own;
+  friend.disabled=message.disabled=true;
+  friend.textContent='Arkadaş ekle';
+  block.onclick=friend.onclick=null;
   const gift=el('personGift');
   gift.hidden=own || connection.invisible;
   gift.onclick=()=>{
@@ -424,30 +432,53 @@ async function openPerson(participant,canManage,hasSeat=false) {
   };
   if (!card.open) card.showModal();
   if (own) return;
-  try {
-    const state=await api('/member-social/block-status',{target:id});
-    if(card.peer!==peer||!card.open)return;
-    applyBlock(state.active);
-    block.onclick=async()=>{
-      block.disabled=true;
-      try {
-        const result=await api('/member-social/block',{target:id,active:!peer.blocked});
-        if(card.peer===peer) {
-          applyBlock(result.active);
-          feedback.textContent=result.active?'Bu üyeyle özel mesajlaşma kapatıldı.':'Engel kaldırıldı.';
-        }
-      } catch(error) { if(card.peer===peer) feedback.textContent=error.message; }
-      finally { if(card.peer===peer) block.disabled=false; }
-    };
-  } catch(error) { if(card.peer===peer) feedback.textContent=error.message; }
-  function applyBlock(active) {
-    peer.blocked=active;
-    block.textContent=active?'Engeli kaldır':'Engelle';
-    block.disabled=false;
-    el('personMessage').disabled=active;
-    if(active)el('personMessageForm').hidden=true;
+  const isCurrent=()=>card.open && card.peer===peer;
+  const friendship=(operation)=>api('/member-social/friend',{target:id,action:operation});
+  const labels={none:'Arkadaş ekle',incoming:'İsteği kabul et',outgoing:'İstek gönderildi',friends:'Arkadaşsınız',unavailable:'Arkadaşlık kapalı'};
+  function paint() {
+    block.textContent=peer.blocked?'Engeli kaldır':'Engelle';
+    friend.textContent=labels[peer.friendship] || labels.none;
+    friend.disabled=peer.blocked || !['none','incoming'].includes(peer.friendship);
+    message.disabled=peer.blocked || peer.friendship!=='friends';
+    if (message.disabled) el('personMessageForm').hidden=true;
   }
+  async function update(operation) {
+    block.disabled=friend.disabled=message.disabled=true;
+    try {
+      const notice=await operation();
+      if (isCurrent()) feedback.textContent=notice;
+    } catch(error) {
+      if (isCurrent()) feedback.textContent=error.message;
+    } finally {
+      if (isCurrent()) {
+        block.disabled=typeof peer.blocked!=='boolean';
+        paint();
+      }
+    }
+  }
+  friend.onclick=()=>update(async()=>{
+    const {state}=await friendship(peer.friendship==='incoming'?'accept':'request');
+    peer.friendship=state;
+    return labels[state] || '';
+  });
+  block.onclick=()=>update(async()=>{
+    const {active}=await api('/member-social/block',{target:id,active:!peer.blocked});
+    peer.blocked=active;
+    peer.friendship='unavailable';
+    if (!active) peer.friendship=(await friendship('status')).state;
+    return active?'Üye engellendi.':'Engel kaldırıldı.';
+  });
+  await update(async()=>{
+    const [blockStatus, friendStatus]=await Promise.all([
+      api('/member-social/block-status',{target:id}),
+      friendship('status'),
+    ]);
+    peer.blocked=blockStatus.active;
+    peer.friendship=friendStatus.state;
+    return peer.friendship==='none'?'Mesajlaşmak için önce arkadaşlık isteği gönder.':'';
+  });
 }
+
 el('personMessage').onclick=()=>{
   el('personMessageForm').hidden=false;
   el('personMessageText').focus();
@@ -458,7 +489,7 @@ el('personMessageForm').onsubmit=async event=>{
   const input=el('personMessageText');
   const message=input.value.trim();
   const send=event.currentTarget.querySelector('button');
-  if(!peer||peer.blocked||!message||send.disabled)return;
+  if(!peer||peer.blocked||peer.friendship!=='friends'||!message||send.disabled)return;
   send.disabled=true;
   try {
     await api('/dm/send',{peer:peer.id,message});

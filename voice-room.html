@@ -194,12 +194,22 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 .roomReaction[data-effect="comet"]::after{content:'☄';color:#dbc8ff;font-size:18px}
 .roomReaction[data-effect="crown"]{filter:drop-shadow(0 0 13px #ffcf56);font-size:36px}
 .roomReaction[data-effect="crown"]::after{content:'♛';color:#ffe28f;font-size:20px}
-#personCard{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,500px);max-width:100%;max-height:80dvh;overflow:auto;background:linear-gradient(160deg,#302040,#1d152b);color:var(--ink);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:12px 16px max(16px,env(safe-area-inset-bottom));box-shadow:0 -10px 40px #11091c70}
+#personCard{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,500px);max-width:100%;max-height:80dvh;overflow:auto;background:radial-gradient(ellipse at 50% 8%,#614184a6,transparent 65%),linear-gradient(155deg,#2a1e3e,#181325);color:var(--ink);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:12px 16px max(16px,env(safe-area-inset-bottom));box-shadow:0 -10px 40px #11091c70}
 #personCard::backdrop{background:#0c06178c}
 #personCard header{display:flex;justify-content:space-between;align-items:center}
 #personCard header button{min-width:44px;min-height:44px}
 #personProfile{display:grid;justify-items:center;gap:9px;padding:0 8px 14px;text-align:center;text-decoration:none;overflow-wrap:anywhere}
-#personProfile .avatar{width:76px;height:76px;border:2px solid #d6b2fb;font-size:24px}
+#personProfile .avatar{width:82px;height:82px;border:3px solid var(--card-frame,#d6b2fb);font-size:24px;box-shadow:0 0 0 4px #ffffff12,0 0 24px color-mix(in srgb,var(--card-frame,#d6b2fb) 48%,transparent)}
+#personCard[data-frame="gold"]{--card-frame:#ffcf75}
+#personCard[data-frame="blue"]{--card-frame:#83dbff}
+#personCard[data-frame="silver"]{--card-frame:#d9e9ff}
+#personProfile .voiceLevel,#personProfile .voiceAdminBadge{font-size:12px;padding:3px 8px}
+#personCard .personActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#personCard .personActions button{min-height:44px}
+#personFriend{background:#65469d;border-color:#b992f1}
+#personBlock,#personBan{color:#ffb7ca}
+#personCard .personActions button:disabled{opacity:.65}
+#personFeedback:empty{display:none}
 #personProfileName{font-size:20px}
 #personProfile .voiceIdentity{flex-direction:row;flex-wrap:wrap}
 #personCard .actions{justify-content:center}
@@ -415,7 +425,7 @@ body.in-room .seats{grid-auto-rows:84px}
 <dialog id="personCard" aria-labelledby="personCardTitle">
 <header><strong id="personCardTitle">Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
 <a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
-<div class="actions"><button id="personGift" type="button">Hediye gönder</button><button id="personMessage" type="button">Özel mesaj</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<div class="actions personActions"><button id="personFriend" type="button" hidden>Arkadaş ekle</button><button id="personGift" type="button">Hediye gönder</button><button id="personMessage" type="button">Mesaj gönder</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
 <form id="personMessageForm" hidden><input id="personMessageText" placeholder="Özel mesaj yaz…" aria-label="Özel mesaj" maxlength="2000" required><button type="submit">Gönder</button></form>
 <p id="personFeedback" role="status"></p>
 </dialog>
