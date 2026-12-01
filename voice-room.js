@@ -9,6 +9,7 @@ const status = message => {
 let user;
 let connection;
 let pendingRoomResume;
+const connectingMessage = 'Bağlanıyor…';
 
 function rememberRoom(resume) {
   try {
@@ -1351,6 +1352,7 @@ function disconnected(room, message) {
 async function join(name, invisible=false, previous=null, resume=null) {
   if (joining || (connection && connection!==previous)) return;
   joining = true;
+  if (resume) status(connectingMessage);
   pendingRoomResume = null;
   if (!previous) rememberRoom(null);
   let room;
@@ -1377,6 +1379,9 @@ async function join(name, invisible=false, previous=null, resume=null) {
         render(room);
       });
     }
+    room.on(RoomEvent.Reconnecting,()=>{
+      if(connection===room)status(connectingMessage);
+    });
     room.on(RoomEvent.Reconnected,()=>{
       if(connection===room&&!document.hidden)resumeRoomAudio();
     });
@@ -1389,7 +1394,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
       } else if (!room.leaving) {
         rememberRoom(null);
       }
-      disconnected(room, pendingRoomResume ? 'Oda bağlantısı kesildi. Yeniden bağlanılıyor…' : 'Oda bağlantısı kapandı.');
+      disconnected(room, pendingRoomResume ? connectingMessage : 'Oda bağlantısı kapandı.');
       if (!document.hidden) resumeRoomAudio();
     });
     let token;
@@ -1451,6 +1456,7 @@ async function refresh() {
     if (room) {
       const state = await action('state');
       if (connection !== room) return;
+      if (el('status').textContent===connectingMessage) status('');
       seatState = state;
       room.events=state.roomEvents;
       room.moderator = state.roomModerator === true;
@@ -1508,6 +1514,11 @@ async function refresh() {
       }) : [Object.assign(item('Şu anda açık oda yok.'),{className:'directoryEmpty'})]));
     }
   } catch (error) {
+    if (room && connection !== room) return;
+    if (room && error.status===409 && error.message==='Önce odaya bağlan.') {
+      status(connectingMessage);
+      return;
+    }
     if (room && connection === room && [401, 403, 404].includes(error.status)) {
       await room.disconnect().catch(() => {});
     }
