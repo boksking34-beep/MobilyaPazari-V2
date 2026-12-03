@@ -190,3 +190,21 @@ html.music-keyboard-tight .music-chat{grid-template-rows:minmax(0,1fr) auto}
  .music-chat-feed .music-messages li time{display:none}
  .music-chat-feed .music-messages li p{display:inline;margin-left:6px}
 }
+
+.music-staff-tools{display:flex;align-items:center;gap:4px;min-width:0}
+.music-staff-tools button,.music-staff-tools a{white-space:nowrap;display:inline-flex;align-items:center;min-height:28px;
+ padding:2px 6px;border:1px solid #d398ff48;border-radius:8px;background:#211732;color:#f2d9ff;font-size:.64rem;font-weight:730}
+.music-staff-tools button[aria-pressed="true"]{border-color:#66ffc6;color:#a9ffe0;background:#183334}
+.music-person{display:block}
+.music-person-head{display:flex;align-items:center;gap:7px;min-height:36px}
+.music-person-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.music-person-actions button{min-height:27px;padding:2px 5px;border:1px solid #d58baa6b;border-radius:7px;
+ background:#412239;color:#ffe1ec;font-size:.62rem;font-weight:670}
+.music-person-actions button:disabled{opacity:.5}
+#musicPersonStatus:empty{display:none}
+.music-chat-badge{white-space:nowrap;padding:1px 4px;border-radius:5px;font-size:.57rem;border:1px solid currentColor}
+.music-chat-badge[data-staff="management"]{color:#ffd683;background:#60431b3a}
+.music-chat-badge[data-staff="moderator"]{color:#82ffdd;background:#21614e45}
+#musicAccessNotice{padding:8px;background:#361e3f;border:1px solid #e297cf80;border-radius:10px;color:#ffdbf3;font-size:.82rem}
+#musicAccessNotice p{margin:0 0 4px}
+#musicAccessNotice a{text-decoration:underline}

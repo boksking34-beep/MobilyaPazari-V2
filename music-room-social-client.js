@@ -17,12 +17,84 @@
   };
   const label = member => (typeof member.name === 'string' && member.name) || 'Üye';
   const dialog=el('musicPerson'), profile=el('musicPersonProfile'), cardClose=el('musicPersonClose');
-  let cardTrigger;
+  let cardTrigger, staffRole=null, invisible=false, currentPerson=null, mutating=false, denied=false;
+  const staffTools=el('musicStaffTools'), visibility=el('musicStaffVisibility');
+  const moderation=el('musicPersonModeration'), personStatus=el('musicPersonStatus');
+  const actions=[...moderation.querySelectorAll('button[data-action]')];
+  const staffName=role=>role==='management'?'Yönetim':role==='moderator'?'ADMİN':'';
+  function applyStaff(role,hidden){
+    staffRole=staffName(role)?role:null;
+    invisible=Boolean(staffRole&&hidden);
+    staffTools.hidden=!staffRole;
+    visibility.setAttribute('aria-pressed',String(invisible));
+    text(visibility,invisible?'Görünür ol':'Gizlen');
+    visibility.setAttribute('aria-label',invisible?'Görünmez modu kapat':'Görünmez modu aç');
+    input.placeholder=invisible?'Görünmez mod · sadece izle':'Bir mesaj yaz…';
+    if(!dialog.hidden)paintModeration();
+  }
+  function paintModeration(){
+    const member=currentPerson;
+    const defined=Boolean(staffRole && member && uuid.test(member.id) && member.id!==ownId && member.staff!=='management');
+    const canBan=defined&&(staffRole==='management'||member.staff!=='moderator');
+    moderation.hidden=!defined||(!canBan&&Boolean(member.staff));
+    for(const button of actions){
+      const mode=button.dataset.action;
+      button.hidden=mode==='kick'?!defined||Boolean(member.staff):
+        mode==='permanent-ban'?(!canBan||staffRole!=='management'):!canBan;
+      button.disabled=mutating;
+    }
+  }
+  let ownId;
+  function accessDenied(error){
+    if(denied)return;
+    denied=true;
+    online=false;
+    clearTimeout(timer);
+    staffTools.hidden=true;
+    closeCard();
+    controls();
+    window.dispatchEvent(new CustomEvent('partygo:music-room-denied',{detail:error.message}));
+  }
+  function terminal(error){return error.code===401||error.reason==='ROOM_REMOVED'||error.reason==='ACCOUNT_BANNED';}
+  visibility.addEventListener('click',async()=>{
+    if(!staffRole||visibility.disabled)return;
+    visibility.disabled=true;
+    try{
+      const state=await post('visibility',{hidden:!invisible});
+      applyStaff(staffRole,state.hidden);
+      controls();
+      if(invisible)text(status,'Görünmez mod açık.');
+      else text(status,'Görünür mod açık.');
+      refresh();
+    }catch(error){if(terminal(error))accessDenied(error);else text(status,error.message);}
+    finally{visibility.disabled=false;}
+  });
+  moderation.addEventListener('click',async event=>{
+    const control=event.target.closest('button[data-action]');
+    const member=currentPerson;
+    if(!control||control.hidden||mutating||!member||dialog.hidden)return;
+    const action=control.dataset.action, hours=Number(control.dataset.hours||0);
+    const ask=action==='kick'?'Uyku Odası’ndan çıkarılsın mı?':
+      action==='permanent-ban'?'PartyGo hesabı kalıcı olarak engellensin mi?':
+      'PartyGo hesabı '+hours+' saat uzaklaştırılsın mı?';
+    if(!confirm(label(member)+' · '+ask))return;
+    mutating=true;paintModeration();text(personStatus,'');
+    try{
+      await post('moderate',{target:member.id,action,hours});
+      if(currentPerson===member)closeCard(true);
+      text(status,action==='kick'?'Üye odadan çıkarıldı.':'Hesaba uzaklaştırma uygulandı.');
+      refresh();
+    }catch(error){
+      if(terminal(error))accessDenied(error);
+      else if(currentPerson===member)text(personStatus,error.message);
+    }finally{mutating=false;if(!dialog.hidden)paintModeration();}
+  });
   function closeCard(restoreFocus=false){
     if(dialog.hidden)return;
     dialog.hidden=true;
     if(restoreFocus&&cardTrigger?.isConnected)cardTrigger.focus({preventScroll:true});
     cardTrigger=null;
+    currentPerson=null;
   }
   function avatarFor(member, enlarged=false) {
     const name=label(member);
@@ -45,7 +117,7 @@
   function openCard(member,trigger){
     text(el('musicPersonName'),label(member));
     const bot=member.kind==='system';
-    const staff=member.staff==='management'?'Yönetim':member.staff==='moderator'?'ADMİN':'';
+    const staff=staffName(member.staff);
     text(el('musicPersonLabel'),bot?'BOT · Sistem koltuğu':staff || (Number.isInteger(member.level)?'Seviye '+member.level:'Üye'));
     dialog.dataset.staff=staff?member.staff:'';
     dialog.dataset.member=member.id;
@@ -54,7 +126,10 @@
     if (!profile.hidden) profile.href='/#profil/'+encodeURIComponent(member.id);
     else profile.removeAttribute('href');
     cardTrigger=trigger;
+    currentPerson=member;
+    text(personStatus,'');
     dialog.hidden=false;
+    paintModeration();
     cardClose.focus({preventScroll:true});
   }
   el('musicInfoOpen').addEventListener('click',()=>el('musicInfo').showModal());
@@ -95,10 +170,19 @@
   const formatter = new Intl.DateTimeFormat('tr-TR', {hour:'2-digit',minute:'2-digit'});
   function render(data) {
     if (!uuid.test(data?.self) || !Array.isArray(data?.listeners) || !Array.isArray(data?.messages)) throw Error('Oda verileri alınamadı.');
+    ownId=data.self;
+    applyStaff(data.staff,data.hidden);
     const signature = JSON.stringify(data.listeners);
     if (signature !== listenerSignature) {
       listenerSignature = signature;
-      if(!dialog.hidden&&!data.listeners.some(member=>member.id===dialog.dataset.member))closeCard();
+      if(!dialog.hidden){
+        const active=data.listeners.find(member=>member.id===dialog.dataset.member);
+        if(!active)closeCard();
+        else if(currentPerson?.staff!==active.staff){
+          currentPerson=active;
+          paintModeration();
+        }
+      }
       count.hidden = false;
       const systems = data.listeners.filter(member => member.kind === 'system').length;
       text(count, String(data.listeners.length - systems) + ' üye' + (systems ? ' + ' + systems + ' bot' : ''));
@@ -142,6 +226,12 @@
     for (const message of data.messages) {
       const item = make('li'), header = make('div'), name = make('strong', label(message));
       header.append(name);
+      const staff=staffName(message.staff);
+      if(staff){
+        const badge=make('span',staff,'music-chat-badge');
+        badge.dataset.staff=message.staff;
+        name.append(document.createTextNode(' '),badge);
+      }
       const date = new Date(message.at);
       if (Number.isFinite(date.getTime())) {
         const time = make('time', formatter.format(date));
@@ -163,16 +253,17 @@
     if (!response.ok) {
       const error = Error(result.error || 'Bağlantı kurulamadı.');
       error.code = response.status;
+      error.reason=result.code;
       throw error;
     }
     return result;
   }
   function controls() {
-    input.disabled = !online;
-    send.disabled = !online || sending;
+    input.disabled = !online || invisible || denied;
+    send.disabled = !online || sending || invisible || denied;
   }
   async function refresh() {
-    if (away || document.hidden) return;
+    if (denied || away || document.hidden) return;
     if (reading) { requested = true; return; }
     reading = true;
     clearTimeout(timer);
@@ -185,18 +276,18 @@
       online = false;
       if (!listenerSignature) text(emptyRoster,'Dinleyicilere bağlanılıyor…');
       if (!messageSignature) text(emptyChat,'Sohbete bağlanılıyor…');
-      if (error.code === 401) text(status,error.message);
+      if(terminal(error))accessDenied(error);
     } finally {
       reading = false;
       controls();
-      if (!away && !document.hidden) timer = setTimeout(refresh,requested?0:4000);
+      if (!denied && !away && !document.hidden) timer = setTimeout(refresh,requested?0:4000);
       requested = false;
     }
   }
   form.addEventListener('submit',async event => {
     event.preventDefault();
     const value = input.value;
-    if (!value.trim() || sending || !online) return;
+    if (!value.trim() || sending || !online || invisible || denied) return;
     sending = true;
     controls();
     text(status,'');
@@ -206,7 +297,8 @@
       refresh();
     } catch(error) {
       text(status,error.message || 'Mesaj gönderilemedi.');
-      if (error.code === 401 || error.code === 403) refresh();
+      if(terminal(error))accessDenied(error);
+      else if(error.code===403)refresh();
     } finally {
       sending = false;
       controls();

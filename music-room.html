@@ -6,14 +6,18 @@
 <meta name="theme-color" content="#120f26">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Uyku Odası · PartyGo</title>
-<link rel="stylesheet" href="/music-room.css?v=4">
-<script src="/music-room-client.js?v=4" defer></script>
-<script src="/music-room-social-client.js?v=3" defer></script>
+<link rel="stylesheet" href="/music-room.css?v=5">
+<script src="/music-room-client.js?v=5" defer></script>
+<script src="/music-room-social-client.js?v=4" defer></script>
 </head>
 <body>
 <div class="music-shell">
   <nav class="music-top" aria-label="Gezinme">
     <a class="music-back" href="/sesli-odalar"><span aria-hidden="true">‹</span> Odalar</a>
+    <div id="musicStaffTools" class="music-staff-tools" role="group" aria-label="Personel araçları" hidden>
+      <button id="musicStaffVisibility" type="button" aria-pressed="false">Gizlen</button>
+      <a href="/personel-paneli" target="_blank" rel="noopener">Personel paneli</a>
+    </div>
     <a href="/" class="music-brand">Party<span>Go</span></a>
   </nav>
   <main>
@@ -38,6 +42,7 @@
           <a class="music-link" id="musicYoutube" target="_blank" rel="noopener" hidden>YouTube’da aç</a>
           <button id="musicInfoOpen" class="music-help" type="button" aria-label="Oynatma bilgisi">ⓘ</button>
         </div>
+        <div id="musicAccessNotice" role="alert" hidden><p id="musicAccessText"></p><a href="/sesli-odalar">Oda listesine dön</a></div>
         <p class="music-status" id="musicStatus" role="status">Yayın akışı yükleniyor…</p>
 
         <section class="music-program" aria-label="Yayın akışı">
@@ -64,10 +69,19 @@
             <button id="musicChatSend" type="submit" disabled>Gönder</button>
           </form>
           <section class="music-person" id="musicPerson" role="dialog" aria-labelledby="musicPersonName" hidden>
+            <div class="music-person-head">
             <div id="musicPersonAvatar"></div>
             <div class="music-person-copy"><h2 id="musicPersonName"></h2><p id="musicPersonLabel"></p></div>
             <a id="musicPersonProfile" target="_blank" rel="noopener" hidden>Profili aç</a>
             <button id="musicPersonClose" class="music-person-close" type="button" aria-label="Kişi kartını kapat">×</button>
+            </div>
+            <div id="musicPersonModeration" class="music-person-actions" aria-label="Moderasyon işlemleri" hidden>
+              <button type="button" data-action="kick">Odadan çıkar</button>
+              <button type="button" data-action="temporary-ban" data-hours="2">2 saat ban</button>
+              <button type="button" data-action="temporary-ban" data-hours="24">24 saat ban</button>
+              <button type="button" data-action="permanent-ban">Kalıcı ban</button>
+            </div>
+            <p id="musicPersonStatus" role="status"></p>
           </section>
         </section>
       </div>

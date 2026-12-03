@@ -304,7 +304,7 @@ const screenAwakeScript = fs.readFileSync(path.join(__dirname,'screen-awake.js')
 const screenAwakeTag = '<script defer src="/screen-awake.js"></script>';
 const musicRoomPage=fs.readFileSync(path.join(__dirname,'music-room.html'));
 const {getMusicRoomNow}=require('./music-room-program');
-const musicRoomSocial=require('./music-room-social').createMusicRoomSocial({db,account,body,memberSocial,initializeWallet:liveGifts.initialize,origin:publicOrigin});
+const musicRoomSocial=require('./music-room-social').createMusicRoomSocial({db,account,body,memberSocial,initializeWallet:liveGifts.initialize,origin:publicOrigin,moderation,onAccountBanned});
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'),'utf8').replace('</body>',screenAwakeTag+'</body>');
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));
@@ -432,7 +432,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   }
 }if(url.startsWith('/api/music-room/')&&url!=='/api/music-room/now'){
   res.setHeader('Cache-Control','private, no-store');
-  try{return await musicRoomSocial(req,url,reply);}
+  try{return await musicRoomSocial.handle(req,url,reply);}
   catch(error){
     console.error('Uyku Odası sohbeti:',error.code||error.name);
     return reply(503,{error:'Oda sohbetine geçici olarak bağlanılamadı.'});
@@ -443,8 +443,17 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   try{
     const user=await account(req,res);
     res.setHeader('Cache-Control','private, no-store');
-    if(url==='/api/music-room/now')return user?reply(200,getMusicRoomNow()):reply(401,{error:'Giriş gerekli.'});
+    if(url==='/api/music-room/now'){
+      if(!user)return req.temporaryBanExpiresAt
+        ? reply(403,{code:'ACCOUNT_BANNED',error:banMessage(req.temporaryBanExpiresAt)})
+        : reply(401,{error:'Giriş gerekli.'});
+      if(await musicRoomSocial.removed(user.id))return reply(403,{code:'ROOM_REMOVED',error:'Uyku Odası’ndan çıkarıldın. 1 dakika sonra yeniden girebilirsin.'});
+      return reply(200,getMusicRoomNow());
+    }
     if(!user){res.writeHead(303,{Location:'/giris?next=%2Fuyku-odasi'});return res.end();}
+    if(await musicRoomSocial.removed(user.id)){
+      res.writeHead(303,{Location:'/sesli-odalar'});return res.end();
+    }
     res.setHeader('X-Robots-Tag','noindex');
     res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), autoplay=(self "https://www.youtube.com")');
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.youtube.com; img-src 'self' data: https://i.ytimg.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");

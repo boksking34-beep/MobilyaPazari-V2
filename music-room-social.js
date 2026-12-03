@@ -2,6 +2,7 @@
 
 const {getMusicRoomNow}=require('./music-room-program');
 const {progressFromXp}=require('./gift-levels');
+const {banMessage}=require('./staff-runtime');
 const system={id:'partygo-dj',name:getMusicRoomNow().dj.name,kind:'system',avatar:null};
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const roomSocialSchema = `
@@ -9,6 +10,13 @@ const roomSocialSchema = `
     user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     tab_id uuid NOT NULL,
     seen_at timestamptz NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS music_room_hidden (
+    user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE TABLE IF NOT EXISTS music_room_removed (
+    user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
   );
   CREATE TABLE IF NOT EXISTS music_room_chat (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -25,11 +33,17 @@ const eligible = `NOT u.blocked AND NOT EXISTS (
 const visible = `${eligible} AND NOT EXISTS (
   SELECT 1 FROM member_blocks b WHERE (b.actor=$1 AND b.target=u.id) OR (b.actor=u.id AND b.target=$1)
 )`;
+const roomPresent = `l.seen_at>statement_timestamp()-interval '50 seconds' AND NOT EXISTS (
+  SELECT 1 FROM music_room_hidden h WHERE h.user_id=u.id
+) AND NOT EXISTS (
+  SELECT 1 FROM music_room_removed k WHERE k.user_id=u.id AND k.expires_at>statement_timestamp()
+)`;
+const staffExpression = `CASE WHEN u.role='admin' THEN 'management' WHEN m.user_id IS NOT NULL THEN 'moderator' END`;
 const name = `COALESCE(NULLIF(u.username,''),'Üye '||u.public_id::text,'Üye')`;
 const avatar = `EXISTS(SELECT 1 FROM member_profiles p WHERE p.user_id=u.id AND p.avatar LIKE 'data:image/%')`;
 const person = (row,level) => ({id:row.id,name:row.name,avatar:row.photo?'/profile/avatar?id='+row.id:null,
   level:row.staff?null:level,staff:row.staff||null});
-function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWallet}){
+function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWallet,moderation,onAccountBanned}){
   let ready, nextCleanup=0;
   const levels=new Map();
   const prepare = () => ready ||= Promise.all([db.query(roomSocialSchema),memberSocial.init()])
@@ -40,6 +54,7 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
     nextCleanup=Date.now()+300000;
     try {
       await db.query("DELETE FROM music_room_listeners WHERE seen_at < statement_timestamp()-interval '5 minutes'");
+      await db.query("DELETE FROM music_room_removed WHERE expires_at < statement_timestamp()");
       await db.query("DELETE FROM music_room_chat WHERE created_at < statement_timestamp()-interval '24 hours'");
     } catch(error){ nextCleanup=0; throw error; }
   }
@@ -83,20 +98,39 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       .sort((a,b)=>b.level-a.level||a.row.name.localeCompare(b.row.name,'tr')||a.row.id.localeCompare(b.row.id))
       .map(({row,level})=>person(row,level));
   }
-  async function snapshot(id){
+  async function removed(id){
+    await prepare();
+    const {rows}=await db.query('SELECT 1 FROM music_room_removed WHERE user_id=$1 AND expires_at>statement_timestamp()',[id]);
+    return Boolean(rows.length);
+  }
+  async function hidden(id){
+    return Boolean((await db.query('SELECT 1 FROM music_room_hidden WHERE user_id=$1',[id])).rows.length);
+  }
+  async function inTransaction(fn){
+    const c=await db.connect();
+    try{
+      await c.query('BEGIN');
+      const result=await fn(c);
+      await c.query('COMMIT');
+      return result;
+    }catch(error){try{await c.query('ROLLBACK');}catch{}throw error;}
+    finally{c.release();}
+  }
+  async function snapshot(id,staff){
     const [list,feed]=await Promise.all([
       db.query(`SELECT u.id,${name} AS name,${avatar} AS photo,
-          CASE WHEN u.role='admin' THEN 'management' WHEN m.user_id IS NOT NULL THEN 'moderator' END AS staff
+          ${staffExpression} AS staff
         FROM music_room_listeners l JOIN users u ON u.id=l.user_id
         LEFT JOIN delegated_room_moderators m ON m.user_id=u.id
-        WHERE l.seen_at>statement_timestamp()-interval '50 seconds' AND ${visible}`,[id]),
-      db.query(`SELECT u.id,${name} AS name,c.id::text AS message_id,c.message,c.created_at
+        WHERE ${roomPresent} AND ${visible}`,[id]),
+      db.query(`SELECT u.id,${name} AS name,c.id::text AS message_id,c.message,c.created_at,${staffExpression} AS staff
         FROM music_room_chat c JOIN users u ON u.id=c.author_id
+        LEFT JOIN delegated_room_moderators m ON m.user_id=u.id
         WHERE c.created_at>statement_timestamp()-interval '24 hours' AND ${visible}
         ORDER BY c.id DESC LIMIT 40`,[id])
     ]);
-    return {self:id,listeners:[...(await rank(list.rows)),system],messages:feed.rows.reverse().map(row=>({
-      id:row.message_id,authorId:row.id,name:row.name,text:row.message,at:row.created_at
+    return {self:id,staff,hidden:staff?await hidden(id):false,listeners:[...(await rank(list.rows)),system],messages:feed.rows.reverse().map(row=>({
+      id:row.message_id,authorId:row.id,name:row.name,text:row.message,at:row.created_at,staff:row.staff||null
     }))};
   }
   async function handle(req,url,reply){
@@ -107,14 +141,16 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       await prepare();
       const {rows}=await db.query(`SELECT count(*)::int AS people
         FROM music_room_listeners l JOIN users u ON u.id=l.user_id
-        WHERE l.seen_at>statement_timestamp()-interval '50 seconds' AND ${visible}`,[user.id]);
+        WHERE ${roomPresent} AND ${visible}`,[user.id]);
       return reply(200,{people:rows[0].people,system:1});
     }
-    if(!['/api/music-room/social','/api/music-room/chat','/api/music-room/leave'].includes(url))return reply(404,{error:'İşlem bulunamadı.'});
+    if(!['/api/music-room/social','/api/music-room/chat','/api/music-room/leave','/api/music-room/visibility','/api/music-room/moderate'].includes(url))return reply(404,{error:'İşlem bulunamadı.'});
     if(req.method!=='POST')return reply(405,{error:'Geçersiz işlem.'});
     if(req.headers.origin!==origin)return reply(403,{error:'Geçersiz kaynak.'});
     const user=await account(req);
-    if(!user)return reply(401,{error:'Üyelik oturumun açık değil.'});
+    if(!user)return req.temporaryBanExpiresAt
+      ? reply(403,{code:'ACCOUNT_BANNED',error:banMessage(req.temporaryBanExpiresAt)})
+      : reply(401,{error:'Üyelik oturumun açık değil.'});
     let input;
     try { input=await body(req,4096); } catch { return reply(400,{error:'Geçersiz istek.'}); }
     if(typeof input?.tab!=='string'||!uuid.test(input.tab))return reply(400,{error:'Geçersiz oda oturumu.'});
@@ -124,13 +160,79 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       await db.query('DELETE FROM music_room_listeners WHERE user_id=$1 AND tab_id=$2',args);
       return reply(200,{ok:true});
     }
+    if(await removed(user.id))return reply(403,{code:'ROOM_REMOVED',error:'Uyku Odası’ndan çıkarıldın. 1 dakika sonra yeniden girebilirsin.'});
+    if(url.endsWith('/visibility')||url.endsWith('/moderate')){
+      try {
+        const role=await moderation.getRole(user.id);
+        if(!role)return reply(403,{error:'Bu işlem Yönetim ve ADMİN hesaplarına özel.'});
+        const joined=await db.query(`SELECT 1 FROM music_room_listeners WHERE user_id=$1
+          AND seen_at>statement_timestamp()-interval '50 seconds'`,[user.id]);
+        if(!joined.rows.length)return reply(409,{error:'Önce Uyku Odası’na bağlan.'});
+        if(url.endsWith('/visibility')){
+          if(typeof input.hidden!=='boolean')return reply(400,{error:'Geçersiz görünürlük ayarı.'});
+          await inTransaction(async c=>{
+            await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user.id]);
+            const {rows:[actor]}=await c.query(`SELECT ${staffExpression} AS staff
+              FROM users u LEFT JOIN delegated_room_moderators m ON m.user_id=u.id
+              WHERE u.id=$1 AND ${eligible}`,[user.id]);
+            if(!actor?.staff)throw Object.assign(new Error('Yetki yok.'),{status:403});
+            if(input.hidden)await c.query('INSERT INTO music_room_hidden(user_id) VALUES($1) ON CONFLICT DO NOTHING',[user.id]);
+            else await c.query('DELETE FROM music_room_hidden WHERE user_id=$1',[user.id]);
+          });
+          return reply(200,{hidden:input.hidden});
+        }
+        const target=typeof input.target==='string'?input.target.toLowerCase():'';
+        if(!uuid.test(target)||target===user.id)return reply(400,{error:'Geçersiz üye.'});
+        const action=input.action;
+        if(!['kick','temporary-ban','permanent-ban'].includes(action))return reply(400,{error:'Geçersiz moderasyon işlemi.'});
+        if(action==='temporary-ban'&&![2,24].includes(input.hours))return reply(400,{error:'Uzaklaştırma 2 saat veya 24 saat olabilir.'});
+        if(action==='permanent-ban'&&role!=='management')return reply(403,{error:'Bu işlem yalnızca Yönetim’e açık.'});
+        const findTarget=(c)=>c.query(`SELECT u.role,${staffExpression} AS staff FROM music_room_listeners l
+          JOIN users u ON u.id=l.user_id LEFT JOIN delegated_room_moderators m ON m.user_id=u.id
+          WHERE u.id=$2 AND ${roomPresent} AND ${visible}`,[user.id,target]);
+        if(action==='temporary-ban'){
+          if(!(await findTarget(db)).rows.length)return reply(404,{error:'Bu üye artık odada değil.'});
+          // Shared moderation checks role hierarchy again under the same locks as other rooms.
+          const {targetId,...result}=await moderation.banAccountById(user.id,target,input.hours);
+          onAccountBanned(targetId);
+          return reply(200,result);
+        }
+        await inTransaction(async c=>{
+          await c.query('SELECT id FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[user.id,target]]);
+          const {rows:[actor]}=await c.query(`SELECT ${staffExpression} AS staff FROM users u
+            LEFT JOIN delegated_room_moderators m ON m.user_id=u.id WHERE u.id=$1 AND ${eligible}`,[user.id]);
+          if(!actor?.staff||(action==='permanent-ban'&&actor.staff!=='management'))
+            throw Object.assign(new Error('Yetki yok.'),{status:403});
+          const {rows:[member]}=await findTarget(c);
+          if(!member)throw Object.assign(new Error('Bu üye artık odada değil.'),{status:404});
+          if(member.staff==='management'||(action==='kick'&&member.staff)||(action==='permanent-ban'&&member.role!=='user'))
+            throw Object.assign(new Error('Bu hesaba bu işlemi uygulayamazsın.'),{status:403});
+          if(action==='kick'){
+            await c.query(`INSERT INTO music_room_removed(user_id,expires_at) VALUES($1,statement_timestamp()+interval '1 minute')
+              ON CONFLICT (user_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,[target]);
+            await c.query('DELETE FROM music_room_listeners WHERE user_id=$1',[target]);
+          }else{
+            await c.query("UPDATE users SET blocked=true WHERE id=$1 AND role='user'",[target]);
+            await c.query('DELETE FROM sessions WHERE user_id=$1',[target]);
+            await c.query('DELETE FROM music_room_listeners WHERE user_id=$1',[target]);
+          }
+        });
+        if(action==='permanent-ban')onAccountBanned(target);
+        return reply(200,{ok:true});
+      }catch(error){
+        if([400,403,404,409].includes(error.status))return reply(error.status,{error:error.message});
+        throw error;
+      }
+    }
     if(url.endsWith('/social')){
       await db.query(`INSERT INTO music_room_listeners(user_id,tab_id,seen_at)
         VALUES ($1,$2,statement_timestamp())
         ON CONFLICT(user_id) DO UPDATE SET tab_id=EXCLUDED.tab_id,seen_at=EXCLUDED.seen_at
         WHERE music_room_listeners.tab_id<>EXCLUDED.tab_id OR music_room_listeners.seen_at<statement_timestamp()-interval '12 seconds'`,args);
       await clean();
-      return reply(200,await snapshot(user.id));
+      const staff=await moderation.getRole(user.id);
+      if(!staff)await db.query('DELETE FROM music_room_hidden WHERE user_id=$1',[user.id]);
+      return reply(200,await snapshot(user.id,staff));
     }
     const message=typeof input.text==='string'?input.text.trim():'';
     if(!message||message.length>280||message.includes('\0'))return reply(400,{error:'Mesaj 1–280 karakter olmalı.'});
@@ -140,7 +242,7 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       const locked=await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user.id]);
       const allowed=locked.rows.length&& (await c.query(`SELECT 1 FROM users u
         JOIN music_room_listeners l ON l.user_id=u.id WHERE u.id=$1 AND ${eligible}
-          AND l.seen_at>statement_timestamp()-interval '50 seconds'`,[user.id])).rows.length;
+          AND ${roomPresent}`,[user.id])).rows.length;
       if(!allowed){await c.query('ROLLBACK');return reply(403,{error:'Sohbete yazmak için odaya yeniden bağlan.'});}
       const limit=(await c.query(`SELECT count(*)::int AS total,
         COALESCE(bool_or(created_at>statement_timestamp()-interval '2 seconds'),false) AS recent
@@ -152,7 +254,7 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
     finally{c.release();}
     return reply(201,{ok:true});
   }
-  return handle;
+  return {handle,removed};
 }
 
 module.exports={createMusicRoomSocial};

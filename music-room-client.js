@@ -26,7 +26,19 @@
   let loadingPlayer = false, playerFailed = false, iframeScript, apiTimeout, positionOnCue = 0;
   let loaded, loadedKey, failedIds = new Set();
   let mayContinue = false, startedBefore = false, hasEnded = false;
-  let waitingForProvider = false;
+  let waitingForProvider = false, accessDenied=false;
+  function stopForAccess(value){
+    if(accessDenied)return;
+    accessDenied=true;
+    clearTimeout(poll);
+    stopForVisibility();
+    byId('musicAccessText').textContent=value||'Bu odaya şu anda erişilemiyor.';
+    byId('musicAccessNotice').hidden=false;
+    shell.hidden=true;
+    destination.hidden=true;
+    play.hidden=true;
+  }
+  window.addEventListener('partygo:music-room-denied',event=>stopForAccess(event.detail));
   const now = () => Date.now() + clockOffset;
   const key = () => schedule && schedule.startsAt + ':' + schedule.track.id;
   const visible = () => {
@@ -108,7 +120,7 @@
     setButton();
   }
   async function refresh() {
-    if (inflight || document.hidden) return;
+    if (accessDenied || inflight || document.hidden) return;
     inflight = true;
     clearTimeout(poll);
     let retry = false;
@@ -116,7 +128,12 @@
       const sent = Date.now();
       const request = await fetch('/api/music-room/now', { cache: 'no-store', credentials: 'same-origin',
         signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(6500) : undefined });
-      if (!request.ok) throw Error('schedule');
+      if(!request.ok){
+        const failure=await request.json().catch(()=>({}));
+        if(request.status===401||failure.code==='ROOM_REMOVED'||failure.code==='ACCOUNT_BANNED')
+          return stopForAccess(failure.error);
+        throw Error('schedule');
+      }
       const response = normalize(await request.json());
       if (!response) throw Error('schedule');
       clockOffset = response.serverNow - Math.round((sent + Date.now()) / 2);
@@ -129,7 +146,7 @@
     } finally {
       inflight = false;
       const delay = !schedule || retry ? 6500 : Math.max(1200, Math.min(20000, schedule.endsAt - now() + 350));
-      if (!document.hidden) poll = setTimeout(refresh, delay);
+      if (!accessDenied && !document.hidden) poll = setTimeout(refresh, delay);
     }
   }
   function stopForVisibility() {
@@ -243,7 +260,7 @@
   }
   play.addEventListener('click', () => {
     if (!ready) return loadPlayer();
-    if (!visible() || !loaded) return;
+    if (accessDenied || !visible() || !loaded) return;
     if (player.getPlayerState() === 1 || player.getPlayerState() === 3) return;
     mayContinue = true;
     waitingForProvider = true;
