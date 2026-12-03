@@ -29,6 +29,12 @@ function liveMember(participant) {
   } catch {return null;}
 }
 
+const publicParticipant=participant=>!!participant &&
+  !participant.permission?.hidden && participant.state!==ParticipantInfo_State.DISCONNECTED &&
+  (participant.kind==null || participant.kind===0) && !/^(?:voice-)?monitor-/.test(participant.identity||'');
+const ribbonName=(value,fallback)=>typeof value==='string' && value.trim()
+  ? value.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,80)||fallback : fallback;
+
 function paymentDetails() {
   const iban = (process.env.GIFT_PAYMENT_IBAN || '').replace(/\s+/g, '').toUpperCase();
   const recipient = (process.env.GIFT_PAYMENT_RECIPIENT || '').trim();
@@ -234,6 +240,29 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           if(active.rowCount!==ids.length)return reply(409,{error:'Oda veya seçtiğin kişiler artık erişilebilir değil.'});
         }
 
+        const senderId=publicParticipant(sender)?String(user.id).toLowerCase():null;
+        const ribbonTargets=recipients.map(participant=>{
+          const id=voiceRoom?participant.identity:liveRecipientId;
+          return publicParticipant(participant)&&uuid.test(id||'')
+            ? {id:id.toLowerCase(),name:ribbonName(participant.name,voiceRoom?'Üye':'Yayıncı')}
+            : {id:null,name:'Gizli üye'};
+        });
+        const ribbonVisible=!!senderId&&ribbonTargets.every(target=>target.id);
+        const ribbonFields={
+          source:voiceRoom?'voice':'live',
+          sender:senderId?ribbonName(sender.name,'Üye'):'Gizli üye',
+          ...(senderId?{senderId,member:senderId}:{}),
+          recipients:ribbonTargets.slice(0,3).filter(target=>target.id),
+          recipientCount:ribbonTargets.length
+        };
+        if(allMics)ribbonFields.recipient='Tüm mikrofonlar ('+recipients.length+' kişi)';
+        else if(voiceRoom&&recipients.length>1){
+          const names=ribbonTargets.slice(0,2).map(target=>target.name.slice(0,28));
+          ribbonFields.recipient=names.join(', ')+(ribbonTargets.length>2?' +'+(ribbonTargets.length-2):'');
+        }else{
+          ribbonFields.recipient=ribbonTargets[0].name;
+          if(ribbonTargets[0].id)ribbonFields.recipientId=ribbonTargets[0].id;
+        }
         let event;
         const result = await spend(db, user, b.gift, async ({id,xp,cost},transaction,index)=>{
           const recipient=recipients[index];
@@ -253,29 +282,24 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           else await transaction.query('INSERT INTO live_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,liveRecipientId]);
           if(index!==recipients.length-1)return;
           const progress=await readLevel(transaction,user.id,{admin});
-          event={progress,id,xp:xp*recipients.length,type:'gift',gift:b.gift,sender:(sender.name||'Üye').slice(0,80),member:String(user.id)};
-          if(allMics)event.recipient='Tüm mikrofonlar ('+recipients.length+' kişi)';
-          else if(voiceRoom&&recipients.length>1){
-            const names=recipients.slice(0,2).map(p=>(p.name||'Üye').slice(0,28));
-            event.recipient=names.join(', ')+(recipients.length>2?' +'+(recipients.length-2):'');
-          }else{
-            event.recipient=(recipient.name||(voiceRoom?'Üye':'Yayıncı')).slice(0,80);
-            event.recipientId=voiceRoom?recipient.identity:liveRecipientId;
-            if(!voiceRoom)await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'});
-          }
+          event={progress,id,xp:xp*recipients.length,type:'gift',gift:b.gift,...ribbonFields};
         },{quantity:recipients.length});
-        if (voiceRoom) {
-          await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'})
-            .catch(error=>console.error('Voice gift delivery:',error.code || error.message));
-        }
+        event.at=Date.now();
         const announceVoice = voiceRoom && (permanent || await db.query(
           'SELECT password_hash IS NOT NULL AS locked FROM voice_room_settings WHERE owner_id=$1',
           [visibleHostId]
-        ).then(result=>!result.rows[0]?.locked).catch(()=>false));
-        if (!voiceRoom || announceVoice) announcements.push({
-          id:event.id, gift:event.gift, sender:event.sender, source:voiceRoom?'voice':'live',
-          recipient:event.recipient, at:Date.now(),
-        });
+        ).then(result=>result.rows[0]?.locked===false).catch(()=>false));
+        if (ribbonVisible && (!voiceRoom || announceVoice)) {
+          const {member,...publicFields}=ribbonFields;
+          announcements.push({id:event.id,gift:event.gift,at:event.at,...publicFields});
+        }
+        // Hold neither the transaction nor its success response hostage to the
+        // transport. A rolled-back payment must never emit a visible gift.
+        try{
+          await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'});
+        }catch(error){
+          console.error('Gift room delivery:',error.code || error.message);
+        }
         if (announcements.length > 64) announcements.shift();
         if (!admin) {
           const until = Date.now() + (result.cost === 0 ? 10_000 : 1500);

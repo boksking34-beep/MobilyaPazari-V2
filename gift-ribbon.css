@@ -1,0 +1,67 @@
+/* Sender → illustrated gift → recipient. The ribbon never intercepts room input. */
+.pgGiftRibbon[hidden],body:has(#minimizedRoom:not([hidden])) .pgGiftRibbon{display:none!important}
+.pgGiftRibbon{
+  --giftRibbonAccent:#d692ef;
+  position:fixed;z-index:10002;top:max(64px,calc(env(safe-area-inset-top) + 55px));
+  left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 18px));
+  pointer-events:none;isolation:isolate;color:#fff;margin:0;
+  font:600 12px/1.18 system-ui,sans-serif;
+}
+.pgGiftRibbonVisual{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(52px,82px) minmax(0,1fr);
+  align-items:center;justify-items:stretch;gap:3px;position:relative;box-sizing:border-box;
+  min-height:61px;padding:4px 7px;overflow:hidden;border:1px solid #d2c4ff6b;border-radius:19px;
+  background:linear-gradient(106deg,#2c2046e8,#16213dd8 52%,#3e2a47e3);
+  box-shadow:inset 0 1px 0 #efcaff21,0 6px 18px #02061771;color:#fff;
+  animation:pg-gift-ribbon-in .22s ease-out both;
+}
+@supports(backdrop-filter:blur(1px)){
+  .pgGiftRibbonVisual{background:linear-gradient(106deg,#352651b8,#20274bc1 52%,#412d4ebc);backdrop-filter:blur(10px)}
+}
+.pgGiftRibbonVisual::after{
+  content:'';position:absolute;left:0;right:0;bottom:0;height:1px;opacity:.62;
+  background:linear-gradient(90deg,transparent,var(--giftRibbonAccent) 25%,#fff 52%,var(--giftRibbonAccent) 73%,transparent);
+}
+.pgGiftRibbonPerson{display:flex;align-items:center;gap:5px;min-width:0}
+.pgGiftRibbonReceiver{justify-content:flex-end;text-align:right}
+.pgGiftRibbonNames{display:grid;gap:2px;min-width:0}
+.pgGiftRibbonNames strong,.pgGiftRibbonMiddle strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pgGiftRibbonNames small{color:#f1ddff;font-weight:700;font-size:8px}
+.pgGiftRibbonNames strong{color:#fff;font-size:12px;font-weight:790}
+.pgGiftRibbonAvatar,.pgGiftRibbonMore{
+  position:relative;display:inline-grid;place-items:center;flex:none;overflow:hidden;box-sizing:border-box;
+  color:#fceeff;background:linear-gradient(145deg,#583b77,#252346);border:1px solid #edd7ffae;border-radius:50%;
+  width:33px;height:33px;font-size:9px;font-weight:850;box-shadow:0 1px 4px #07061e87;
+}
+.pgGiftRibbonAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pgGiftRibbonStack{display:flex;align-items:center;flex:none;flex-direction:row;isolation:isolate}
+.pgGiftRibbonStack .pgGiftRibbonAvatar+.pgGiftRibbonAvatar{margin-left:-15px}
+.pgGiftRibbonMore{z-index:2;width:auto;min-width:22px;height:21px;margin-left:-9px;padding:1px 3px;border-radius:99px;
+  background:#432d65;font-variant-numeric:tabular-nums}
+.pgGiftRibbonMiddle{
+  display:grid;justify-items:center;gap:1px;min-width:0;padding:1px 1px 0;border-radius:13px;
+  background:radial-gradient(ellipse at 50% 41%,color-mix(in srgb,var(--giftRibbonAccent) 28%,transparent),transparent 72%);
+}
+.pgGiftRibbonArt{
+  display:block;width:39px;height:39px;border-radius:10px;background:url('/gift-effect-art.webp') 0 0/300% 300% no-repeat;
+  filter:drop-shadow(0 2px 6px #020712ae);
+}
+.pgGiftRibbonMiddle strong{max-width:100%;width:max-content;text-align:center;color:#ffeefc;font-size:9px;font-weight:830}
+.pgGiftRibbonA11y{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes pg-gift-ribbon-in{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
+@media(max-width:420px){
+  .pgGiftRibbonVisual{grid-template-columns:minmax(0,1fr) minmax(51px,64px) minmax(0,1.12fr);gap:3px}
+  .pgGiftRibbonStack .pgGiftRibbonAvatar{width:28px;height:28px}
+  .pgGiftRibbonStack .pgGiftRibbonAvatar+.pgGiftRibbonAvatar{margin-left:-13px}
+}
+@media(max-width:340px){
+  .pgGiftRibbonVisual{padding-inline:5px;min-height:54px}
+  .pgGiftRibbonAvatar{width:28px;height:28px}
+  .pgGiftRibbonStack .pgGiftRibbonAvatar{width:24px;height:24px}
+  .pgGiftRibbonStack .pgGiftRibbonAvatar+.pgGiftRibbonAvatar{margin-left:-11px}
+  .pgGiftRibbonMore{font-size:8px;min-width:18px;height:18px;margin-left:-8px}
+  .pgGiftRibbonNames strong{font-size:10px}
+  .pgGiftRibbonArt{width:35px;height:35px}
+}
+@media(prefers-reduced-motion:reduce){.pgGiftRibbonVisual{animation:none}}
+@media(forced-colors:active){.pgGiftRibbonVisual{background:Canvas;color:CanvasText;border:1px solid ButtonText}.pgGiftRibbonNames :is(small,strong),.pgGiftRibbonMiddle strong{color:CanvasText}}

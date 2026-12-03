@@ -12,6 +12,7 @@ function renderGift(event) {
   if (!Object.hasOwn(giftCatalog, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
   giftSeen.add(id);
   if (giftSeen.size > 100) giftSeen.delete(giftSeen.values().next().value);
+  window.partygoGiftRibbon?.local(event,'live');
   playGift(gift);
   window.alsatGiftEffects?.dismiss(giftOverlay);
   const caption=String(sender || 'Üye').slice(0,80)+(recipient?' → '+String(recipient).slice(0,80):'')+' · '+giftCatalog[gift].name;
@@ -259,6 +260,7 @@ function renderGift(event) {
       if (dialog.open) dialog.close();
       if(personCard.open)personCard.close();
       window.alsatGiftEffects?.dismiss(giftOverlay);
+      window.partygoGiftRibbon?.clearLocal();
       giftSeen.clear();
     }
   }};

@@ -330,6 +330,7 @@ function giftScoreRoster(room){
     .map(p=>[p.identity.toLowerCase(),giftScoreSession(p)]));
 }
 function readGiftScores(room,raw,before){
+  if(raw===null)return; // A transient score query failure does not reset the session.
   const current=giftScoreRoster(room);
   const scores=new Map();
   for(const [id,session] of current){
@@ -1203,15 +1204,20 @@ function showGift(event) {
   // Use it only as a refresh signal; its payload is never used as a score.
   requestGiftScoreRefresh(connection);
   if (giftSeen.size > 60) giftSeen.delete(giftSeen.keys().next().value);
-  const notice = el('giftNotice');
+  if (el('room').hidden) return;
   const caption = (event.sender || 'Üye') + ' → ' + (event.recipient || 'Oda sahibi') + ' · ' + giftCatalog[event.gift].name;
-  notice.textContent = caption;
+  const hasRibbon=window.partygoGiftRibbon?.local(event,'voice');
   window.alsatGiftEffects?.dismiss(voiceGiftScene);
   voiceGiftScene=window.alsatGiftEffects?.play(event.gift,caption);
-  notice.hidden = false;
-  notice.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 240);
-  clearTimeout(giftNoticeTimer);
-  giftNoticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+  if(!hasRibbon){
+    const notice=el('giftNotice');
+    notice.textContent=caption;
+    notice.hidden=false;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      notice.animate?.([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],240);
+    clearTimeout(giftNoticeTimer);
+    giftNoticeTimer=setTimeout(()=>{notice.hidden=true;},6000);
+  }
 }
 
 function giftArtNode(id) {
@@ -1533,7 +1539,12 @@ function updateMediaSession(room){
 
 function minimizeRoom(minimized){
   if(!connection)return;
-  if(minimized){closeRoomMenu();window.partygoCosmetics?.clearArrivals(el('voiceCosmeticArrivals'));}
+  if(minimized){
+    closeRoomMenu();
+    window.partygoCosmetics?.clearArrivals(el('voiceCosmeticArrivals'));
+    window.partygoGiftRibbon?.clearLocal();
+    window.alsatGiftEffects?.dismiss(voiceGiftScene);
+  }
   el('room').hidden=minimized;
   el('minimizedRoom').hidden=!minimized;
   syncSupportRecognition();
@@ -1743,6 +1754,7 @@ function clearRoomView() {
   chatSeen.clear();
   giftSeen.clear();
   window.alsatGiftEffects?.dismiss(voiceGiftScene);
+  window.partygoGiftRibbon?.clearLocal();
   clearChairTap();
   recentAdminEntries.clear();
   window.partygoEntryFx?.clear();

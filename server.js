@@ -169,6 +169,7 @@ const cosmeticStatic=new Map([
   ['/cosmetic-shop.css',['cosmetic-shop.css','text/css; charset=utf-8']],
   ['/voice-seat-fit.css',['voice-seat-fit.css','text/css; charset=utf-8']],
   ['/voice-gift-scores.css',['voice-gift-scores.css','text/css; charset=utf-8']],
+  ['/gift-ribbon.css',['gift-ribbon.css','text/css; charset=utf-8']],
   ['/cosmetic-effects.css',['cosmetic-effects.css','text/css; charset=utf-8']]
 ]);
 const {roomEntryGrants}=require('./room-entry-grants');

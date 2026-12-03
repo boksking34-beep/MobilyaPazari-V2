@@ -417,9 +417,10 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 #seats .voiceIdentity:has(>.pg-admin-badge)>.voiceLevel{grid-row:2;grid-column:1/-1;justify-self:center}
 #seats .pg-staff-admin-avatar>.seat-mic{z-index:3}
 #chatLog .pg-admin-badge{vertical-align:middle}
-</style><link rel="stylesheet" href="/level-tiers.css"><link rel="stylesheet" href="/cosmetic-effects.css">
+</style><link rel="stylesheet" href="/level-tiers.css"><link rel="stylesheet" href="/cosmetic-effects.css"><link rel="stylesheet" href="/gift-ribbon.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-catalog.js"></script>
+<script defer src="/live-gift-announcements.js?v=gift-ribbon-v1"></script>
 <script defer src="/gift-profile-client.js?v=kosmetik-1"></script>
 <script defer src="/room-entry-effects.js?v=room-audio-v2"></script>
 <script defer src="/gift-effects.js"></script>
@@ -427,7 +428,7 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <script defer src="/role-badges-client.js"></script>
 <script defer src="/member-presence-client.js"></script>
 <script defer src="/pull-refresh.js"></script>
-<script defer src="/voice-room.js?v=oda-admin-v1"></script>
+<script defer src="/voice-room.js?v=oda-gift-ribbon-v1"></script>
 <script defer src="/room-games-client.js"></script>
 <script defer src="/agency-ranking-client.js"></script>
 <link rel="stylesheet" href="/voice-seat-fit.css">
@@ -594,6 +595,7 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 </div>
 </section>
 <div id="tracks" hidden></div>
+<div id="giftAnnouncement" class="pgGiftRibbon" role="status" aria-live="polite" hidden></div>
 <div id="voiceCosmeticArrivals" class="pg-cosmetic-arrivals" aria-live="polite" aria-relevant="additions"></div>
 <dialog id="leaveRoomDialog" aria-labelledby="leaveRoomTitle" aria-describedby="leaveRoomHelp">
 <div class="roomMenuHeader"><h2 id="leaveRoomTitle">Sesli oda</h2><form method="dialog"><button type="submit" aria-label="Çıkış seçeneklerini kapat"><svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form></div>

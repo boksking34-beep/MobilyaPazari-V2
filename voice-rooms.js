@@ -279,7 +279,7 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     const liveNames = new Set(live.map(room=>room.name));
     const openByName = new Map(openRooms.map(config=>['voice-'+config.owner_id,config]));
     const names = new Set([...liveNames,...openByName.keys()]);
-    const events=await (roomEvents.activeTitles?.([...names,feedbackRoom])||Promise.resolve(new Map())).catch(()=>new Map());
+    const events=await (roomEvents?.activeTitles?.([...names,feedbackRoom])||Promise.resolve(new Map())).catch(()=>new Map());
     const results = await Promise.allSettled([...names].map(async name => {
       const participants = liveNames.has(name) ? await readParticipants(client,name) : [];
       const open = openByName.get(name);
