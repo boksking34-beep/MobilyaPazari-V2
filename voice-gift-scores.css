@@ -82,13 +82,22 @@
 #room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] > .chair > .avatar{
   position:relative;z-index:2;width:92%;height:92%;
 }
-#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] > .chair:has(> .pg-cosmetic-frame) > .avatar{
-  width:86%;height:86%;
+/* Dense chairs fit the whole equipped artwork above the captions. Each SVG has
+   a transparent portrait opening about two-thirds of its view box. Keep the
+   photo beneath the actual rim instead of painting over the wing/crown detail. */
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-member] > .chair:has(>.pg-cosmetic-frame){
+  --pg-frame-inset:0;--pg-voice-inset:0;
 }
-#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .pg-cosmetic-frame{
-  z-index:1;clip-path:inset(0);
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-member] > .chair:has(>.pg-cosmetic-frame)::before{
+  content:none;
 }
-#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .seat-mic{z-index:3}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-member] > .chair:has(>.pg-cosmetic-frame) > .avatar{
+  position:relative;z-index:1;width:71%;height:71%;
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-member] > .chair > .pg-cosmetic-frame{
+  z-index:2;clip-path:inset(0);
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-member] .seat-mic{z-index:3}
 #room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .seat-name{
   font-size:9px;font-weight:650;line-height:1;letter-spacing:normal;min-width:0;
 }

@@ -117,9 +117,6 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
   --seat-caption-room:39px;
   width:var(--framed-chair);
 }
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair:has(> .pg-cosmetic-frame){
-  --pg-frame-inset:0;--pg-voice-inset:0;
-}
 /* In crowded rooms, spend the cell on the portrait, not oversized labels.
    Only occupied seats reserve the second line for the level. */
 #room[data-seat-layout="20"]{--dense-seat-max:58px;--dense-seat-name:10px}
@@ -149,19 +146,8 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
 #room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat > .chair > .avatar{
   width:91%;height:91%;
 }
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair:has(> .pg-cosmetic-frame) > .avatar{
-  /* Put the artwork behind the photo so its original center opening cannot crop it. */
-  position:relative;z-index:2;width:82%;height:82%;
-}
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair > .pg-cosmetic-frame{
-  z-index:1;
-}
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat-mic{z-index:3}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .chair > .pg-cosmetic-voice{
   clip-path:inset(0 round 28%);
-}
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair > .pg-cosmetic-frame{
-  clip-path:inset(0);
 }
 #room[data-seat-layout] #seats .seat > :is(.voiceIdentity,.seat-role){
   position:relative;z-index:3;
