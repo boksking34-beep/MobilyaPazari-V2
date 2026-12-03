@@ -12,6 +12,7 @@ const items = Object.freeze([
 ].map(([id,category,name,price]) => Object.freeze({id,category,name,price})));
 const itemById = new Map(items.map(item=>[item.id,item]));
 const managementAppearance=Object.freeze({frame:'frame-imperial',voice:'voice-imperial'});
+const moderatorAppearance=Object.freeze({frame:'frame-admin-neon',voice:'voice-admin-neon'});
 const slots = ['frame','voice','name'];
 const empty = () => ({frame:null,voice:null,name:null});
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -46,7 +47,7 @@ const schema = `
   );
 `;
 
-function createCosmeticStore({db, account, body, initializeWallet, origin}) {
+function createCosmeticStore({db, account, body, initializeWallet, origin, staffRoles = async()=>({})}) {
   let ready;
   function prepare(){
     return ready ||= db.query(schema).catch(error=>{ready=null;throw error;});
@@ -88,16 +89,18 @@ function createCosmeticStore({db, account, body, initializeWallet, origin}) {
   async function active(ids){
     if(!ids.length) return {};
     await prepare();
+    const roles=await staffRoles(ids);
     const {rows}=await db.query(`
       SELECT u.id AS user_id,u.role,e.category,e.item_id FROM users u
       LEFT JOIN cosmetic_equipment e ON e.user_id=u.id
-      WHERE NOT u.blocked AND u.id=ANY($1::uuid[]) AND (e.item_id IS NOT NULL OR u.role='admin')
-    `,[ids]);
+      WHERE NOT u.blocked AND u.id=ANY($1::uuid[]) AND (e.item_id IS NOT NULL OR u.role='admin' OR u.id=ANY($2::uuid[]))
+    `,[ids,Object.keys(roles)]);
     const result={};
     for(const row of rows){
       const item = itemById.get(row.item_id);
-      if (row.role === 'admin') {
-        const equipped = result[row.user_id] ||= {...empty(),...managementAppearance};
+      if (row.role === 'admin' || roles[row.user_id]==='moderator') {
+        const reserved=row.role==='admin'?managementAppearance:moderatorAppearance;
+        const equipped = result[row.user_id] ||= {...empty(),...reserved};
         if (item?.category==='name' && row.category==='name') equipped.name=row.item_id;
       } else if (item && item.category===row.category) {
         (result[row.user_id] ||= empty())[row.category]=row.item_id;

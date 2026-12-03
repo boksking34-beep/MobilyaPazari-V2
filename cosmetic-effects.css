@@ -245,3 +245,143 @@
 #room[data-seat-layout="feedback"] .chair:has(> .pg-cosmetic-frame) > .avatar{width:65%;height:65%}
 #room[data-seat-layout="feedback"] .chair > .pg-cosmetic-frame,
 #room[data-seat-layout="feedback"] .chair > .pg-cosmetic-voice {clip-path:inset(0)}
+
+/* Delegated staff: cool cyan/violet trim is distinct from the gold Management role. */
+.pg-cosmetic-frame.pg-frame-admin-neon {
+  --pg-frame-art:url('/cosmetic-art/admin-neon.svg');
+  --pg-frame-glow:#21dff983;
+  --pg-frame-bright:#7e9dffc9;
+  --pg-star:#c3faff;
+  inset:var(--pg-frame-inset,-23%);
+  animation-duration:5.45s;
+}
+.pg-cosmetic-frame.pg-frame-admin-neon::before {top:16%;left:23%;width:8%;height:8%}
+.pg-cosmetic-frame.pg-frame-admin-neon::after {bottom:15%;right:23%;width:8%;height:8%}
+
+.pg-cosmetic-voice.pg-voice-admin-neon {
+  --pg-voice-core:#82f6ff;
+  --pg-voice-mid:#5bcbfa;
+  --pg-voice-edge:#ad70ff94;
+  inset:var(--pg-voice-inset,-14%);
+  border-color:#a6f8ff;
+  border-inline-end-color:#c097ff;
+  box-shadow:0 0 5px #58eaffbd,0 0 9px #905cff89,inset 0 0 4px #70d4ff7e;
+  animation:pg-admin-voice-pulse 1.4s ease-in-out infinite alternate;
+}
+.pg-cosmetic-voice.pg-voice-admin-neon::before {
+  inset:1px;
+  border:1px dashed #d5feff;
+  border-inline-color:#c894ff;
+  box-shadow:none;
+  animation-duration:5.4s;
+}
+.pg-cosmetic-voice.pg-voice-admin-neon::after {
+  inset:3px;
+  border:1px solid transparent;
+  border-block-start-color:#32dcf6;
+  border-inline-end-color:#dc8cff;
+  box-shadow:none;
+  animation-duration:3.7s;
+}
+@keyframes pg-admin-voice-pulse {
+  from {opacity:.69;filter:saturate(.92)}
+  to {opacity:.99;filter:saturate(1.3)}
+}
+
+.pg-admin-badge {
+  display:inline-flex;
+  align-items:center;
+  gap:.43em;
+  vertical-align:middle;
+  box-sizing:border-box;
+  white-space:nowrap;
+  border:1px solid #82e9f7;
+  border-radius:.55em;
+  padding:.18em .52em;
+  color:#f0fcff;
+  background:linear-gradient(118deg,#12374d,#2c2155 68%,#3a2059);
+  box-shadow:inset 0 1px #b3f3ff50,0 0 .59em #61dbf767;
+  text-shadow:0 0 .45em #82dfff9c;
+  font-weight:850;
+  font-size:.77em;
+  line-height:1.23;
+  letter-spacing:.085em;
+}
+.pg-admin-badge::before {
+  content:'';
+  display:block;
+  inline-size:.62em;
+  block-size:.62em;
+  flex:0 0 .62em;
+  background:linear-gradient(140deg,#d8feff,#57e4ff 58%,#d79efd);
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+
+:is(#personCard,#livePersonCard)[data-staff-role="moderator"] {
+  --card-frame:#8debff;
+  --pg-card-ink:#edfbff;
+  --pg-card-title:#bbf6ff;
+  --pg-card-edge:#6fbbd8bd;
+  --pg-card-action-edge:#8dc2fd78;
+  --pg-card-accent-left:#a4fbff;
+  --pg-card-accent-right:#cc9eff;
+  --pg-card-veil-left:#14738b5e;
+  --pg-card-veil-right:#5633b960;
+  --pg-card-base:#0c1228;
+  --pg-card-base-end:#171229;
+  --pg-card-border-glow:#67cbf064;
+  --pg-card-inner-glow:#5ac7fc24;
+}
+:is(#personCard,#livePersonCard)[data-staff-role="management"] {
+  --card-frame:#ffd884;
+  --pg-card-ink:#fff8e7;
+  --pg-card-title:#ffde91;
+  --pg-card-edge:#d6a452de;
+  --pg-card-action-edge:#dbb2727d;
+  --pg-card-accent-left:#ca9040;
+  --pg-card-accent-right:#fbe5a6;
+  --pg-card-veil-left:#ba782e69;
+  --pg-card-veil-right:#73532764;
+  --pg-card-base:#1e1311;
+  --pg-card-base-end:#201521;
+  --pg-card-border-glow:#df9d5367;
+  --pg-card-inner-glow:#edaf6831;
+}
+:is(#personCard,#livePersonCard):is([data-staff-role="moderator"],[data-staff-role="management"]) {
+  background:
+    linear-gradient(90deg,transparent,var(--pg-card-accent-left) 26%,var(--pg-card-accent-right) 74%,transparent) top/100% 1px no-repeat,
+    radial-gradient(ellipse at 12% 0%,var(--pg-card-veil-left),transparent 60%),
+    radial-gradient(ellipse at 97% 5%,var(--pg-card-veil-right),transparent 60%),
+    linear-gradient(150deg,var(--pg-card-base),var(--pg-card-base-end));
+  color:var(--pg-card-ink);
+  border-color:var(--pg-card-edge);
+  box-shadow:0 -8px 33px #060411ad,0 0 19px var(--pg-card-border-glow),inset 0 0 28px var(--pg-card-inner-glow);
+}
+:is(#personCard,#livePersonCard):is([data-staff-role="moderator"],[data-staff-role="management"])
+  :is(#personCardTitle,#personProfileName,#livePersonName,#livePersonProfile) {
+  color:var(--pg-card-title);
+}
+:is(#personCard,#livePersonCard):is([data-staff-role="moderator"],[data-staff-role="management"])
+  :is(#personGift,#livePersonGift,#personFriend,.personActions button) {
+  background:color-mix(in srgb,var(--pg-card-veil-right) 64%,#09081751);
+  border-color:var(--pg-card-action-edge);
+}
+:is(#personCard,#livePersonCard):is([data-staff-role="moderator"],[data-staff-role="management"])
+  :is(button,a):focus-visible {
+  outline-color:var(--pg-card-title);
+}
+@media (prefers-reduced-motion:reduce) {
+  .pg-cosmetic-frame.pg-frame-admin-neon,
+  .pg-cosmetic-voice.pg-voice-admin-neon,
+  .pg-cosmetic-voice.pg-voice-admin-neon::before,
+  .pg-cosmetic-voice.pg-voice-admin-neon::after {animation:none}
+}
+@media (forced-colors:active) {
+  .pg-admin-badge {color:CanvasText;border-color:Highlight;text-shadow:none}
+  .pg-cosmetic-voice.pg-voice-admin-neon {border-color:Highlight}
+}
+
+#livePersonCard:is([data-staff-role="moderator"],[data-staff-role="management"]) {
+  border-width:1px;
+  border-radius:clamp(16px,5vw,22px);
+}

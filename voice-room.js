@@ -156,14 +156,49 @@ function participantLevel(participant) {
   } catch {}
   return isAdminParticipant(participant) ? 180 : 0;
 }
-function nameBadges(container, level, admin, theme, roles) {
-  const badge = document.createElement('span');
-  badge.className = 'voiceLevel' + (admin ? ' gold' : '');
-  if (theme) badge.dataset.badge = theme;
-  const number = Number.isInteger(level) ? level : (admin ? 180 : 0);
-  badge.textContent = 'Lv. ' + number;
-  badge.dataset.levelTier = String(Math.min(180,Math.max(0,Math.floor(number/10)*10)));
-  container.append(badge);
+function ownVoiceStaffRole(){
+  if(user?.role==='admin')return 'management';
+  return (connection&&Object.hasOwn(connection,'staffRole')?connection.staffRole:user?.staffRole)==='moderator'?'moderator':null;
+}
+function voiceStaffRole(participant){
+  if(!participant)return null;
+  if(participant.identity===String(user?.id))return ownVoiceStaffRole();
+  try {
+    const data=JSON.parse(participant.metadata||'{}');
+    if(data.admin===true||data.staffRole==='management')return 'management';
+    if(data.staffRole==='moderator')return 'moderator';
+  } catch {}
+  return null;
+}
+function drawVoiceStaffCosmetic(anchor,role,speaking=false){
+  if(!anchor)return;
+  anchor.classList.toggle('pg-staff-admin-avatar',role==='moderator');
+  for(const [part,visible] of [['frame',role==='moderator'],['voice',role==='moderator'&&speaking]]){
+    let layer=anchor.querySelector(':scope > [data-pg-staff-layer="'+part+'"]');
+    if(!visible){layer?.remove();continue;}
+    if(layer)continue;
+    layer=document.createElement('span');
+    layer.dataset.pgStaffLayer=part;
+    layer.className='pg-cosmetic-'+part+' pg-'+part+'-admin-neon';
+    layer.setAttribute('aria-hidden','true');
+    anchor.append(layer);
+  }
+}
+function nameBadges(container, level, admin, theme, roles, {staffRole,hideLevel=false}={}) {
+  if(!admin&&staffRole==='moderator'){
+    const adminBadge=document.createElement('span');
+    adminBadge.className='pg-admin-badge';adminBadge.textContent='ADMİN';
+    container.append(' ',adminBadge);
+  }
+  if(!hideLevel){
+    const badge = document.createElement('span');
+    badge.className = 'voiceLevel' + (admin ? ' gold' : '');
+    if (theme) badge.dataset.badge = theme;
+    const number = Number.isInteger(level) ? level : (admin ? 180 : 0);
+    badge.textContent = 'Lv. ' + number;
+    badge.dataset.levelTier = String(Math.min(180,Math.max(0,Math.floor(number/10)*10)));
+    container.append(badge);
+  }
   window.roleBadges?.show(container,roles);
   if (admin) {
     const role = document.createElement('span');
@@ -172,12 +207,7 @@ function nameBadges(container, level, admin, theme, roles) {
     container.append(role);
   }
 }
-function isAdminParticipant(participant) {
-  if (!participant) return false;
-  if (participant.identity === String(user?.id)) return user.role === 'admin';
-  try { return JSON.parse(participant.metadata || '{}').admin === true; }
-  catch { return false; }
-}
+const isAdminParticipant=participant=>voiceStaffRole(participant)==='management';
 function adminEntry(participant) {
   if (!isAdminParticipant(participant) || recentAdminEntries.has(participant.sid)) return;
   if (recentAdminEntries.size >= 100) recentAdminEntries.delete(recentAdminEntries.values().next().value);
@@ -310,7 +340,7 @@ function render(room) {
   paintAudioControls(room);
   syncSupportRecognition();
   const invisible=el('voiceInvisible');
-  invisible.hidden=!admin;
+  invisible.hidden=!ownVoiceStaffRole();
   invisible.setAttribute('aria-pressed',String(Boolean(room.invisible)));
   invisible.lastElementChild.textContent=room.invisible?'Görünmez modu kapat':'Görünmez modu aç';
   el('roomChatTile').hidden=room.invisible;
@@ -391,7 +421,7 @@ function render(room) {
       identity.className='voiceIdentity';
       identity.append(name);
       if (isAdminParticipant(participant)) name.classList.add('gold-name');
-      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
+      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant),{staffRole:voiceStaffRole(participant)});
       const picture = avatar(participant.identity, name.textContent,true);
       if (participant !== local) {
         const open=button('',()=>openPerson(participant,canManage));
@@ -404,7 +434,7 @@ function render(room) {
         await action('invite',participant.identity);
         status(displayName(participant) + ' mikrofona davet edildi.');
       }));
-      if (canManage && !isAdminParticipant(participant)) row.append(button('Çıkar', () => remove(participant)));
+      if (canManage && !voiceStaffRole(participant)) row.append(button('Çıkar', () => remove(participant)));
       return row;
     }) : [Object.assign(item('Şu anda dinleyici yok.'),{className:'listener-empty'})]));
     const selected = seats.find(participant => participant.identity === selectedMember);
@@ -422,7 +452,7 @@ function render(room) {
           button('Mikrofonu kapat', () => action('mute', selected.identity)),
           button('Koltuğu boşalt', () => action('revoke', selected.identity))
         );
-        if (!isAdminParticipant(selected)) controls.append(button('Çıkar', () => remove(selected)));
+        if (!voiceStaffRole(selected)) controls.append(button('Çıkar', () => remove(selected)));
       }
       controls.append(button('Kapat', () => { selectedMember = null; render(room); }));
     }
@@ -436,6 +466,7 @@ function render(room) {
     const chair = node.querySelector('.chair');
     const cosmetics=window.partygoCosmetics;
     if(cosmetics)cosmetics.bindAnchor(chair,cosmetics.member(participant),{speaking:speakers.has(node.dataset.member)});
+    drawVoiceStaffCosmetic(chair,voiceStaffRole(participant),speakers.has(node.dataset.member));
     chair.setAttribute('aria-label', chair.dataset.label + (mic.hidden ? ', mikrofon açık' : ', mikrofon kapalı'));
   }
 }
@@ -513,7 +544,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   const identity = document.createElement('span');
   identity.className = 'voiceIdentity';
   identity.append(caption);
-  if (participant) nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
+  if (participant) nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant),{staffRole:voiceStaffRole(participant)});
   row.append(chair, identity);
   if (host) {
     const role = document.createElement('span');
@@ -525,6 +556,8 @@ function seatNode(participant, number, canManage, canUse, owner) {
 }
 
 async function openPerson(participant,canManage,hasSeat=false) {
+  const room=connection;
+  if(!room)return;
   const card=el('personCard');
   const id=participant.identity;
   const peer={id,participant};
@@ -535,13 +568,17 @@ async function openPerson(participant,canManage,hasSeat=false) {
   name.id='personProfileName';
   name.textContent=displayName(participant);
   const level=participantLevel(participant);
-  const admin=isAdminParticipant(participant);
+  const staffRole=voiceStaffRole(participant);
+  const admin=staffRole==='management';
   if (admin) name.classList.add('gold-name');
+  card.dataset.staffRole=staffRole||'';
   card.dataset.frame=admin || level>=60 ? 'gold' : level>=30 ? 'blue' : level>=10 ? 'silver' : 'violet';
   const badges=document.createElement('span');
   badges.className='voiceIdentity';
-  nameBadges(badges,level,admin,participantBadge(participant),participantRoles(participant));
-  profile.replaceChildren(avatar(id,name.textContent,true),name,badges,window.memberPresence.badge(id,()=>card.open));
+  nameBadges(badges,level,admin,participantBadge(participant),participantRoles(participant),{staffRole,hideLevel:staffRole==='moderator'});
+  const portrait=avatar(id,name.textContent,true);
+  drawVoiceStaffCosmetic(portrait,staffRole);
+  profile.replaceChildren(portrait,name,badges,window.memberPresence.badge(id,()=>card.open));
   api('/profile/symbol/'+encodeURIComponent(id)).then(({profile_symbol:value})=>{
     if (card.peer!==peer || !card.open || !['woman','man'].includes(value)) return;
     const label=value==='woman'?'Kadın':'Erkek';
@@ -589,7 +626,27 @@ async function openPerson(participant,canManage,hasSeat=false) {
     catch(error){feedback.textContent=error.message}
     finally{ban.disabled=false}
   };
-  const room=connection;
+  const tempBan=el('personRoomBan');
+  const myStaffRole=ownVoiceStaffRole();
+  tempBan.hidden=own || !myStaffRole || staffRole==='management' ||
+    (myStaffRole==='moderator' && staffRole==='moderator') || !/^[a-f0-9-]{36}$/i.test(id);
+  const tempButtons=[...tempBan.querySelectorAll('[data-hours]')];
+  for(const control of tempButtons){
+    control.disabled=false;
+    control.onclick=async()=>{
+      if(tempBan.hidden||control.disabled||connection!==room||card.peer!==peer)return;
+      const hours=Number(control.dataset.hours);
+      if(!confirm(displayName(participant)+' hesabının PartyGo erişimi '+hours+' saat durdurulsun mu?'))return;
+      for(const other of tempButtons)other.disabled=true;
+      try{
+        await api('/voice/control',{action:'temporary-ban',room:room.name,target:id,hours,invisible:room.invisible===true});
+        if(connection===room)status('Üyenin PartyGo erişimi '+hours+' saat durduruldu.');
+        if(card.peer===peer&&card.open)card.close();
+        await refresh();
+      }catch(error){if(card.peer===peer)feedback.textContent=error.message;}
+      finally{if(card.peer===peer)for(const other of tempButtons)other.disabled=false;}
+    };
+  }
   const delegate=el('personDelegate');
   delegate.hidden=own || room.invisible || isFeedback(room) || !isOwner(room);
   const paintDelegate=()=>{
@@ -614,7 +671,7 @@ async function openPerson(participant,canManage,hasSeat=false) {
   };
   const kick=el('personKick');
   const hostId=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
-  kick.hidden=own || room.invisible || (!isOwner(room) && !room.moderator) || id===hostId || isAdminParticipant(participant);
+  kick.hidden=own || room.invisible || (!isOwner(room) && !room.moderator) || id===hostId || Boolean(staffRole);
   kick.onclick=async()=>{
     if(kick.hidden||connection!==room||!confirm(displayName(participant)+' odadan çıkarılsın mı?'))return;
     try { await action('remove',id); if(card.peer===peer)card.close(); }
@@ -1017,7 +1074,11 @@ function showChat(messages, forceScroll = false, serverNow = null) {
     const name = document.createElement('strong');
     name.textContent = event.admin ? 'ARAS' : event.name;
     if (event.support) name.classList.add('supportChatName');
-    else nameBadges(name,event.level,event.admin,event.badge,event.roles);
+    else {
+      const peer=event.member===user?.id?connection?.localParticipant:connection?.remoteParticipants.get(event.member);
+      const staffRole=Object.hasOwn(event,'staffRole')?event.staffRole:voiceStaffRole(peer);
+      nameBadges(name,event.level,event.admin,event.badge,event.roles,{staffRole});
+    }
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
     const message = document.createElement('span');
@@ -1220,6 +1281,7 @@ async function openGifts(recipient) {
 }
 
 async function remove(participant) {
+  if (voiceStaffRole(participant))return;
   if (confirm(displayName(participant) + ' odadan çıkarılsın mı?')) await action('remove', participant.identity);
 }
 
@@ -1709,10 +1771,11 @@ async function join(name, invisible=false, previous=null, resume=null) {
       if (resume || changingRoom || error.code !== 'password_required') throw error;
       const password = prompt('Bu oda kilitli. Oda şifresini gir.');
       if (password === null) return;
-      token = await api('/voice/control',{action:'join',room:name,password});
+      token = await api('/voice/control',{action:'join',room:name,password,invisible});
     }
     room.feedbackHostId=token.hostId;
     room.moderator=token.roomModerator===true;
+    if(Object.hasOwn(token,'staffRole'))room.staffRole=token.staffRole;
     room.invisible=invisible;
     if(!previous)connection=room;
     await room.connect(token.url, token.token, { maxRetries: 0 });
@@ -1827,6 +1890,7 @@ async function refresh() {
       seatState = state;
       room.events=state.roomEvents;
       room.moderator = state.roomModerator === true;
+      if(Object.hasOwn(state,'staffRole'))room.staffRole=state.staffRole;
       room.moderators = state.moderators || [];
       if (music?.room===room && !canPlayRoomMedia(room)) stopMusic();
       renderYoutube(state.youtube,state.serverNow);
@@ -2002,7 +2066,7 @@ el('chatForm').onsubmit = async event => {
 el('open').onclick = () => join('voice-' + user.id);
 el('voiceInvisible').onclick=()=>{
   const room=connection;
-  if(user?.role==='admin'&&room)join(room.name,!room.invisible,room);
+  if(ownVoiceStaffRole()&&room)join(room.name,!room.invisible,room);
 };
 const leaveRoomDialog=el('leaveRoomDialog');
 const openLeaveOptions=()=>{

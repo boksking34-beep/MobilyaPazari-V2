@@ -1,10 +1,11 @@
-const { RoomServiceClient, TrackSource } = require('livekit-server-sdk');
+const { RoomServiceClient, TrackSource, ParticipantInfo_State } = require('livekit-server-sdk');
 
 const roomPattern = /^seller-[a-zA-Z0-9-]{1,80}$/;
 const viewerPattern = /^viewer-[a-f0-9-]{36}$/;
+const memberPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const requestLifetime = 60_000;
 
-function createGuestHandler({ account, body, service, now = Date.now }) {
+function createGuestHandler({ account, body, service, moderation, onAccountBanned, now = Date.now }) {
   const rooms = new Map();
   const changing = new Set();
   let discoverRooms = true;
@@ -14,6 +15,63 @@ function createGuestHandler({ account, body, service, now = Date.now }) {
       return JSON.parse(participant?.metadata || '{}').member === String(user.id);
     } catch {
       return false;
+    }
+  }
+
+  function connected(participant) {
+    return typeof participant?.identity==='string' && participant.state!==ParticipantInfo_State.DISCONNECTED &&
+      (participant.kind==null || participant.kind===0);
+  }
+
+  function visible(participant) {
+    return connected(participant) && !participant.permission?.hidden && !participant.identity.startsWith('monitor-');
+  }
+
+  function memberId(participant, hostId) {
+    if (participant.identity==='host-'+hostId && memberPattern.test(hostId)) return hostId;
+    if (!viewerPattern.test(participant.identity)) return null;
+    try{
+      const member=JSON.parse(participant.metadata||'{}').member;
+      return typeof member==='string'&&memberPattern.test(member)?member:null;
+    }catch{return null;}
+  }
+
+  async function temporaryBan(reqData,user,room) {
+    if (!moderation || !await moderation.getRole(user.id))
+      return {status:403,error:'Bu işlem yalnızca Yönetim ve ADMİN hesaplarına açık.'};
+    const { identity, hours }=reqData;
+    const hostId=room.slice(7);
+    if(![2,24].includes(hours))return {status:400,error:'Süre 2 veya 24 saat olmalı.'};
+    if(typeof identity!=='string'||(identity!=='host-'+hostId&&!viewerPattern.test(identity)))
+      return {status:400,error:'Geçersiz yayın üyesi.'};
+    const client=service();
+    if(!client)return {status:503,error:'Yayın altyapısı hazır değil'};
+    const participants=await client.listParticipants(room).catch(error=>{
+      if(error.status===404||error.code==='not_found')return [];
+      throw error;
+    });
+    const actorId=String(user.id);
+    const actor=participants.find(p=>connected(p)&&(p.identity==='monitor-'+actorId||
+      p.identity==='host-'+actorId||matchesMember(p,user)));
+    if(!actor)return {status:409,error:'Önce yayına bağlan.'};
+    const target=participants.find(p=>visible(p)&&p.identity===identity);
+    const targetId=target&&memberId(target,hostId);
+    if(!targetId||targetId===actorId)return {status:404,error:'Üye artık yayında değil.'};
+    try {
+      const {expiresAt}=await moderation.banAccountById(actorId,targetId,hours);
+      const state=rooms.get(room);
+      const allConnections=participants.filter(p=>connected(p)&&
+        (p.identity==='monitor-'+targetId||memberId(p,hostId)===targetId));
+      for(const p of allConnections){
+        state?.requests.delete(p.identity);
+        if(state?.guest?.sid===p.sid)state.guest=null;
+      }
+      const removed=await Promise.allSettled(allConnections.map(async p=>client.removeParticipant(room,p.identity)));
+      if(onAccountBanned)void Promise.resolve().then(()=>onAccountBanned(targetId)).catch(()=>{});
+      return {status:200,ok:true,expiresAt,disconnected:removed.every(r=>r.status==='fulfilled')};
+    }catch(error){
+      if([400,403,404,409].includes(error.status))return {status:error.status,error:error.message};
+      throw error;
     }
   }
 
@@ -60,10 +118,15 @@ function createGuestHandler({ account, body, service, now = Date.now }) {
       return reply(403, { error: 'Geçersiz kaynak' });
     const user = await account(req);
     if (!user) return reply(401, { error: 'Konuk işlemleri için üye girişi gerekli' });
-    const { room, identity, action, mode } = (await body(req)) || {};
+    const data = (await body(req)) || {};
+    const { room, identity, action, mode } = data;
     if (typeof room !== 'string' || !roomPattern.test(room))
       return reply(400, { error: 'Geçersiz yayın' });
     const isHost = room === 'seller-' + user.id;
+    if (action==='temporary-ban') {
+      const {status,...result}=await temporaryBan(data,user,room);
+      return reply(status,result);
+    }
     if (['list', 'approve', 'remove'].includes(action) && !isHost)
       return reply(403, { error: 'Bu işlemi yayıncı yapabilir' });
 
@@ -91,6 +154,12 @@ function createGuestHandler({ account, body, service, now = Date.now }) {
       if (!host) return reply(409, { error: 'Yayıncı bağlantısı kapalı' });
       const participant = participants.find(p => p.identity === identity);
       if (!participant) return reply(404, { error: 'İzleyici artık yayında değil' });
+      if (action==='remove'&&moderation) {
+        const targetId=memberId(participant,room.slice(7));
+        const role=targetId&&await moderation.getRole(targetId);
+        if(role==='management'||role==='moderator')
+          return reply(403,{error:'Bu yetkili yayından çıkarılamaz.'});
+      }
       const state = rooms.get(room) || { hostSid: host.sid, requests: new Map(), guest: null };
 
       if (action === 'request') {

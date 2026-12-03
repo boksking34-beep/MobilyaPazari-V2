@@ -136,3 +136,59 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
 #room[data-seat-layout] #seats .seat > :is(.voiceIdentity,.seat-role){
   position:relative;z-index:3;
 }
+
+/* In smaller personal rooms let the chat, rather than an empty stage, grow into the
+   available space. Keep the larger rooms' fitted seat grid and Feedback unchanged. */
+@media (orientation:portrait), (min-height:501px){
+  body.in-room #room[data-seat-layout="4"]{--chat-seat-row:clamp(69px,13dvh,110px)}
+  body.in-room #room[data-seat-layout="8"]{--chat-seat-row:clamp(61px,10dvh,86px)}
+  body.in-room #room[data-seat-layout="12"]{--chat-seat-row:clamp(51px,8.3dvh,72px)}
+  body.in-room #room[data-seat-layout="20"]{--chat-seat-row:clamp(43px,7.4dvh,61px)}
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) .stage{
+    flex:0 1 auto;
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #seats{
+    flex:0 1 auto;
+    height:calc(var(--seat-rows) * var(--chat-seat-row) + var(--featured-row-extra,0px));
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats:has(>.seat[data-host-feature]){
+    --featured-row-extra:30px;
+    grid-template-rows:minmax(0,1.42fr) repeat(calc(var(--seat-rows) - 1),minmax(0,1fr));
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #roomChat{
+    flex:1 0 112px;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #roomChat:has(#emojiTray:not([hidden])){
+    flex-basis:min(42dvh,190px);
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #roomChatContent{
+    flex:1 1 auto;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #chatLog{
+    flex:1 1 0;
+    min-height:0;
+    max-height:none;
+    overflow-y:auto;
+    overscroll-behavior-y:contain;
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #roomChatContent>:is(h3,#roomNotices,#giftNotice,#chatForm){
+    flex-shrink:0;
+  }
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #emojiTray{
+    max-height:min(24dvh,144px);
+    overflow-y:auto;
+  }
+}
+@media (min-width:760px) and (min-height:501px){
+  body.in-room #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"],[data-seat-layout="20"]) #roomChat:has(#roomGameConsole:not([hidden])){
+    display:grid;
+    align-items:stretch;
+    grid-template-rows:minmax(0,1fr);
+  }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101119">
+  <meta name="robots" content="noindex">
+  <title>Personel paneli · PartyGo</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/staff-panel.css">
+  <script src="/staff-panel.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a href="/" class="back">‹ <span>PartyGo</span></a>
+    <span id="staff-role" class="role" hidden></span>
+  </header>
+  <main>
+    <h1 id="staff-title">Personel paneli</h1>
+    <p id="staff-scope">Yetkiler kontrol ediliyor…</p>
+    <p id="staff-notice" class="notice" role="status" aria-atomic="true"></p>
+    <a href="/giris" class="action" id="staff-login" hidden>Giriş yap</a>
+    <button type="button" id="staff-retry" hidden>Tekrar dene</button>
+    <section class="panel" id="staff-ban" aria-labelledby="staff-ban-title" hidden>
+      <h2 id="staff-ban-title">Geçici hesap yasağı</h2>
+      <p id="staff-ban-note">Yasak oda bazlı değil, hesabın tamamında geçerlidir. Süre dolunca kendiliğinden sona erer.</p>
+      <form id="ban-form">
+        <div class="fields">
+          <label>Üye numarası<input id="ban-id" name="publicId" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="19" pattern="[1-9][0-9]{0,18}" required aria-describedby="staff-ban-note"></label>
+          <label>Süre<select name="hours" required>
+            <option value="">Süre seç</option>
+            <option value="2">2 saat</option>
+            <option value="24">24 saat</option>
+          </select></label>
+        </div>
+        <button type="submit" class="action danger">Yasağı incele</button>
+        <p class="result" id="ban-result" role="status" aria-atomic="true"></p>
+      </form>
+    </section>
+    <section class="panel" id="staff-roles" aria-labelledby="staff-roles-title" hidden>
+      <h2 id="staff-roles-title">ADMİN yetkileri</h2>
+      <p>Üye numarasıyla ADMİN yetkisi ver veya kaldır. ADMİN, Yönetim yetkilerini devralmaz.</p>
+      <form id="role-form">
+        <label>Üye numarası<input id="role-id" name="publicId" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="19" pattern="[1-9][0-9]{0,18}" required></label>
+        <div class="actions">
+          <button type="submit" name="operation" value="grant" class="action">Yetki ver</button>
+          <button type="submit" name="operation" value="revoke">Yetkiyi kaldır</button>
+        </div>
+        <p class="result" id="role-result" role="status" aria-atomic="true"></p>
+      </form>
+      <h3>Yetki verilen hesaplar</h3>
+      <ul id="staff-list" aria-label="Yetki verilen ADMİN hesapları"></ul>
+      <p id="staff-empty">Henüz ADMİN yetkisi verilmemiş.</p>
+    </section>
+    <section class="panel" id="staff-management" aria-labelledby="staff-management-title" hidden>
+      <h2 id="staff-management-title">Yönetim işlemleri</h2>
+      <nav class="actions" aria-label="Yönetim işlemleri">
+        <a class="action secondary" href="/yonetim/odemeler">Ödeme onayları</a>
+        <a class="action secondary" href="/yonetim/izleme">Yayın izleme ve duyurular</a>
+      </nav>
+    </section>
+  </main>
+  <dialog id="staff-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <div class="actions">
+        <button type="submit" value="cancel" autofocus>Vazgeç</button>
+        <button type="submit" value="approve" id="confirm-approve" class="action danger">Onayla</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

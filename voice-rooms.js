@@ -39,7 +39,7 @@ const mediaSources = (mic,music) => [
 ];
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level, entryAccess = async()=>null, vipFor, displayName, rolesFor, roomEvents, sessionHash, lifecycleClock = Date.now, lifecycleEnabled = true }) {
+function createVoiceRooms({ account, body, db, service, level, entryAccess = async()=>null, vipFor, displayName, rolesFor, roomEvents, sessionHash, moderation, onAccountBanned, lifecycleClock = Date.now, lifecycleEnabled = true }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
@@ -323,11 +323,16 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     }
     const permanent=room===feedbackRoom;
     const admin = user.role === 'admin';
+    const staffRole=admin?'management':(await moderation?.getRole(user.id))==='moderator'?'moderator':null;
     const hostId = permanent ? (await db.query("SELECT id FROM users WHERE public_id=1 AND role='admin' AND NOT blocked")).rows[0]?.id : room.slice(6);
     const isOwner = user.id===hostId && (!permanent || admin);
     const canManage = isOwner || (!permanent && admin);
     const hidden=data.invisible===true;
-    if(hidden&&!admin)return reply(403,{error:'Görünmez mod yalnızca Yönetim’e açık.'});
+    if(hidden&&!staffRole)return reply(403,{error:'Görünmez mod yalnızca Yönetim ve ADMİN hesaplarına açık.'});
+    if (action==='join' || action==='state') {
+      const expiresAt=await moderation?.isAccountBanned(user.id);
+      if (expiresAt) return reply(403,{code:'account_temporarily_banned',error:'Hesabın geçici olarak uzaklaştırıldı.',expiresAt});
+    }
     if (permanent && ['close','password','background','appearance','seat-limit'].includes(action))
       return reply(403,{error:'Yönetim Feedback sürekli açık bir odadır.'});
     if ((['approve', 'deny', 'mute', 'revoke', 'close', 'seat-lock'].includes(action) && !canManage) ||
@@ -347,7 +352,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     if (!isOpen && !opening) return reply(404, { error: 'Oda şu anda kapalı.' });
     if (!permanent && isOpen && config.is_open == null) await setRoomOpen(hostId,true,true);
     const state = roomState(room, config.seat_limit);
-    if (!(permanent ? isOwner : admin) && state?.removed.has(String(user.id))) return reply(403, { error: 'Oda sahibi seni bu oturumdan çıkardı.' });
+    if (!(permanent ? isOwner || staffRole==='moderator' : staffRole) && state?.removed.has(String(user.id))) return reply(403, { error: 'Oda sahibi seni bu oturumdan çıkardı.' });
 
     if (action === 'join') {
       if (!permanent && !isOwner && !await eligible(hostId)) return reply(404, { error: 'Oda şu anda kapalı.' });
@@ -370,7 +375,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
         hidden||resuming?null:entryAccess(user.id,{admin}).catch(()=>null),
       ]);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: roomTokenSeconds, metadata:JSON.stringify({admin,username:admin?'ARAS':profile.name,...entryAccessMetadata(entry),level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
+        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: roomTokenSeconds, metadata:JSON.stringify({admin,staffRole,username:admin?'ARAS':profile.name,...entryAccessMetadata(entry),level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
       });
       const sources = hidden ? [] : mediaSources(isOwner || (resuming && state.seats.has(identity)),canPlayMedia);
       token.addGrant({
@@ -384,14 +389,36 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       const joinedState=roomState(room,config.seat_limit);
       joinedState.joinGeneration=(joinedState.joinGeneration??0)+1;
       joinedState.resumes.set(identity,{...resume,passwordHash:config.password_hash});
-      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator, resume });
+      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator, staffRole, resume });
     }
 
     const visibleSelf=participants.find(p=>p.identity===String(user.id));
-    const monitor=admin&&participants.find(p=>p.identity===monitorPrefix+user.id);
+    const monitor=staffRole&&participants.find(p=>p.identity===monitorPrefix+user.id);
     const self=hidden?monitor:visibleSelf;
-    if(hidden&&!['state','leave','close','ban','approve','deny','mute','revoke','remove','seat-lock'].includes(action))
+    if(hidden&&!['state','leave','close','ban','temporary-ban','approve','deny','mute','revoke','remove','seat-lock'].includes(action))
       return reply(403,{error:'Bu işlem için görünmez modu kapat.'});
+    if(action==='temporary-ban'){
+      if(!staffRole||!moderation)return reply(403,{error:'Bu işlem yalnızca Yönetim ve ADMİN hesaplarına açık.'});
+      if(!isConnectedPerson(self))return reply(409,{error:'Önce odaya bağlan.'});
+      if(![2,24].includes(data.hours))return reply(400,{error:'Süre 2 veya 24 saat olmalı.'});
+      if(typeof target!=='string'||target===String(user.id)||!participants.some(p=>isVisiblePerson(p)&&p.identity===target))
+        return reply(404,{error:'Üye artık odada değil.'});
+      try{
+        const result=await moderation.banAccountById(user.id,target,data.hours);
+        const identities=[target,monitorPrefix+target];
+        for(const id of identities){
+          state.requests.delete(id);state.invitations.delete(id);
+          state.resumes.delete(id);state.seats.delete(id);
+        }
+        const connections=participants.filter(p=>identities.includes(p.identity)&&isConnectedPerson(p));
+        const removed=await Promise.allSettled(connections.map(async p=>client.removeParticipant(room,p.identity)));
+        if(onAccountBanned)void Promise.resolve().then(()=>onAccountBanned(target)).catch(()=>{});
+        return reply(200,{ok:true,expiresAt:result.expiresAt,disconnected:removed.every(r=>r.status==='fulfilled')});
+      }catch(error){
+        if([400,403,404,409].includes(error.status))return reply(error.status,{error:error.message});
+        throw error;
+      }
+    }
     if(action==='ban'){
       if(!admin)return reply(403,{error:'Bu işlem yalnızca Yönetim’e açık.'});
       if(!self)return reply(409,{error:'Önce odaya bağlan.'});
@@ -500,7 +527,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       return reply(200, {
         resume:{key,until},
         roomEvents:!hidden ? await roomEvents.preferences(room,user.id) : null,
-        roomModerator:moderator, moderators:isOwner ? [...moderators] : [],
+        roomModerator:moderator, staffRole, moderators:isOwner ? [...moderators] : [],
         youtube:state.youtube || null, serverNow:Date.now(),
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
@@ -626,7 +653,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, level:memberLevel, badge, roles:await rolesFor(user.id), text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
+      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, staffRole, level:memberLevel, badge, roles:await rolesFor(user.id), text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
       state.chat.push(event);
       let supportReply;
       if (permanent && !hidden && !reaction) {
@@ -665,8 +692,11 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       return reply(200, { ok: true });
     }
     if (action === 'close') {
-      if (!admin && (await db.query("SELECT 1 FROM users WHERE role='admin' AND id=ANY($1::uuid[])", [participants.filter(p=>!isMonitor(p)).map(p=>p.identity)])).rowCount)
-        return reply(403,{error:'Yönetim odadayken odayı yalnızca Yönetim kapatabilir.'});
+      const otherVisible=participants.filter(p=>p.identity!==String(user.id)&&isVisiblePerson(p));
+      if (!admin && (moderation
+        ? (await Promise.all(otherVisible.map(p=>moderation.getRole(p.identity)))).some(Boolean)
+        : (await db.query("SELECT 1 FROM users WHERE role='admin' AND id=ANY($1::uuid[])", [otherVisible.map(p=>p.identity)])).rowCount))
+        return reply(403,{error:'Bir yetkili odadayken odayı yalnızca Yönetim kapatabilir.'});
       await setRoomOpen(hostId,false);
       await roomEvents.stop(room);
       rooms.delete(room);
@@ -677,11 +707,13 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     if (!['approve', 'deny', 'mute', 'revoke', 'remove'].includes(action)) {
       return reply(400, { error: 'Geçersiz işlem.' });
     }
-    const participant = participants.find(item => item.identity === target && (item.identity !== hostId || (!permanent && admin && action === 'remove')));
+    const participant = participants.find(item => isVisiblePerson(item) && item.identity === target && (item.identity !== hostId || (!permanent && admin && action === 'remove')));
     if (!participant) return reply(404, { error: 'Üye artık odada değil.' });
     if (action === 'remove') {
-      const role = (await db.query('SELECT role FROM users WHERE id=$1',[target])).rows[0]?.role;
-      if (role === 'admin') return reply(403,{error:'Yönetim hesabı odadan çıkarılamaz.'});
+      const role = moderation ? await moderation.getRole(target) :
+        ((await db.query('SELECT role FROM users WHERE id=$1',[target])).rows[0]?.role==='admin'?'management':null);
+      if (role === 'management' || role==='moderator')
+        return reply(403,{error:'Bu yetkili odadan çıkarılamaz.'});
       if (participant.identity === hostId) {
         await setRoomOpen(hostId,false);
         await roomEvents.stop(room);
