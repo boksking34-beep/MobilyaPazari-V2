@@ -1039,7 +1039,7 @@ function showGift(event) {
   const notice = el('giftNotice');
   const caption = (event.sender || 'Üye') + ' → ' + (event.recipient || 'Oda sahibi') + ' · ' + giftCatalog[event.gift].name;
   notice.textContent = caption;
-  voiceGiftScene?.remove();
+  window.alsatGiftEffects?.dismiss(voiceGiftScene);
   voiceGiftScene=window.alsatGiftEffects?.play(event.gift,caption);
   notice.hidden = false;
   notice.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 240);
@@ -1534,7 +1534,7 @@ function clearRoomView() {
   avatars.clear();
   chatSeen.clear();
   giftSeen.clear();
-  voiceGiftScene?.remove();
+  window.alsatGiftEffects?.dismiss(voiceGiftScene);
   clearChairTap();
   recentAdminEntries.clear();
   clearTimeout(adminEntryTimer);

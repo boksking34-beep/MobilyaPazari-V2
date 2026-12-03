@@ -1,6 +1,6 @@
 const crypto=require('crypto');
 const catalog=require('./gift-catalog');
-const packages=new Set([100,500,1000,2500,5000,100000]);
+const packages=new Set(Array.from({length:19},(_,index)=>(index+2)*100000));
 // 100,000 coins cost exactly 60,000 kuruş. Every listed package divides by five.
 const packageAmountKurus=coins=>packages.has(coins)?coins*3/5:null;
 async function transaction(db,fn){
@@ -27,17 +27,17 @@ async function review(db,actor,id,approve){
  return r.status;
  });
 }
-const gifts=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,gift])=>[id,gift.coins])));
-const giftXp=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,gift])=>[id,gift.xp])));
-function giftCost(gift,admin,paid){
- return admin||(!paid&&gift==='rose')?0:gifts[gift];
+const gifts=Object.freeze(Object.fromEntries(Object.entries(catalog).filter(([,gift])=>gift.active).map(([id,gift])=>[id,gift.coins])));
+const giftXp=Object.freeze(Object.fromEntries(Object.entries(catalog).filter(([,gift])=>gift.active).map(([id,gift])=>[id,gift.xp])));
+function giftCost(gift,admin){
+ return admin?0:gifts[gift];
 }
 async function spend(db,user,gift,deliver=async()=>{},options={}){
  if(!user||!Object.hasOwn(gifts,gift))throw Error('Geçersiz hediye');
  const quantity=options.quantity??1;
  if(!Number.isInteger(quantity)||quantity<1||quantity>20)throw Error('Geçersiz hediye adedi');
  return transaction(db,async c=>{
-  const admin=user.role==='admin',cost=giftCost(gift,admin,options.paid),xp=cost?giftXp[gift]:0;
+  const admin=user.role==='admin',cost=giftCost(gift,admin),xp=cost?giftXp[gift]:0;
   const total=cost*quantity;
   if(total){
    const r=await c.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2 RETURNING balance',[user.id,total]);

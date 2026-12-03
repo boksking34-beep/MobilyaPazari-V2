@@ -13,7 +13,7 @@ function renderGift(event) {
   giftSeen.add(id);
   if (giftSeen.size > 100) giftSeen.delete(giftSeen.values().next().value);
   playGift(gift);
-  giftOverlay?.remove();
+  window.alsatGiftEffects?.dismiss(giftOverlay);
   const caption=String(sender || 'Üye').slice(0,80)+' · '+giftCatalog[gift].name;
   giftOverlay=window.alsatGiftEffects?.play(gift,caption);
 }
@@ -128,7 +128,7 @@ function renderGift(event) {
     for (const [id, price] of Object.entries(data.gifts)) {
       if (!Object.hasOwn(giftCatalog,id)) continue;
       const name=giftCatalog[id].name;
-      const cost = data.admin || id === 'rose' ? 0 : price;
+      const cost = data.admin ? 0 : price;
       const xp = cost ? data.giftXp[id] : 0;
       const button = node('button');
       button.append(giftPicture(id),document.createTextNode(name + ' · ' + (cost ? cost + ' jeton' : 'Ücretsiz') + ' · '+xp+' XP'));
@@ -176,7 +176,7 @@ function renderGift(event) {
   window.liveGiftEffects = { render: renderGift, controls(active) {
     if (!active) {
       if (dialog.open) dialog.close();
-      giftOverlay?.remove();
+      window.alsatGiftEffects?.dismiss(giftOverlay);
       giftSeen.clear();
     }
   }};

@@ -20,13 +20,16 @@ DO $gift_pricing$
 BEGIN
   PERFORM pg_advisory_xact_lock(57379803);
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='gift_topups'::regclass
-                 AND conname='gift_topups_pricing_check') THEN
+                 AND conname='gift_topups_price_v2_check') THEN
     ALTER TABLE gift_topups ALTER COLUMN amount_kurus DROP EXPRESSION IF EXISTS;
     ALTER TABLE gift_topups ALTER COLUMN amount_kurus SET NOT NULL;
     ALTER TABLE gift_topups DROP CONSTRAINT IF EXISTS gift_topups_coins_check;
-    ALTER TABLE gift_topups ADD CONSTRAINT gift_topups_pricing_check CHECK (
-      (coins IN (100,500,1000,2500,5000,100000) AND amount_kurus=coins*3/5)
-      OR (coins IN (100,500,1000,2500,5000) AND amount_kurus=coins*50)
+    -- Keep this previous guard name so a code rollback can still start.
+    ALTER TABLE gift_topups DROP CONSTRAINT IF EXISTS gift_topups_pricing_check;
+    ALTER TABLE gift_topups ADD CONSTRAINT gift_topups_pricing_check CHECK (amount_kurus>0);
+    ALTER TABLE gift_topups ADD CONSTRAINT gift_topups_price_v2_check CHECK (
+      (coins BETWEEN 100000 AND 2000000 AND coins % 100000=0 AND amount_kurus=coins*3/5)
+      OR (coins IN (100,500,1000,2500,5000) AND amount_kurus IN (coins*3/5,coins*50))
     );
   END IF;
 END

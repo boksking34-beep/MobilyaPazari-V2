@@ -107,12 +107,12 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     }
     if (action === '/topup') {
       if (!payment) return reply(503, { error: 'Havale bilgileri henüz tanımlı değil' });
-      if (typeof b.reference !== 'string' || !packages.has(b.coins) ||
+      if (typeof b.reference !== 'string' || !Number.isSafeInteger(b.coins) ||
           !/^[A-Z0-9-]{4,100}$/i.test(b.reference.trim()) ||
           (b.receipt != null && (typeof b.receipt !== 'string' || b.receipt.length > 2_000_000 ||
           !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.receipt))))
         return reply(400, { error: 'Paket, banka işlem numarası veya dekont geçersiz' });
-      if (b.amountKurus !== packageAmountKurus(b.coins))
+      if (!packages.has(b.coins) || b.amountKurus !== packageAmountKurus(b.coins))
         return reply(409,{error:'Jeton tarifesi güncellendi. Sayfayı yenileyip yeni tutarı kontrol edin.'});
       try {
         return reply(201, await submit(db, user, b.coins, b.reference, b.receipt));
@@ -144,7 +144,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       if(voiceRoom&&!allMics&&(!Array.isArray(selected)||selected.length<1||selected.length>20||
         selected.some(id=>typeof id!=='string'||!uuid.test(id))||new Set(selected).size!==selected.length))
         return reply(400,{error:'Odadan 1–20 farklı alıcı seç.'});
-      const charge = giftCost(b.gift,admin,voiceRoom);
+      const charge = giftCost(b.gift,admin);
       if ((voiceRoom && b.price!==gifts[b.gift]) || (!voiceRoom && (charge>0||b.price!==undefined) && b.price!==charge)) {
         return reply(409,{error:'Hediye fiyatı değişti. Menüyü yeniden aç.'});
       }
@@ -201,7 +201,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           }else{
             await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'});
           }
-        },{paid:voiceRoom,quantity:recipients.length});
+        },{quantity:recipients.length});
         if (voiceRoom) {
           await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'})
             .catch(error=>console.error('Voice gift delivery:',error.code || error.message));

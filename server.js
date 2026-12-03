@@ -90,10 +90,10 @@ const giftCatalog = require('./gift-catalog');
 const liveGiftScripts = Object.fromEntries(['gift-catalog.js','gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','agency-ranking-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
 const paymentAdminPage = fs.readFileSync(path.join(__dirname,'payment-admin.html'));
-const giftVideoPaths = new Map(Object.keys(giftCatalog).filter(id=>giftCatalog[id].sprite!==null)
+const giftVideoPaths = new Map(Object.keys(giftCatalog).filter(id=>giftCatalog[id].sprite!==null||giftCatalog[id].active)
   .map(id => ['/gift-videos/'+id+'.mp4', path.join(__dirname,'gift-videos',id+'.mp4')]));
-const giftArtFiles = new Map(Object.values(giftCatalog).filter(gift=>gift.asset)
-  .map(gift=>[gift.asset,fs.readFileSync(path.join(__dirname,'.'+gift.asset))]));
+const giftArtFiles = new Map([...new Set(Object.values(giftCatalog).map(gift=>gift.asset).filter(Boolean))]
+  .map(asset=>[asset,fs.readFileSync(path.join(__dirname,'.'+asset))]));
 function sendGiftVideo(req,res,file) {
   const size=fs.statSync(file).size;
   const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'public, max-age=86400'};

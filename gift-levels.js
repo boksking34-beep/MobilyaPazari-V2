@@ -1,4 +1,4 @@
-const { gifts } = require('./gift-wallet');
+const catalog = require('./gift-catalog');
 
 const badgeThemes = [[60,"ruby","Yakut"],[70,"sapphire","Safir"],[80,"copper","Bakır"],[90,"jade","Yeşim"],[100,"platinum","Platin"],[110,"amethyst","Ametist"],[120,"aurora","Kuzey Işıkları"],[130,"flame","Alev"],[140,"ocean","Okyanus"],[150,"obsidian","Obsidyen"],[160,"solar","Güneş"],[170,"galaxy","Galaksi"],[180,"imperial","İmparator"]];
 const badges = Object.freeze({ emerald: 'Zümrüt', violet: 'Mor', gold: 'Altın',
@@ -45,7 +45,7 @@ const rewards = Object.freeze({
 });
 const maxLevel = Math.max(...Object.keys(rewards).map(Number));
 // Only legacy gifts can appear on historical rows without a gift_key.
-const costs = Object.fromEntries(Object.entries(require('./gift-catalog')).filter(([,gift])=>gift.sprite!==null)
+const costs = Object.fromEntries(Object.entries(catalog).filter(([,gift])=>gift.sprite!==null)
   .map(([id,gift])=>[-gift.coins,id]));
 Object.assign(costs,{0:'rose','-10':'heart','-50':'diamond','-100':'money','-250':'crown','-500':'rocket','-1000':'lion','-2500':'car'});
 
@@ -119,7 +119,7 @@ async function readLevel(db, userId, { showcase = false, admin = false } = {}) {
     const counts = new Map();
     for (const row of history.rows) {
       const gift = row.gift_key || costs[row.delta];
-      if (Object.hasOwn(gifts,gift)) counts.set(gift,(counts.get(gift)||0)+Number(row.quantity));
+      if (Object.hasOwn(catalog,gift)) counts.set(gift,(counts.get(gift)||0)+Number(row.quantity));
     }
     data.showcase = [...counts].sort((a,b)=>b[1]-a[1]).map(([gift,count])=>({gift,count}));
   }
