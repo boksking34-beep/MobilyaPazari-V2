@@ -207,6 +207,8 @@ const cosmeticStatic=new Map([
   ['/music-room.css',['music-room.css','text/css; charset=utf-8']],
   ['/music-room-client.js',['music-room-client.js','text/javascript; charset=utf-8']],
   ['/music-room-social-client.js',['music-room-social-client.js','text/javascript; charset=utf-8']],
+  ['/music-room-reactions-client.js',['music-room-reactions-client.js','text/javascript; charset=utf-8']],
+  ['/music-room-reactions.css',['music-room-reactions.css','text/css; charset=utf-8']],
   ['/music-room-cover.svg',['music-room-cover.svg','image/svg+xml']],
   ['/room-invite-picker.css',['room-invite-picker.css','text/css; charset=utf-8']],
   ['/voice-custom-background-client.js',['voice-custom-background-client.js','text/javascript; charset=utf-8']],
@@ -456,7 +458,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     }
     res.setHeader('X-Robots-Tag','noindex');
     res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), autoplay=(self "https://www.youtube.com")');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.youtube.com; img-src 'self' data: https://i.ytimg.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.youtube.com; img-src 'self' data: https://i.ytimg.com; media-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
     return res.end(req.method==='HEAD'?undefined:musicRoomPage);
   }catch(error){

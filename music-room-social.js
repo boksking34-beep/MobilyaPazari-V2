@@ -1,7 +1,8 @@
 'use strict';
 
 const {getMusicRoomNow}=require('./music-room-program');
-const {progressFromXp}=require('./gift-levels');
+const {progressFromXp,voicePerks}=require('./gift-levels');
+const videoReactions=require('./voice-reaction-catalog');
 const {banMessage}=require('./staff-runtime');
 const system={id:'partygo-dj',name:getMusicRoomNow().dj.name,kind:'system',avatar:null};
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -24,6 +25,7 @@ const roomSocialSchema = `
     message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 280),
     created_at timestamptz NOT NULL DEFAULT statement_timestamp()
   );
+  ALTER TABLE music_room_chat ADD COLUMN IF NOT EXISTS reaction_kind text CHECK (reaction_kind IN ('emoji','video'));
   CREATE INDEX IF NOT EXISTS music_room_chat_author_time_idx ON music_room_chat(author_id,created_at DESC);
   CREATE INDEX IF NOT EXISTS music_room_chat_time_idx ON music_room_chat(created_at);
 `;
@@ -39,13 +41,27 @@ const roomPresent = `l.seen_at>statement_timestamp()-interval '50 seconds' AND N
   SELECT 1 FROM music_room_removed k WHERE k.user_id=u.id AND k.expires_at>statement_timestamp()
 )`;
 const staffExpression = `CASE WHEN u.role='admin' THEN 'management' WHEN m.user_id IS NOT NULL THEN 'moderator' END`;
-const name = `COALESCE(NULLIF(u.username,''),'Üye '||u.public_id::text,'Üye')`;
+const name = `CASE WHEN u.role='admin' THEN 'ARAS' ELSE COALESCE(NULLIF(u.username,''),'Üye '||u.public_id::text,'Üye') END`;
 const avatar = `EXISTS(SELECT 1 FROM member_profiles p WHERE p.user_id=u.id AND p.avatar LIKE 'data:image/%')`;
-const person = (row,level) => ({id:row.id,name:row.name,avatar:row.photo?'/profile/avatar?id='+row.id:null,
+const profileAvatar=row=>row.photo?'/profile/avatar?id='+row.id:null;
+const person = (row,level) => ({id:row.id,name:row.name,avatar:profileAvatar(row),
   level:row.staff?null:level,staff:row.staff||null});
 function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWallet,moderation,onAccountBanned}){
   let ready, nextCleanup=0;
-  const levels=new Map();
+  const levels=new Map(), vipRanks=new Map();
+  async function reactionOptions(user){
+    const now=Date.now();
+    const isManagement=user.role==='admin';
+    const cached=vipRanks.get(user.id);
+    let vip=cached?.value||0;
+    if(!cached||cached.expires<=now){
+      vip=await memberSocial.vipFor(user).catch(()=>0);
+      vipRanks.delete(user.id);
+      if(vipRanks.size>=500)vipRanks.delete(vipRanks.keys().next().value);
+      vipRanks.set(user.id,{value:vip,expires:now+20000});
+    }
+    return voicePerks(isManagement?180:levels.get(user.id)?.value??1,vip).reactions;
+  }
   const prepare = () => ready ||= Promise.all([db.query(roomSocialSchema),memberSocial.init()])
     .catch(error=>{ready=null;throw error;});
 
@@ -116,22 +132,30 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
     }catch(error){try{await c.query('ROLLBACK');}catch{}throw error;}
     finally{c.release();}
   }
-  async function snapshot(id,staff){
+  async function snapshot(user,staff){
+    const id=user.id;
     const [list,feed]=await Promise.all([
       db.query(`SELECT u.id,${name} AS name,${avatar} AS photo,
           ${staffExpression} AS staff
         FROM music_room_listeners l JOIN users u ON u.id=l.user_id
         LEFT JOIN delegated_room_moderators m ON m.user_id=u.id
         WHERE ${roomPresent} AND ${visible}`,[id]),
-      db.query(`SELECT u.id,${name} AS name,c.id::text AS message_id,c.message,c.created_at,${staffExpression} AS staff
+      db.query(`SELECT u.id,${name} AS name,${avatar} AS photo,c.id::text AS message_id,c.message,c.created_at,c.reaction_kind,${staffExpression} AS staff
         FROM music_room_chat c JOIN users u ON u.id=c.author_id
         LEFT JOIN delegated_room_moderators m ON m.user_id=u.id
         WHERE c.created_at>statement_timestamp()-interval '24 hours' AND ${visible}
         ORDER BY c.id DESC LIMIT 40`,[id])
     ]);
-    return {self:id,staff,hidden:staff?await hidden(id):false,listeners:[...(await rank(list.rows)),system],messages:feed.rows.reverse().map(row=>({
-      id:row.message_id,authorId:row.id,name:row.name,text:row.message,at:row.created_at,staff:row.staff||null
-    }))};
+    const listeners=[...(await rank(list.rows)),system];
+    const isHidden=staff?await hidden(id):false;
+    const messages=feed.rows.reverse().map(row=>({
+      id:row.message_id,authorId:row.id,name:row.name,avatar:profileAvatar(row),text:row.message,at:row.created_at,
+      staff:row.staff||null,kind:row.reaction_kind||null
+    }));
+    const serverNow=Date.now();
+    const reactions=messages.filter(message=>message.kind&&serverNow-Date.parse(message.at)<=4500)
+      .map(message=>({id:message.id,userId:message.authorId,kind:message.kind,key:message.text,at:Date.parse(message.at)}));
+    return {self:id,staff,hidden:isHidden,listeners,messages,reactions,serverNow,reactionOptions:isHidden?[]:await reactionOptions(user)};
   }
   async function handle(req,url,reply){
     if(url==='/api/music-room/listeners'){
@@ -144,7 +168,7 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
         WHERE ${roomPresent} AND ${visible}`,[user.id]);
       return reply(200,{people:rows[0].people,system:1});
     }
-    if(!['/api/music-room/social','/api/music-room/chat','/api/music-room/leave','/api/music-room/visibility','/api/music-room/moderate'].includes(url))return reply(404,{error:'İşlem bulunamadı.'});
+    if(!['/api/music-room/social','/api/music-room/chat','/api/music-room/reaction','/api/music-room/leave','/api/music-room/visibility','/api/music-room/moderate'].includes(url))return reply(404,{error:'İşlem bulunamadı.'});
     if(req.method!=='POST')return reply(405,{error:'Geçersiz işlem.'});
     if(req.headers.origin!==origin)return reply(403,{error:'Geçersiz kaynak.'});
     const user=await account(req);
@@ -232,11 +256,18 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       await clean();
       const staff=await moderation.getRole(user.id);
       if(!staff)await db.query('DELETE FROM music_room_hidden WHERE user_id=$1',[user.id]);
-      return reply(200,await snapshot(user.id,staff));
+      return reply(200,await snapshot(user,staff));
     }
-    const message=typeof input.text==='string'?input.text.trim():'';
-    if(!message||message.length>280||message.includes('\0'))return reply(400,{error:'Mesaj 1–280 karakter olmalı.'});
+    const reaction=url.endsWith('/reaction');
+    const kind=reaction?input.kind:null;
+    const message=reaction?input.key:typeof input.text==='string'?input.text.trim():'';
+    if(typeof message!=='string'||!message||message.length>280||message.includes('\0'))return reply(400,{error:'Mesaj 1–280 karakter olmalı.'});
+    if(reaction){
+      const permitted=kind==='video'?Object.hasOwn(videoReactions,message):kind==='emoji'&&(await reactionOptions(user)).includes(message);
+      if(!permitted)return reply(400,{error:'Bu tepki kullanılamıyor.'});
+    }
     const c=await db.connect();
+    let delivered;
     try{
       await c.query('BEGIN');
       const locked=await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user.id]);
@@ -245,14 +276,16 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
           AND ${roomPresent}`,[user.id])).rows.length;
       if(!allowed){await c.query('ROLLBACK');return reply(403,{error:'Sohbete yazmak için odaya yeniden bağlan.'});}
       const limit=(await c.query(`SELECT count(*)::int AS total,
-        COALESCE(bool_or(created_at>statement_timestamp()-interval '2 seconds'),false) AS recent
-        FROM music_room_chat WHERE author_id=$1 AND created_at>statement_timestamp()-interval '1 minute'`,[user.id])).rows[0];
+        COALESCE(bool_or(created_at>statement_timestamp()-interval '2 seconds' AND (reaction_kind IS NOT NULL)=$2),false) AS recent
+        FROM music_room_chat WHERE author_id=$1 AND created_at>statement_timestamp()-interval '1 minute'`,[user.id,reaction])).rows[0];
       if(limit.recent||limit.total>=12){await c.query('ROLLBACK');return reply(429,{error:'Yeni mesaj göndermeden önce biraz bekle.'});}
-      await c.query('INSERT INTO music_room_chat(author_id,message) VALUES ($1,$2)',[user.id,message]);
+      const result=await c.query(`INSERT INTO music_room_chat(author_id,message,reaction_kind)
+        VALUES ($1,$2,$3) RETURNING id::text,created_at`,[user.id,message,kind]);
+      if(reaction)delivered={id:result.rows[0].id,userId:user.id,kind,key:message,at:Date.parse(result.rows[0].created_at)};
       await c.query('COMMIT');
     }catch(error){try{await c.query('ROLLBACK');}catch{}throw error;}
     finally{c.release();}
-    return reply(201,{ok:true});
+    return reply(201,delivered?{ok:true,reaction:delivered}:{ok:true});
   }
   return {handle,removed};
 }

@@ -208,3 +208,22 @@ html.music-keyboard-tight .music-chat{grid-template-rows:minmax(0,1fr) auto}
 #musicAccessNotice{padding:8px;background:#361e3f;border:1px solid #e297cf80;border-radius:10px;color:#ffdbf3;font-size:.82rem}
 #musicAccessNotice p{margin:0 0 4px}
 #musicAccessNotice a{text-decoration:underline}
+
+.music-chat-feed .music-messages li{display:grid;grid-template-columns:23px minmax(0,1fr);gap:6px;align-items:start}
+.music-chat-feed .music-message-avatar{width:22px;height:22px;font-size:.65rem}
+.music-chat-feed .music-message-content{display:block;min-width:0;font-size:.8rem;line-height:1.3;color:var(--ink)}
+.music-message-author{display:inline;color:#e5bbff}
+.music-message-name{font-size:.74rem}
+.music-message-author time{margin-left:7px}
+.music-chat-feed .music-message-text{display:inline;margin:0 0 0 6px}
+.music-chat-feed li[data-staff="management"] .music-message-name{color:#ffe090;text-shadow:0 0 8px #d79a4366;font-weight:850;letter-spacing:.055em}
+.music-chat-feed li[data-staff="management"] .music-message-text{color:#ff828a}
+.music-chat-feed li[data-staff="management"] .music-message-avatar{border-color:#ffe090}
+.music-chat-feed li[data-staff="moderator"] .music-message-name{color:#82ffdd}
+.music-chat-feed li[data-staff="moderator"] .music-message-avatar{border-color:#82ffdd}
+.music-chat-feed .music-message-text.is-emoji{font-size:1.08rem;vertical-align:middle}
+.music-chat-feed .music-message-text.is-reaction{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;color:var(--ink)}
+.music-chat-reaction{position:relative;flex:none;display:inline-block;width:24px;height:24px;overflow:hidden;border-radius:50%;background:#402754}
+.music-chat-reaction :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.music-chat-level{color:#ffe090;font-size:.55rem;font-weight:750;white-space:nowrap;letter-spacing:0;
+ border:1px solid #e5b95e80;border-radius:5px;background:#62451c60;padding:1px 3px}

@@ -8,6 +8,7 @@
   const form = el('musicChatForm'), input = el('musicChatInput'), send = el('musicChatSend'), status = el('musicChatStatus');
   let timer, reading = false, sending = false, online = false, away = false, requested = false;
   let listenerSignature, messageSignature, lastMessage;
+  const chatRows=new Map();
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const make = (tag, value, css) => {
     const node = document.createElement(tag);
@@ -53,6 +54,7 @@
     staffTools.hidden=true;
     closeCard();
     controls();
+    document.dispatchEvent(new CustomEvent('partygo:music-roster',{detail:{self:ownId,online:false,hidden:invisible}}));
     window.dispatchEvent(new CustomEvent('partygo:music-room-denied',{detail:error.message}));
   }
   function terminal(error){return error.code===401||error.reason==='ROOM_REMOVED'||error.reason==='ACCOUNT_BANNED';}
@@ -168,6 +170,57 @@
   input.addEventListener('blur',fitViewport);
   fitViewport();
   const formatter = new Intl.DateTimeFormat('tr-TR', {hour:'2-digit',minute:'2-digit'});
+  function chatRow(message, self, animate){
+    const row=make('li'), content=make('div',null,'music-message-content');
+    const header=make('span',null,'music-message-author');
+    const name=make('strong',label(message),'music-message-name');
+    const photo=avatarFor({id:message.authorId,name:message.name,avatar:message.avatar});
+    photo.classList.add('music-message-avatar');
+    const staff=staffName(message.staff);
+    if(staff){
+      row.dataset.staff=message.staff;
+      const badge=make('span',message.staff==='management'?'♛ YÖNETİM':staff,'music-chat-badge');
+      badge.dataset.staff=message.staff;
+      if(message.staff==='management')name.append(document.createTextNode(' '),make('span','Lv. 180','music-chat-level'));
+      name.append(document.createTextNode(' '),badge);
+    }
+    header.append(name);
+    const date=new Date(message.at);
+    if(Number.isFinite(date.getTime())){
+      const time=make('time',formatter.format(date));
+      time.dateTime=date.toISOString();
+      header.append(time);
+    }
+    if(message.authorId===self)row.classList.add('is-me');
+    const body=make('p',null,'music-message-text');
+    const catalog=window.partyGoVideoReactions;
+    if(message.kind==='video'&&catalog&&Object.hasOwn(catalog,message.text)){
+      const asset='/reaction-media/'+message.text;
+      const visual=make('span',null,'music-chat-reaction');
+      visual.setAttribute('aria-hidden','true');
+      const poster=make('img');
+      poster.alt='';poster.src=asset+'.webp';poster.loading='lazy';
+      visual.append(poster);
+      if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const video=make('video');
+        video.src=asset+'.mp4';video.poster=asset+'.webp';video.preload='none';video.muted=true;
+        video.playsInline=true;video.autoplay=true;video.disablePictureInPicture=true;
+        visual.append(video);
+        const finish=()=>{video.pause();video.removeAttribute('src');video.remove();};
+        video.addEventListener('ended',finish,{once:true});
+        video.addEventListener('error',finish,{once:true});
+        setTimeout(finish,2550);
+      }
+      body.classList.add('is-reaction');
+      body.append(visual,make('span',catalog[message.text].title));
+    }else{
+      if(message.kind==='emoji')body.classList.add('is-emoji');
+      body.textContent=message.text;
+    }
+    content.append(header,body);
+    row.append(photo,content);
+    return row;
+  }
   function render(data) {
     if (!uuid.test(data?.self) || !Array.isArray(data?.listeners) || !Array.isArray(data?.messages)) throw Error('Oda verileri alınamadı.');
     ownId=data.self;
@@ -213,6 +266,10 @@
       roster.scrollLeft=previousScroll;
       restoreFocus?.focus({preventScroll:true});
     }
+    document.dispatchEvent(new CustomEvent('partygo:music-roster',{detail:{
+      self:data.self,listeners:data.listeners,reactions:data.reactions||[],reactionOptions:data.reactionOptions,
+      hidden:invisible,online:true,serverNow:data.serverNow
+    }}));
     const chatSignature = JSON.stringify(data.messages);
     if (chatSignature === messageSignature) return;
     messageSignature = chatSignature;
@@ -222,27 +279,21 @@
     lastMessage = newest?.id;
     emptyChat.hidden = Boolean(newest);
     text(emptyChat, 'Henüz mesaj yok. İlk selamı sen ver!');
-    const fragment = document.createDocumentFragment();
-    for (const message of data.messages) {
-      const item = make('li'), header = make('div'), name = make('strong', label(message));
-      header.append(name);
-      const staff=staffName(message.staff);
-      if(staff){
-        const badge=make('span',staff,'music-chat-badge');
-        badge.dataset.staff=message.staff;
-        name.append(document.createTextNode(' '),badge);
+    const activeIds=new Set(data.messages.map(message=>message.id));
+    for(const [id,entry] of chatRows)if(!activeIds.has(id)){entry.row.remove();chatRows.delete(id);}
+    const latestVideo=data.messages.filter(message=>message.kind==='video'&&data.serverNow-Date.parse(message.at)<3100).at(-1)?.id;
+    for(const [index,message] of data.messages.entries()){
+      const signature=JSON.stringify(message);
+      let entry=chatRows.get(message.id);
+      if(!entry||entry.signature!==signature){
+        const row=chatRow(message,data.self,!entry&&message.id===latestVideo);
+        if(entry)entry.row.replaceWith(row);
+        entry={row,signature};
+        chatRows.set(message.id,entry);
       }
-      const date = new Date(message.at);
-      if (Number.isFinite(date.getTime())) {
-        const time = make('time', formatter.format(date));
-        time.dateTime = date.toISOString();
-        header.append(time);
-      }
-      if (message.authorId === data.self) item.classList.add('is-me');
-      item.append(header, make('p', message.text));
-      fragment.append(item);
+      const next=messages.children[index]||null;
+      if(next!==entry.row)messages.insertBefore(entry.row,next);
     }
-    messages.replaceChildren(fragment);
     if (follow) feed.scrollTop = feed.scrollHeight;
   }
   async function post(action, data) {
@@ -258,6 +309,17 @@
     }
     return result;
   }
+  window.partygoMusicSendReaction=async(kind,key)=>{
+    if(denied||!online||invisible)throw Error('Tepki göndermek için odaya görünür olarak bağlan.');
+    try{
+      const result=await post('reaction',{kind,key});
+      refresh();
+      return result;
+    }catch(error){
+      if(terminal(error))accessDenied(error);
+      throw error;
+    }
+  };
   function controls() {
     input.disabled = !online || invisible || denied;
     send.disabled = !online || sending || invisible || denied;
@@ -274,13 +336,14 @@
       online = true;
     } catch (error) {
       online = false;
+      document.dispatchEvent(new CustomEvent('partygo:music-roster',{detail:{self:ownId,online:false,hidden:invisible}}));
       if (!listenerSignature) text(emptyRoster,'Dinleyicilere bağlanılıyor…');
       if (!messageSignature) text(emptyChat,'Sohbete bağlanılıyor…');
       if(terminal(error))accessDenied(error);
     } finally {
       reading = false;
       controls();
-      if (!denied && !away && !document.hidden) timer = setTimeout(refresh,requested?0:4000);
+      if (!denied && !away && !document.hidden) timer = setTimeout(refresh,requested?0:(online?1900:4000));
       requested = false;
     }
   }
