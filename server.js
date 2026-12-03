@@ -304,7 +304,7 @@ const screenAwakeScript = fs.readFileSync(path.join(__dirname,'screen-awake.js')
 const screenAwakeTag = '<script defer src="/screen-awake.js"></script>';
 const musicRoomPage=fs.readFileSync(path.join(__dirname,'music-room.html'));
 const {getMusicRoomNow}=require('./music-room-program');
-const musicRoomSocial=require('./music-room-social').createMusicRoomSocial({db,account,body,memberSocial,origin:publicOrigin});
+const musicRoomSocial=require('./music-room-social').createMusicRoomSocial({db,account,body,memberSocial,initializeWallet:liveGifts.initialize,origin:publicOrigin});
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'),'utf8').replace('</body>',screenAwakeTag+'</body>');
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));

@@ -2,13 +2,13 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#120f26">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Uyku Odası · PartyGo</title>
-<link rel="stylesheet" href="/music-room.css?v=2">
-<script src="/music-room-client.js?v=2" defer></script>
-<script src="/music-room-social-client.js?v=1" defer></script>
+<link rel="stylesheet" href="/music-room.css?v=3">
+<script src="/music-room-client.js?v=3" defer></script>
+<script src="/music-room-social-client.js?v=2" defer></script>
 </head>
 <body>
 <div class="music-shell">
@@ -19,13 +19,12 @@
   <main>
     <header class="music-hero">
       <div class="music-hero-copy">
-        <p class="music-eyebrow"><span></span> PARTYGO STÜDYO</p>
         <h1>Uyku Odası</h1>
-        <p>7/24 açık · Sakin Türkçe klipler</p>
+        <p>7/24 açık · Türkçe klipler</p>
       </div>
       <div class="music-dj" aria-label="PartyGo DJ, aktif sistem koltuğu">
         <span class="music-record" aria-hidden="true"><i></i></span>
-        <div><strong>PartyGo DJ</strong><small>Aktif sistem koltuğu</small></div>
+        <strong>PartyGo DJ</strong>
       </div>
     </header>
     <div class="music-layout">
@@ -37,9 +36,10 @@
         <div class="music-actions">
           <button id="musicPlay" type="button" disabled><span aria-hidden="true">▶</span> Oynatıcıyı aç</button>
           <a class="music-link" id="musicYoutube" target="_blank" rel="noopener" hidden>YouTube’da aç</a>
+          <button id="musicInfoOpen" class="music-help" type="button" aria-label="Oynatma bilgisi">ⓘ</button>
         </div>
         <p class="music-status" id="musicStatus" role="status">Yayın akışı yükleniyor…</p>
-        <details class="music-note"><summary>Oynatma hakkında</summary><p>Oynatıcı açıldığında YouTube’a bağlanılır. <a href="https://policies.google.com/privacy?hl=tr" target="_blank" rel="noopener">Google Gizlilik Politikası</a>. Bu odada mikrofon ve kamera açılmaz. Ekran kapanınca veya oynatıcı görünmez olunca video duraklar. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube koşulları</a>.</p></details>
+
         <section class="music-program" aria-label="Yayın akışı">
           <div class="music-next-thumb" aria-hidden="true"><span>▶</span><img id="musicNextThumb" alt="" referrerpolicy="no-referrer" hidden></div>
           <div class="music-next-copy"><p class="music-track-tag">YAYIN AKIŞI <span>· SIRADAKİ</span></p>
@@ -54,7 +54,7 @@
           <ul id="musicListeners" class="music-roster" aria-label="Odadaki dinleyiciler"></ul>
         </section>
         <section class="music-chat" aria-labelledby="musicChatTitle">
-          <header><h2 id="musicChatTitle">Oda sohbeti</h2><span>YAZILI SOHBET</span></header>
+          <header><h2 id="musicChatTitle">Oda sohbeti</h2><span id="musicChatStatus" class="music-chat-status" role="status"></span></header>
           <div id="musicChatFeed" class="music-chat-feed" tabindex="0" role="region" aria-label="Oda mesajları">
             <p id="musicChatEmpty" class="music-empty">Sohbet yükleniyor…</p>
             <ol id="musicMessages" class="music-messages"></ol>
@@ -63,12 +63,23 @@
             <input id="musicChatInput" type="text" aria-label="Oda mesajı" placeholder="Bir mesaj yaz…" maxlength="280" autocomplete="off" required disabled>
             <button id="musicChatSend" type="submit" disabled>Gönder</button>
           </form>
-          <p id="musicChatStatus" class="music-chat-status" role="status"></p>
         </section>
       </div>
     </div>
     <noscript>Yayın akışını ve video oynatıcısını açmak için JavaScript gereklidir.</noscript>
   </main>
 </div>
+<dialog class="music-modal" id="musicInfo" aria-labelledby="musicInfoTitle">
+  <form method="dialog"><button class="music-modal-close" type="submit" aria-label="Kapat">×</button></form>
+  <h2 id="musicInfoTitle">Oynatma hakkında</h2>
+  <p>Oynatıcı açıldığında YouTube’a bağlanılır. <a href="https://policies.google.com/privacy?hl=tr" target="_blank" rel="noopener">Google Gizlilik Politikası</a>. Bu odada mikrofon ve kamera açılmaz. Ekran kapanınca veya oynatıcı görünmez olunca video duraklar. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube koşulları</a>.</p>
+</dialog>
+<dialog class="music-modal music-person" id="musicPerson" aria-labelledby="musicPersonName">
+  <form method="dialog"><button class="music-modal-close" type="submit" aria-label="Kişi kartını kapat">×</button></form>
+  <div id="musicPersonAvatar"></div>
+  <h2 id="musicPersonName"></h2>
+  <p id="musicPersonLabel"></p>
+  <a id="musicPersonProfile" target="_blank" rel="noopener" hidden>Profili aç</a>
+</dialog>
 </body>
 </html>

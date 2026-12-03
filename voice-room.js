@@ -411,7 +411,10 @@ function render(room) {
   const local = room.localParticipant;
   const participants = [...(room.invisible?[]:[local]), ...room.remoteParticipants.values()];
   const seats = participants.filter(participant => participant.identity === hostId || hasRoomMic(participant));
-  const listeners = participants.filter(participant => !seats.includes(participant));
+  const listeners = participants.filter(participant => !seats.includes(participant) &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(participant.identity||'') &&
+    participant.permissions?.hidden!==true)
+    .sort((a,b)=>participantLevel(b)-participantLevel(a));
   const canSpeak = !room.invisible && (owner || hasRoomMic(local));
   const profile = seatState.appearance || {};
   el('roomName').textContent = permanent ? 'Yönetim Feedback' : profile.title || ((owner ? 'Kendi odam' : displayName(room.remoteParticipants.get(hostId) || {})) + ' · Sesli oda');
@@ -488,47 +491,44 @@ function render(room) {
         lockTools.append(button('Bu koltuğa otur', () => takeVoiceSeat(room,number)));
     }
     el('listenerTotal').textContent = listenerLabel;
-    const shownFaces=listeners.slice(0,permanent?7:8).map(person=>avatar(person.identity,displayName(person),true));
-    if(permanent)shownFaces.unshift(avatar('partygo-support','PartyGo Destek',true));
-    el('listenerFaces').replaceChildren(...shownFaces);
-    el('listeners').replaceChildren(...(listeners.length ? listeners.map(participant => {
-      const row = item('');
-      row.className = 'listener';
-      const name = document.createElement('span');
-      name.className = 'seat-name';
-      name.textContent = name.title = displayName(participant);
-      const identity = document.createElement('span');
-      identity.className='voiceIdentity';
-      identity.append(name);
-      if (isAdminParticipant(participant)) name.classList.add('gold-name');
-      nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant),{staffRole:voiceStaffRole(participant)});
-      const picture = avatar(participant.identity, name.textContent,true);
-      if (participant !== local) {
-        const open=button('',()=>openPerson(participant,canManage));
-        open.className='personOpen';
-        open.setAttribute('aria-label',name.textContent+' üye kartı');
-        open.append(picture,identity);
-        row.append(open);
-      } else row.append(picture,identity);
-      if (owner && !room.invisible) row.append(button('Mikrofona davet et', async () => {
-        await action('invite',participant.identity);
-        status(displayName(participant) + ' mikrofona davet edildi.');
-      }));
-      if (canManage && !voiceStaffRole(participant)) row.append(button('Çıkar', () => remove(participant)));
-      return row;
-    }) : permanent ? [] : [Object.assign(item('Şu anda dinleyici yok.'),{className:'listener-empty'})]));
-    if(permanent){
-      const support=item('');
-      support.className='listener';
-      const name=document.createElement('strong');
-      name.className='seat-name';
-      name.textContent='PartyGo Destek';
-      const badge=document.createElement('small');
-      badge.className='listenerBot';
-      badge.textContent='BOT';
-      support.append(avatar('partygo-support',name.textContent,true),name,badge);
-      el('listeners').prepend(support);
+    function listenerFace(person) {
+      const name=displayName(person);
+      const open=button('',()=>{
+        const current=person===room.localParticipant?(room.invisible?null:person):room.remoteParticipants.get(person.identity);
+        if(connection!==room||current!==person||current.permissions?.hidden===true||hasRoomMic(current))return;
+        closeRoomMenu();
+        return openPerson(current,canManage,false,true);
+      });
+      open.className='listenerAvatarButton';
+      open.setAttribute('aria-label',name+' üye kartı');
+      open.append(avatar(person.identity,name));
+      return open;
     }
+    function listenerSupport() {
+      const face=button('',()=>{
+        if(connection!==room||!isFeedback(room))return;
+        closeRoomMenu();
+        const info=el('listenerSupportCard');
+        el('listenerSupportAvatar').replaceChildren(avatar('partygo-support','PartyGo Destek'));
+        if(!info.open)info.showModal();
+      });
+      face.className='listenerAvatarButton listenerSupport';
+      face.setAttribute('aria-label','PartyGo Destek botu · Kişi kartı');
+      face.setAttribute('aria-haspopup','dialog');
+      face.append(avatar('partygo-support','PartyGo Destek'));
+      return face;
+    }
+    const shownFaces=listeners.slice(0,permanent?7:8).map(listenerFace);
+    if(permanent)shownFaces.push(listenerSupport());
+    el('listenerFaces').replaceChildren(...shownFaces);
+    const listenerRows=listeners.map(person=>{
+      const row=item('');row.className='listener';row.append(listenerFace(person));return row;
+    });
+    if(permanent){
+      const support=item('');support.className='listener';support.append(listenerSupport());listenerRows.push(support);
+    }
+    if(!listenerRows.length)listenerRows.push(Object.assign(item('Şu anda dinleyici yok.'),{className:'listener-empty'}));
+    el('listeners').replaceChildren(...listenerRows);
     const selected = seats.find(participant => participant.identity === selectedMember);
     el('memberTools').hidden = !selected;
     if (selected) {
@@ -652,7 +652,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   return row;
 }
 
-async function openPerson(participant,canManage,hasSeat=false) {
+async function openPerson(participant,canManage,hasSeat=false,fromListeners=false) {
   const room=connection;
   if(!room)return;
   const card=el('personCard');
@@ -768,9 +768,22 @@ async function openPerson(participant,canManage,hasSeat=false) {
     } catch(error) { if(card.peer===peer)feedback.textContent=error.message; }
     finally { if(card.peer===peer)delegate.disabled=false; }
   };
+  const inviteMic=el('personInviteMic');
+  inviteMic.hidden=!fromListeners||own||room.invisible||!isOwner(room);
+  inviteMic.disabled=false;
+  inviteMic.onclick=async()=>{
+    if(inviteMic.hidden||inviteMic.disabled||connection!==room||card.peer!==peer||!room.remoteParticipants.has(id))return;
+    inviteMic.disabled=true;
+    try{
+      await action('invite',id);
+      if(connection===room)status(displayName(participant)+' mikrofona davet edildi.');
+      if(card.peer===peer&&card.open)card.close();
+    }catch(error){if(card.peer===peer)feedback.textContent=error.message;}
+    finally{if(card.peer===peer)inviteMic.disabled=false;}
+  };
   const kick=el('personKick');
   const hostId=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
-  kick.hidden=own || room.invisible || (!isOwner(room) && !room.moderator) || id===hostId || Boolean(staffRole);
+  kick.hidden=own || room.invisible || (!isOwner(room) && !room.moderator && !(fromListeners&&canManage)) || id===hostId || Boolean(staffRole);
   kick.onclick=async()=>{
     if(kick.hidden||connection!==room||!confirm(displayName(participant)+' odadan çıkarılsın mı?'))return;
     try { await action('remove',id); if(card.peer===peer)card.close(); }
@@ -1951,6 +1964,7 @@ function clearRoomView() {
   el('giftNotice').hidden = true;
   if (el('giftDialog').open) el('giftDialog').close();
   if (el('personCard').open) el('personCard').close();
+  if (el('listenerSupportCard').open) el('listenerSupportCard').close();
   el('tracks').replaceChildren();
 }
 
@@ -2034,6 +2048,8 @@ async function join(name, invisible=false, previous=null, resume=null) {
         render(room);
       });
     }
+    for(const event of [RoomEvent.ParticipantMetadataChanged,RoomEvent.ParticipantNameChanged])
+      if(event)room.on(event,()=>render(room));
     room.on(RoomEvent.Reconnecting,()=>{
       if (connection===room) { stopSupportRecognition(); status(connectingMessage); }
     });
@@ -2087,6 +2103,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
         el('tracks').replaceChildren();
         if (el('giftDialog').open) el('giftDialog').close();
         if (el('personCard').open) el('personCard').close();
+        if (el('listenerSupportCard').open) el('listenerSupportCard').close();
         closeRoomMenu();
       }
       for (const participant of room.remoteParticipants.values())
@@ -2370,7 +2387,7 @@ el('roomAvatar').addEventListener('error',()=>{
   const icon=el('roomAvatar');
   if(icon.getAttribute('src')!=='/voice-lounge.webp')icon.src='/voice-lounge.webp';
 });
-el('listenerStrip').onclick=()=>openRoomMenu('listenerMenu');
+el('listenerTotal').onclick=()=>openRoomMenu('listenerMenu');
 el('roomChatTile').onclick=()=>{
   closeRoomMenu();
   el('chatInput').focus();

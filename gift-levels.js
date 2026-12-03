@@ -135,4 +135,4 @@ async function setBadge(db, userId, badge, admin = false) {
   return { ...before, badge };
 }
 
-module.exports = { progress, readLevel, setBadge, rewards, badges, badgeLevels, voicePerks, vipThresholds, vipRewards, vipEmojis };
+module.exports = { progress, progressFromXp, readLevel, setBadge, rewards, badges, badgeLevels, voicePerks, vipThresholds, vipRewards, vipEmojis };

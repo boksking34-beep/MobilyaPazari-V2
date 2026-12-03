@@ -99,6 +99,22 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 #roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}.roomInviteToggle{flex:0 0 auto;min-width:38px;height:38px;margin:0;padding:0 6px;border-radius:11px;border:1px solid #ffffff35;background:transparent;color:white;font-size:16px;line-height:1}body.onair #liveTop{align-items:center;gap:8px}#liveTop>b:first-of-type{margin-inline:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#liveTop>b:last-of-type{flex-shrink:0}
 #liveTop #sellerName{display:inline-flex;align-items:center;gap:6px;max-width:min(39vw,175px);vertical-align:middle}
 #sellerNameText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.onair #liveTop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:4px}
+#liveTop>.roomInviteToggle:not([hidden]){grid-column:1;grid-row:1}
+#liveTop>b:first-of-type{grid-column:2;grid-row:1;max-width:100%}
+#liveTop>b:last-of-type{grid-column:3;grid-row:1}
+#liveListenerRoster{display:flex;grid-column:1/-1;gap:5px;min-width:0;max-width:100%;overflow-x:auto;
+  overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-inline:contain;padding:0 2px 3px;touch-action:pan-x}
+#liveListenerRoster[hidden]{display:none}
+#liveListenerRoster .livePersonTrigger{display:grid;place-items:center;flex:0 0 40px;width:40px;min-height:40px;margin:0;padding:2px;
+  border:0;text-decoration:none;background:transparent;border-radius:50%;color:#fff}
+#liveListenerRoster .livePersonTrigger:focus-visible{outline:2px solid #e9d4ff;outline-offset:-2px}
+.liveListenerFace{width:34px;height:34px;position:relative;display:grid;place-items:center;overflow:hidden;
+  border-radius:50%;background:#252036e8;border:1px solid #fff8;font:800 12px/1 system-ui}
+.liveListenerFace::before,.liveListenerFace::after{content:"";position:absolute;left:50%;transform:translateX(-50%);background:#d6c7f5}.liveListenerFace::before{width:9px;height:9px;border-radius:50%;top:6px}.liveListenerFace::after{width:18px;height:10px;border-radius:70% 70% 40% 40%;top:17px}
+.liveListenerFace img{z-index:1;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.liveListenerFace img[hidden]{display:none}
+
 .liveCosmeticFace{position:relative;display:inline-grid;place-items:center;width:26px;height:26px;flex:none;vertical-align:middle;overflow:visible}
 .liveCosmeticFaceInner{position:relative;display:grid;place-items:center;width:100%;height:100%;border:1px solid #dbd8ff66;
   color:#fff;border-radius:50%;background:#41355c;overflow:hidden;font:800 11px/1 system-ui}
@@ -129,7 +145,7 @@ body.onair #liveGuestCosmetics:not(:empty){position:fixed;top:max(calc(env(safe-
 <h2>Şu an yayında</h2>
 <div id="activeRooms"><p>Yayınlar kontrol ediliyor…</p></div>
 </main>
-<div id="stage"></div><div id="liveTop"><button class="roomInviteToggle" type="button" data-room-invitations aria-label="Davetler" aria-haspopup="dialog" hidden>✉</button><b>🔴 CANLI <button type="button" id="sellerName" aria-label="Yayıncının profil kartını aç"><span id="liveSellerCosmeticFace" class="liveCosmeticFace" aria-hidden="true" hidden></span><span id="sellerNameText"></span><span id="sellerStaffBadge" hidden></span></button> <small id="liveRoomId"></small> <span id="sellerLevel" class="giftLevelBadge" hidden></span></b><b>👁 <span id="topCount">0</span></b></div><div id="liveGuestCosmetics" aria-hidden="true"></div><div id="giftAnnouncement" class="pgGiftRibbon" role="status" aria-live="polite" hidden></div><div id="liveCosmeticArrivals" class="pg-cosmetic-arrivals" aria-live="polite" aria-relevant="additions"></div><div id="liveControls"><div id="social"><div id="pinCard" hidden></div><div id="roomNotices" data-active-class="onair" role="status" hidden></div><div id="chatLog" aria-live="polite"></div><input id="chatText" maxlength="180" placeholder="Yorum yaz…"><button id="sendChat">Gönder</button><button id="heart">❤️</button><button type="button" id="openGifts" class="pgRoomIconButton" aria-label="Hediye gönder" title="Hediye gönder"><span aria-hidden="true">🎁</span></button><button type="button" class="pgRoomIconButton" data-entry-settings aria-label="Efekt ayarları" title="Efekt ayarları" aria-haspopup="dialog" aria-controls="pgEntrySettings" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button><button type="button" id="liveRoomAudio" aria-pressed="true">🔊 Oda sesi</button><button type="button" id="liveInvisibleToggle" aria-pressed="false" hidden>Görünmez modu aç</button><button id="pin" hidden>Ürün sabitle</button></div><div id="guestPanel" aria-label="Konuk işlemleri" hidden></div><p id="status">Hazır</p><p>Bağlı izleyici: <span id="count">0</span></p><details id="manualWatch"><summary>Yayın koduyla izle</summary><input id="room" aria-label="Yayın kodu" placeholder="Yayın kodu"><button id="watch">İzle</button></details><button id="stop">Ayrıl</button><button id="share" hidden>Yayın linkini kopyala</button><button id="mic" hidden>Mikrofon kapat</button><button id="cam" hidden>Kamera kapat</button><button id="flip" hidden>Kamera değiştir</button></div><dialog id="pgEntrySettings" aria-labelledby="pgEntrySettingsTitle" aria-describedby="pgEntrySettingsHint"><div class="pgEntrySettingsHeading"><h2 id="pgEntrySettingsTitle">Efekt ayarları</h2><button type="button" data-entry-settings-close aria-label="Efekt ayarlarını kapat">✕</button></div><p id="pgEntrySettingsHint">Bu ayarlar yalnızca bu cihazda geçerli. Hediyeler ve Oda Roketi etkilenmez.</p><div class="pgEntrySettingsControls"><button type="button" data-entry-visual aria-pressed="true" aria-label="Giriş efektleri">Giriş efektleri: Açık</button><button type="button" data-entry-sound aria-pressed="false" aria-label="Giriş sesi">🔇 Giriş sesi</button></div></dialog><dialog id="broadcastSetup" aria-labelledby="broadcastTitle">
+<div id="stage"></div><div id="liveTop"><button class="roomInviteToggle" type="button" data-room-invitations aria-label="Davetler" aria-haspopup="dialog" hidden>✉</button><b>🔴 CANLI <button type="button" id="sellerName" aria-label="Yayıncının profil kartını aç"><span id="liveSellerCosmeticFace" class="liveCosmeticFace" aria-hidden="true" hidden></span><span id="sellerNameText"></span><span id="sellerStaffBadge" hidden></span></button> <small id="liveRoomId"></small> <span id="sellerLevel" class="giftLevelBadge" hidden></span></b><b>👁 <span id="topCount">0</span></b><div id="liveListenerRoster" aria-label="İzleyiciler" role="group" hidden></div></div><div id="liveGuestCosmetics" aria-hidden="true"></div><div id="giftAnnouncement" class="pgGiftRibbon" role="status" aria-live="polite" hidden></div><div id="liveCosmeticArrivals" class="pg-cosmetic-arrivals" aria-live="polite" aria-relevant="additions"></div><div id="liveControls"><div id="social"><div id="pinCard" hidden></div><div id="roomNotices" data-active-class="onair" role="status" hidden></div><div id="chatLog" aria-live="polite"></div><input id="chatText" maxlength="180" placeholder="Yorum yaz…"><button id="sendChat">Gönder</button><button id="heart">❤️</button><button type="button" id="openGifts" class="pgRoomIconButton" aria-label="Hediye gönder" title="Hediye gönder"><span aria-hidden="true">🎁</span></button><button type="button" class="pgRoomIconButton" data-entry-settings aria-label="Efekt ayarları" title="Efekt ayarları" aria-haspopup="dialog" aria-controls="pgEntrySettings" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button><button type="button" id="liveRoomAudio" aria-pressed="true">🔊 Oda sesi</button><button type="button" id="liveInvisibleToggle" aria-pressed="false" hidden>Görünmez modu aç</button><button id="pin" hidden>Ürün sabitle</button></div><div id="guestPanel" aria-label="Konuk işlemleri" hidden></div><p id="status">Hazır</p><p>Bağlı izleyici: <span id="count">0</span></p><details id="manualWatch"><summary>Yayın koduyla izle</summary><input id="room" aria-label="Yayın kodu" placeholder="Yayın kodu"><button id="watch">İzle</button></details><button id="stop">Ayrıl</button><button id="share" hidden>Yayın linkini kopyala</button><button id="mic" hidden>Mikrofon kapat</button><button id="cam" hidden>Kamera kapat</button><button id="flip" hidden>Kamera değiştir</button></div><dialog id="pgEntrySettings" aria-labelledby="pgEntrySettingsTitle" aria-describedby="pgEntrySettingsHint"><div class="pgEntrySettingsHeading"><h2 id="pgEntrySettingsTitle">Efekt ayarları</h2><button type="button" data-entry-settings-close aria-label="Efekt ayarlarını kapat">✕</button></div><p id="pgEntrySettingsHint">Bu ayarlar yalnızca bu cihazda geçerli. Hediyeler ve Oda Roketi etkilenmez.</p><div class="pgEntrySettingsControls"><button type="button" data-entry-visual aria-pressed="true" aria-label="Giriş efektleri">Giriş efektleri: Açık</button><button type="button" data-entry-sound aria-pressed="false" aria-label="Giriş sesi">🔇 Giriş sesi</button></div></dialog><dialog id="broadcastSetup" aria-labelledby="broadcastTitle">
 <header><h2 id="broadcastTitle">Yayın hazırlığı</h2><form method="dialog"><button aria-label="Hazırlığı kapat">✕</button></form></header>
 <video id="broadcastPreview" muted playsinline autoplay aria-label="Kamera önizlemesi"></video>
 <p id="broadcastStatus" role="status"></p>
@@ -183,6 +199,80 @@ function earnedLevel(participant) {
     const data = JSON.parse(participant?.metadata || '{}');
     return liveLevels.get(data.member) || data.progress;
   } catch { return null; }
+}
+const liveListenerNodes = new Map();
+const liveListenerPhotoObserver = typeof IntersectionObserver==='function' ? new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting)continue;
+    liveListenerPhotoObserver.unobserve(target);
+    const identity=target.dataset.listenerIdentity;
+    const entry=liveListenerNodes.get(identity);
+    if(entry?.button===target&&liveListener(entry.participant))chatAvatar(entry.img,entry.participant);
+  }
+},{root:el('liveListenerRoster'),rootMargin:'0px 80px'}) : null;
+function liveListener(p) {
+  return Boolean(p?.identity?.startsWith('viewer-') && p.permissions?.hidden !== true &&
+    window.partygoCosmetics?.member(p));
+}
+function resetLiveListenerRoster() {
+  const roster=el('liveListenerRoster');
+  liveListenerPhotoObserver?.disconnect();
+  liveListenerNodes.clear();
+  roster.replaceChildren();
+  roster.scrollLeft=0;
+  roster.hidden=true;
+}
+function paintLiveListenerRoster() {
+  const roster=el('liveListenerRoster'),current=room;
+  if(!current||!document.body.classList.contains('onair'))return;
+  const local=current.localParticipant;
+  const listeners=[...current.remoteParticipants.values()];
+  if(!isHost&&!liveInvisible)listeners.push(local);
+  const entries=listeners.filter(liveListener).map(p=>{
+    const level=Number(earnedLevel(p)?.level);
+    return {p,level:Number.isFinite(level)?Math.min(180,Math.max(0,Math.floor(level))):0};
+  });
+  entries.sort((a,b)=>b.level-a.level||a.p.identity.localeCompare(b.p.identity));
+  const desired=new Set(entries.map(({p})=>p.identity));
+  for(const [id,entry] of liveListenerNodes){
+    if(!desired.has(id)){
+      liveListenerPhotoObserver?.unobserve(entry.button);
+      entry.button.remove();
+      liveListenerNodes.delete(id);
+    }
+  }
+  for(const [i,{p}] of entries.entries()){
+    let entry=liveListenerNodes.get(p.identity);
+    const profile=window.partygoCosmetics.member(p),name=String(p.name||'Üye');
+    if(!entry||entry.participant!==p||entry.profile!==profile||entry.name!==name){
+      if(entry){liveListenerPhotoObserver?.unobserve(entry.button);entry.button.remove();liveListenerNodes.delete(p.identity);}
+      const holder=document.createElement('div');
+      const face=document.createElement('span');
+      face.className='liveListenerFace';
+      face.setAttribute('aria-hidden','true');
+      const img=document.createElement('img');img.alt='';img.hidden=true;img.decoding='async';
+      face.append(img);holder.append(face);
+      window.liveGiftEffects?.attachProfileTrigger(face,p);
+      const button=holder.firstElementChild;
+      if(button?.tagName!=='BUTTON')continue;
+      button.setAttribute('aria-haspopup','dialog');
+      button.addEventListener('click',event=>{
+        const latest=p===local?(!liveInvisible&&local):current.remoteParticipants.get(p.identity);
+        if(room!==current||latest!==p||!liveListener(latest)){
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },true);
+      entry={button,img,participant:p,profile,name};
+      liveListenerNodes.set(p.identity,entry);
+      button.dataset.listenerIdentity=p.identity;
+      if(liveListenerPhotoObserver)liveListenerPhotoObserver.observe(button);
+      else chatAvatar(img,p);
+    }
+    const at=roster.children[i]||null;
+    if(at!==entry.button)roster.insertBefore(entry.button,at);
+  }
+  roster.hidden=liveListenerNodes.size===0;
 }
 function ownLiveStaffRole(){
   return member?.role==='admin'?'management':member?.staffRole==='moderator'?'moderator':null;
@@ -610,7 +700,7 @@ el('liveInvisibleToggle').onclick=async()=>{
   }catch(error){status(error.message);}
   finally{changingLiveVisibility=false;paintLiveStaffControls();}
 };
-function controls(active,host=false){window.partygoRoomInvitations?.setRoom(active&&member&&!liveInvisible?room?.name||'':'');document.body.classList.toggle('onair',active);isHost=active&&host;el('pin').hidden=!isHost;if(!active){liveRoomAudioOn=true;liveInvisible=false;if(el('livePersonCard').open)el('livePersonCard').close();window.partygoEntryFx?.clear();window.partygoCosmetics?.clearArrivals(el('liveCosmeticArrivals'));liveSpeakingChips.clear();el('liveGuestCosmetics').replaceChildren();paintLiveCosmeticFace(el('liveSellerCosmeticFace'),null);liveLevels.clear();el('giftLevelEntry')?.remove();guestMode='';guestPublishing=false;guestPendingUntil=0;guestList={requests:[],guest:null};el('stage').classList.remove('split');pinned='';el('pinCard').hidden=true;el('chatLog').replaceChildren();el('topCount').textContent='0'}for(const id of ['mic','cam','flip'])el(id).hidden=!(active&&(host||guestPublishing));
+function controls(active,host=false){window.partygoRoomInvitations?.setRoom(active&&member&&!liveInvisible?room?.name||'':'');document.body.classList.toggle('onair',active);isHost=active&&host;el('pin').hidden=!isHost;if(!active){resetLiveListenerRoster();liveRoomAudioOn=true;liveInvisible=false;if(el('livePersonCard').open)el('livePersonCard').close();window.partygoEntryFx?.clear();window.partygoCosmetics?.clearArrivals(el('liveCosmeticArrivals'));liveSpeakingChips.clear();el('liveGuestCosmetics').replaceChildren();paintLiveCosmeticFace(el('liveSellerCosmeticFace'),null);liveLevels.clear();el('giftLevelEntry')?.remove();guestMode='';guestPublishing=false;guestPendingUntil=0;guestList={requests:[],guest:null};el('stage').classList.remove('split');pinned='';el('pinCard').hidden=true;el('chatLog').replaceChildren();el('topCount').textContent='0'}for(const id of ['mic','cam','flip'])el(id).hidden=!(active&&(host||guestPublishing));
 el('cam').hidden=el('flip').hidden=!(active&&(host||(guestPublishing&&guestMode==='video')));
 el('mic').textContent=room?.localParticipant.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç';
 el('cam').textContent=room?.localParticipant.isCameraEnabled?'Kamera kapat':'Kamera aç';
@@ -677,13 +767,16 @@ function showLocalCamera(clear = false) {
   }
   updateStage();
 }
-function count(){if(room){const n=Array.from(room.remoteParticipants.values()).filter(p=>p.identity.startsWith('viewer-')&&p.permissions?.hidden!==true).length+(isHost||liveInvisible?0:1);el('count').textContent=n;el('topCount').textContent=n}}async function start(mode,options={}){if(busy){status('Bağlantı kuruluyor, lütfen bekleyin');return}if(room){status('Önce Ayrıl butonuna basın');return}window.partygoEntryFx?.primeAudio();busy=true;status('LiveKit bağlantısı kuruluyor…');try{if(!window.LivekitClient)throw Error('Yayın kütüphanesi yüklenemedi');const d=options.ticket||await liveWatchToken(mode,el('room').value.trim());liveInvisible=mode==='monitor';liveRoomAudioOn=options.audio??true;status('Erişim anahtarı alındı; yayın sunucusuna bağlanılıyor');code=d.room;el('liveRoomId').textContent=d.roomId?' · '+d.roomId:'';room=new LivekitClient.Room({adaptiveStream:true,dynacast:true,disconnectOnPageLeave:false});room.on(LivekitClient.RoomEvent.DataReceived,(bytes,participant,_kind,topic)=>{try{if(bytes.length>1500)return;const event=JSON.parse(dec.decode(bytes));if(topic==='alsat360.gift'){if(!participant&&event.type==='gift'){
-if(event.progress&&typeof event.member==='string'){liveLevels.set(event.member,event.progress);updateHostName()}
+function count(){if(room){const n=Array.from(room.remoteParticipants.values()).filter(p=>p.identity.startsWith('viewer-')&&p.permissions?.hidden!==true).length+(isHost||liveInvisible?0:1);el('count').textContent=n;el('topCount').textContent=n;paintLiveListenerRoster()}}async function start(mode,options={}){if(busy){status('Bağlantı kuruluyor, lütfen bekleyin');return}if(room){status('Önce Ayrıl butonuna basın');return}window.partygoEntryFx?.primeAudio();busy=true;status('LiveKit bağlantısı kuruluyor…');try{if(!window.LivekitClient)throw Error('Yayın kütüphanesi yüklenemedi');const d=options.ticket||await liveWatchToken(mode,el('room').value.trim());liveInvisible=mode==='monitor';liveRoomAudioOn=options.audio??true;status('Erişim anahtarı alındı; yayın sunucusuna bağlanılıyor');code=d.room;el('liveRoomId').textContent=d.roomId?' · '+d.roomId:'';room=new LivekitClient.Room({adaptiveStream:true,dynacast:true,disconnectOnPageLeave:false});room.on(LivekitClient.RoomEvent.DataReceived,(bytes,participant,_kind,topic)=>{try{if(bytes.length>1500)return;const event=JSON.parse(dec.decode(bytes));if(topic==='alsat360.gift'){if(!participant&&event.type==='gift'){
+if(event.progress&&typeof event.member==='string'){liveLevels.set(event.member,event.progress);updateHostName();paintLiveListenerRoster()}
 window.liveGiftEffects?.render(event);
 }return}showEvent(event,Boolean(participant?.identity?.startsWith('host-')),participant)}catch(e){}}).on(LivekitClient.RoomEvent.ParticipantConnected,()=>{if(isHost&&pinned)room.localParticipant.publishData(enc.encode(JSON.stringify({type:'pin',text:pinned})),{reliable:true}).catch(()=>{})}).on(LivekitClient.RoomEvent.TrackSubscribed,attach).on(LivekitClient.RoomEvent.TrackUnsubscribed,detachRemoteTrack)
 .on(LivekitClient.RoomEvent.ParticipantPermissionsChanged,(_previous, participant)=>{
   if (participant === room?.localParticipant) guestPermissionChanged();
+  count();
 })
+.on(LivekitClient.RoomEvent.ParticipantMetadataChanged,paintLiveListenerRoster)
+.on(LivekitClient.RoomEvent.ParticipantNameChanged,paintLiveListenerRoster)
 .on(LivekitClient.RoomEvent.ActiveSpeakersChanged,updateLiveSpeakerCosmetics)
 .on(LivekitClient.RoomEvent.ParticipantConnected,participant=>{showLevelEntry(participant);updateHostName();renderGuests();window.liveGiftEffects?.refreshRecipients()})
 .on(LivekitClient.RoomEvent.ParticipantDisconnected,participant=>{

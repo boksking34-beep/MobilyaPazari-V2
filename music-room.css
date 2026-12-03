@@ -78,3 +78,91 @@ button:focus-visible,a:focus-visible{outline:2px solid #edc1ff;outline-offset:4p
 
 .music-system-avatar{background:repeating-radial-gradient(circle,#41285f 0 2px,#28183e 3px 5px);border-color:#da98f9;color:#f2c7ff}
 .music-bot-label{font-size:.53rem;letter-spacing:.06em;color:#efb6ff;font-weight:800}
+
+/* One viewport. Only chat history and the horizontal listener strip scroll. */
+html,body{height:100%;overflow:hidden}
+body{min-height:0}
+.music-shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh;height:var(--music-viewport,100dvh);padding:0 10px max(5px,env(safe-area-inset-bottom));max-width:1160px}
+.music-shell main{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.music-top{height:42px;min-height:0}
+.music-back{min-height:38px}
+.music-brand{font-size:1rem}
+.music-hero{min-height:0;padding:6px 10px;margin:0 0 5px;gap:8px;border-radius:12px}
+.music-hero h1{font-size:clamp(1.1rem,4.7vw,1.62rem);margin:0;letter-spacing:-.03em}
+.music-hero-copy>p:last-child{margin:2px 0 0;font-size:.66rem}
+.music-dj{display:flex;gap:5px;margin:0;font-size:.62rem}
+.music-record{width:22px}
+.music-record i{width:9px}
+.music-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:5px;align-items:stretch;min-height:0}
+.music-stage{display:grid;gap:3px;padding:5px;min-width:0;border-radius:12px}
+.music-player-shell{min-width:200px;min-height:200px;height:clamp(200px,36dvh,410px);aspect-ratio:auto}
+.music-actions{gap:4px 8px;padding:0;flex-wrap:nowrap}
+.music-actions button{min-height:33px;padding:3px 9px;font-size:.72rem}
+.music-actions .music-help{flex:none;margin-left:auto;min-width:36px;background:#302142;border-color:#ad8ad54b;color:#f3d5ff;font-size:1rem}
+.music-link{min-height:33px;font-size:.71rem;white-space:nowrap;display:inline-flex;align-items:center}
+.music-status{margin:0;padding:0 3px;color:var(--muted);font-size:.62rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-program{margin:0;padding:3px 5px;gap:6px}
+.music-next-thumb{width:49px}
+.music-track-tag{font-size:.53rem;letter-spacing:.045em}
+.music-program h2{font-size:.69rem}
+.music-community{grid-template-rows:auto minmax(0,1fr);gap:5px;min-height:0}
+.music-listeners,.music-chat{padding:4px 7px;border-radius:11px}
+.music-listeners{display:flex;align-items:center;gap:7px;min-width:0}
+.music-listeners header{display:block;flex:none}
+.music-community h2{font-size:.76rem}
+.music-count{background:none;display:block;padding:0;font-size:.55rem}
+.music-listeners .music-empty{margin:0;font-size:.65rem}
+.music-roster{min-width:0;flex:1;gap:2px;margin:0;padding:2px 3px;scrollbar-width:none;overscroll-behavior-inline:contain}
+.music-roster li{display:block;width:auto}
+.music-roster-button{position:relative;display:grid;place-items:center;width:37px;height:37px;padding:0;margin:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.music-roster-button:focus-visible{outline-offset:-1px}
+.music-listener-avatar{width:31px;height:31px;font-size:.76rem}
+.music-roster .is-system .music-listener-avatar{border-style:dashed}
+.music-roster-button[data-staff="management"] .music-listener-avatar{border-color:#ffce71}
+.music-roster-button[data-staff="moderator"] .music-listener-avatar{border-color:#66ffc6}
+.music-chat{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
+.music-chat header{gap:4px;min-width:0}
+.music-chat header>span{margin:0;color:#f4bfe3;font-size:.59rem;text-align:right}
+.music-chat-feed{height:auto;min-height:0;margin-top:2px;scrollbar-width:thin}
+.music-chat-form{margin-top:2px}
+.music-chat-form button,.music-chat-form input{min-height:33px}
+.music-chat-form button{font-size:.72rem}
+.music-chat-form input{padding:2px 7px}
+.music-empty{margin:3px 0}
+.music-modal{position:fixed;width:min(calc(100% - 28px),330px);max-height:calc(100% - 24px);overflow:auto;border:1px solid #c694fd71;border-radius:17px;padding:17px;background:#231834;color:var(--ink);box-shadow:0 16px 50px #0008}
+.music-modal::backdrop{background:#100a1ab8}
+.music-modal h2{margin:0 30px 7px 0;font-size:1rem}
+.music-modal p{margin:4px 0;font-size:.85rem;color:var(--muted)}
+.music-modal a{text-decoration:underline;text-underline-offset:.18em;color:#f0ccff}
+.music-modal-close{position:absolute;right:8px;top:8px;width:34px;height:34px;border:1px solid #c694fd59;border-radius:50%;background:#322348;color:var(--ink);font-size:1.15rem;cursor:pointer}
+.music-person{text-align:center}
+.music-person h2{margin:7px 0 3px;overflow-wrap:anywhere}
+.music-person .music-listener-avatar{width:66px;height:66px;margin:auto;font-size:1.45rem}
+.music-person a{display:inline-block;padding:6px 9px}
+.music-person[data-staff="management"]{border-color:#ffce71;background:#36291a}
+.music-person[data-staff="moderator"]{border-color:#66ffc6;background:#1b2535}
+@media(min-width:730px), (orientation:landscape) and (min-width:515px){
+  .music-layout{grid-template-columns:minmax(210px,1.5fr) minmax(230px,1fr);grid-template-rows:minmax(0,1fr);gap:8px}
+  .music-stage{align-self:start}
+  .music-player-shell{height:min(58dvh,430px);min-height:200px}
+  .music-chat-form button,.music-chat-form input{min-height:38px}
+}
+@media(max-height:510px){
+ .music-top{height:30px}.music-back{min-height:30px}.music-hero{padding:3px 8px;margin-bottom:3px}
+ .music-hero-copy>p:last-child{display:none}
+ .music-actions button,.music-link{min-height:28px}
+}
+@media(max-width:730px){
+ html.music-keyboard .music-stage{display:none}
+ html.music-keyboard .music-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+}
+@media(max-width:729px) and (orientation:portrait){
+ .music-top{height:31px}.music-back{min-height:31px}
+ .music-hero{padding:4px 9px;margin-bottom:4px}
+ .music-hero-copy>p:last-child{display:none}
+ .music-hero h1{font-size:1.12rem}
+ .music-chat-feed .music-messages li{padding:3px 6px}
+ .music-chat-feed .music-messages li>div{display:inline}
+ .music-chat-feed .music-messages li time{display:none}
+ .music-chat-feed .music-messages li p{display:inline;margin-left:6px}
+}

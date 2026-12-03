@@ -195,6 +195,27 @@ body.in-room .controls{padding-bottom:max(8px,env(safe-area-inset-bottom))}
   padding:0;margin:0;color:#e5edff;border:1px solid #c5d8ff52;border-radius:13px;
   background:linear-gradient(145deg,#d3dfff19,#a9c9ff07);cursor:pointer;
 }
+
+#roomAudienceBar>#listenerStrip{padding:0 2px;gap:4px}
+#roomAudienceBar>#listenerStrip #listenerFaces{display:flex;align-items:center;gap:2px;overflow-x:auto;padding:0;scrollbar-width:none}
+#roomAudienceBar>#listenerStrip #listenerFaces:empty{display:none}
+#listenerTotal{border:0;background:transparent;box-shadow:none;color:inherit;padding:4px 5px;margin:0;min-height:36px;font:inherit}
+#listeners{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px}
+#listeners .listener{display:grid;place-items:center;padding:0}
+#listenerFaces .listenerAvatarButton,#listeners .listenerAvatarButton{
+  width:36px;height:36px;display:grid;place-items:center;flex:none;
+  border:0;background:transparent;color:inherit;box-shadow:none;border-radius:50%;padding:0;margin:0;
+}
+#listeners .listenerAvatarButton{width:44px;height:44px}
+#listenerFaces .avatar,#listeners .avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;margin:0;box-shadow:none;overflow:hidden}
+#listeners .avatar{width:35px;height:35px}
+.listenerAvatarButton:focus-visible,#listenerTotal:focus-visible{outline:2px solid #b6ecff;outline-offset:-2px}
+#listenerFaces .listenerSupport .avatar,#listeners .listenerSupport .avatar{border:1px solid #65ffe4}
+#listenerSupportCard{width:min(88vw,290px);text-align:center}
+#listenerSupportCard h2{font-size:1.1rem;margin:8px 0 1px}
+#listenerSupportAvatar{display:grid;place-items:center}
+#listenerSupportAvatar .avatar{width:50px;height:50px}
+#listenerSupportCard p{color:#9ff6e9;font-size:.84rem}
 #roomAudienceInvite:hover{background:#aecaff31;border-color:#c4d8ff82}
 #roomAudienceInvite:active{background:#b8ccff42}
 @media (max-width:360px){
@@ -489,7 +510,7 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <script defer src="/pull-refresh.js"></script>
 <script defer src="/voice-reaction-catalog.js"></script>
 <script defer src="/voice-custom-background-client.js"></script>
-<link rel="stylesheet" href="/room-person-actions.css"><script defer src="/room-person-actions.js"></script><script defer src="/voice-room.js?v=feedback-bot-v2"></script>
+<link rel="stylesheet" href="/room-person-actions.css"><script defer src="/room-person-actions.js"></script><script defer src="/voice-room.js?v=compact-listeners-v2"></script>
 <script defer src="/room-rocket-cinema.js?v=1"></script>
 <script defer src="/room-rocket-client.js?v=1"></script>
 <script defer src="/room-games-client.js"></script>
@@ -641,9 +662,9 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 
 </div>
 <div id="roomAudienceBar">
-  <button id="listenerStrip" type="button" aria-label="Dinleyici listesini aç">
-    <span id="listenerFaces" aria-hidden="true"></span><span id="listenerTotal">0 dinleyici</span>
-  </button>
+  <div id="listenerStrip" role="group" aria-label="Dinleyiciler">
+    <span id="listenerFaces"></span><button id="listenerTotal" type="button" aria-label="Dinleyici listesini aç" aria-haspopup="dialog">0 dinleyici</button>
+  </div>
   <button id="roomAudienceInvite" type="button" data-room-invitations aria-label="Arkadaşlarını davet et" aria-haspopup="dialog" title="Arkadaşlarını davet et" hidden>
     <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.2"/><path d="M3.5 20v-1.6c0-2.8 2.5-4.9 5.5-4.9 1.5 0 2.9.5 4 1.5m4.4-1.2v6.4m-3.2-3.2h6.4"/></svg>
   </button>
@@ -723,12 +744,16 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <button type="submit" value="play">Odada oynat</button>
 </form>
 </dialog>
+<dialog id="listenerSupportCard" aria-labelledby="listenerSupportTitle">
+<div id="listenerSupportAvatar"></div><h2 id="listenerSupportTitle">PartyGo Destek</h2><p>BOT · Sistem koltuğu</p>
+<form method="dialog"><button type="submit">Kapat</button></form>
+</dialog>
 <dialog id="personCard" aria-labelledby="personCardTitle">
 <header><strong id="personCardTitle">Üye kartı</strong><div id="personCardTools"><button id="personGift" type="button" hidden>🎁 Hediye gönder</button><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></div></header>
 <a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
 <div id="personCurrentRoom"></div>
 <div class="pg-person-shortcuts" id="personShortcuts" role="group" aria-label="Üye kısayolları" hidden><button id="personMention" data-person-action="mention" type="button" aria-label="Odada etiketle" title="Odada etiketle" disabled>@</button><button id="personFriend" data-person-action="friend" type="button" aria-label="Arkadaş ekle" title="Arkadaş ekle" disabled></button><a id="personMessage" data-person-action="message" target="_blank" rel="noopener" aria-label="Mesaj gönder" title="Mesaj gönder" aria-disabled="true"></a></div>
-<div class="actions personActions"><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Kalıcı hesap yasağı</button><button id="personDelegate" type="button" hidden>Oda yetkisi ver</button><button id="personKick" type="button" hidden>Odadan çıkar</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<div class="actions personActions"><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Kalıcı hesap yasağı</button><button id="personDelegate" type="button" hidden>Oda yetkisi ver</button><button id="personInviteMic" type="button" hidden>Mikrofona davet et</button><button id="personKick" type="button" hidden>Odadan çıkar</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
 <fieldset id="personRoomBan" class="staffRoomBan" hidden><legend>Geçici hesap yasağı</legend><div class="actions"><button type="button" data-hours="2">2 saat uzaklaştır</button><button type="button" data-hours="24">24 saat uzaklaştır</button></div></fieldset>
 <p id="personFeedback" role="status"></p>
 </dialog>

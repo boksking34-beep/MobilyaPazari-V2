@@ -16,42 +16,96 @@
     return node;
   };
   const label = member => (typeof member.name === 'string' && member.name) || 'Üye';
+  const dialog = el('musicPerson'), profile = el('musicPersonProfile');
+  function avatarFor(member, enlarged=false) {
+    const name=label(member);
+    const initial=Array.from(name.trim())[0] || '•';
+    const avatar=make('span',initial.toLocaleUpperCase('tr'),'music-listener-avatar');
+    avatar.setAttribute('aria-hidden','true');
+    if (member.kind==='system') {
+      avatar.classList.add('music-system-avatar');
+      avatar.textContent='♫';
+    } else if (uuid.test(member.id) && member.avatar==='/profile/avatar?id='+member.id) {
+      const img=make('img');
+      img.alt='';
+      if(!enlarged)img.loading='lazy';
+      img.addEventListener('error',()=>img.remove(),{once:true});
+      img.src=member.avatar;
+      avatar.append(img);
+    }
+    return avatar;
+  }
+  function openCard(member){
+    text(el('musicPersonName'),label(member));
+    const bot=member.kind==='system';
+    const staff=member.staff==='management'?'Yönetim':member.staff==='moderator'?'ADMİN':'';
+    text(el('musicPersonLabel'),bot?'BOT · Sistem koltuğu':staff || (Number.isInteger(member.level)?'Seviye '+member.level:'Üye'));
+    dialog.dataset.staff=staff?member.staff:'';
+    dialog.dataset.member=member.id;
+    el('musicPersonAvatar').replaceChildren(avatarFor(member,true));
+    profile.hidden=bot||!uuid.test(member.id);
+    if (!profile.hidden) profile.href='/#profil/'+encodeURIComponent(member.id);
+    else profile.removeAttribute('href');
+    if (!dialog.open) dialog.showModal();
+  }
+  el('musicInfoOpen').addEventListener('click',()=>el('musicInfo').showModal());
+  for(const modal of [dialog,el('musicInfo')])modal.addEventListener('click',event=>{
+    if(event.target!==modal)return;
+    const r=modal.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)modal.close();
+  });
+  let widest=0,tallest=0;
+  function fitViewport() {
+    const viewport=window.visualViewport;
+    const width=Math.round(viewport?.width||innerWidth);
+    const height=Math.round(viewport?.height||innerHeight);
+    if (viewport && Math.abs(viewport.scale-1)>.01)return;
+    if (Math.abs(widest-width)>35) {widest=width;tallest=height;}
+    const focused=document.activeElement===input;
+    if (!focused || !tallest)tallest=height;
+    const root=document.documentElement;
+    root.style.setProperty('--music-viewport',height+'px');
+    root.classList.toggle('music-keyboard',focused&&width<=730&&tallest-height>110);
+  }
+  window.visualViewport?.addEventListener('resize',fitViewport);
+  window.addEventListener('resize',fitViewport);
+  input.addEventListener('focus',fitViewport);
+  input.addEventListener('blur',fitViewport);
+  fitViewport();
   const formatter = new Intl.DateTimeFormat('tr-TR', {hour:'2-digit',minute:'2-digit'});
   function render(data) {
     if (!uuid.test(data?.self) || !Array.isArray(data?.listeners) || !Array.isArray(data?.messages)) throw Error('Oda verileri alınamadı.');
     const signature = JSON.stringify(data.listeners);
     if (signature !== listenerSignature) {
       listenerSignature = signature;
+      if(dialog.open&&!data.listeners.some(member=>member.id===dialog.dataset.member))dialog.close();
       count.hidden = false;
       const systems = data.listeners.filter(member => member.kind === 'system').length;
       text(count, String(data.listeners.length - systems) + ' üye' + (systems ? ' + ' + systems + ' bot' : ''));
       emptyRoster.hidden = data.listeners.length > 0;
       text(emptyRoster, 'Henüz dinleyici yok.');
-      const fragment = document.createDocumentFragment();
-      for (const member of data.listeners) {
-        const li = make('li'), name = label(member);
-        const avatar = make('span', name.trim().slice(0,1).toLocaleUpperCase('tr') || '•', 'music-listener-avatar');
-        avatar.setAttribute('aria-hidden','true');
-        if (uuid.test(member.id) && member.avatar === '/profile/avatar?id='+member.id) {
-          const img = make('img');
-          img.alt = '';
-          img.loading = 'lazy';
-          img.src = member.avatar;
-          img.addEventListener('error', () => img.remove(), {once:true});
-          avatar.append(img);
-        }
-        if (member.kind === 'system') {
-          avatar.classList.add('music-system-avatar');
-          avatar.textContent = '♫';
-          li.classList.add('is-system');
-        }
-        li.title = member.kind === 'system' ? name + ' · Sistem botu' : name;
-        li.append(avatar, make('span', name, 'music-listener-name'));
-        if (member.kind === 'system') li.append(make('small','BOT','music-bot-label'));
-        if (member.id === data.self) li.classList.add('is-me');
+      const fragment=document.createDocumentFragment();
+      const focused=roster.contains(document.activeElement)?document.activeElement.dataset.member:null;
+      const previousScroll=roster.scrollLeft;
+      let restoreFocus;
+      for(const member of data.listeners){
+        const li=make('li'), button=make('button',null,'music-roster-button');
+        const bot=member.kind==='system';
+        button.type='button';
+        button.dataset.member=member.id;
+        button.dataset.staff=member.staff||'';
+        button.setAttribute('aria-label',label(member)+(bot?' · Bot':'')+' · Kişi kartı');
+        button.append(avatarFor(member));
+        button.addEventListener('click',()=>openCard(member));
+        if(member.id===focused)restoreFocus=button;
+        if(bot)li.classList.add('is-system');
+        if(member.id===data.self)li.classList.add('is-me');
+        li.append(button);
         fragment.append(li);
       }
       roster.replaceChildren(fragment);
+      roster.scrollLeft=previousScroll;
+      restoreFocus?.focus({preventScroll:true});
     }
     const chatSignature = JSON.stringify(data.messages);
     if (chatSignature === messageSignature) return;

@@ -118,7 +118,7 @@
       if (!response) throw Error('schedule');
       clockOffset = response.serverNow - Math.round((sent + Date.now()) / 2);
       schedule = response;
-      if (!ready && !loadingPlayer && !playerFailed) msg('Yayını dinlemek için YouTube oynatıcısını aç.');
+      if (!ready && !loadingPlayer && !playerFailed) msg('Oynatıcıyı açtığında YouTube’a bağlanılır.');
       syncSchedule();
     } catch {
       retry = true;
