@@ -84,11 +84,12 @@ const analyticsScript=`<script>(async()=>{try{let me=await fetch('/auth/me').the
 const livePeers=new Map();
 async function liveSignal(req,url,reply){const u=await account(req);if(u?.role!=='admin'||req.method!=='POST'||req.headers.origin!=='https://mobilya-pazari-v2.onrender.com')return reply(403,{error:'Yetki yok'});const b=await body(req);if(!/^[a-f0-9-]{36}$/.test(b.peer||''))return reply(400,{error:'Cihaz geçersiz'});const now=Date.now();for(const [k,p] of livePeers)if(now-p.at>30000)livePeers.delete(k);const key=u.id+':'+b.peer;if(!livePeers.has(key)){if(livePeers.size>=10)return reply(429,{error:'Test dolu'});livePeers.set(key,{at:now,queue:[],mode:b.mode})}const p=livePeers.get(key);p.at=now;if(b.target&&b.signal){const q=livePeers.get(u.id+':'+b.target);if(!q||q.queue.length>=100||JSON.stringify(b.signal).length>65536)return reply(400,{error:'Sinyal geçersiz'});q.queue.push({from:b.peer,signal:b.signal});return reply(200,{ok:true})}return reply(200,{peers:[...livePeers.entries()].filter(([k,v])=>k.startsWith(u.id+':')&&k!==key&&v.mode!==p.mode).map(([k])=>k.slice(u.id.length+1)),messages:p.queue.splice(0)})}
 const { createGuestHandler, liveKitRoomService } = require('./live-guests');
-const { createLiveGifts } = require('./live-gifts');
+const { createLiveGifts, paymentDetails } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
 const giftCatalog = require('./gift-catalog');
-const liveGiftScripts = Object.fromEntries(['gift-catalog.js','gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','agency-ranking-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
+const liveGiftScripts = Object.fromEntries(['gift-catalog.js','gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','agency-ranking-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js','coin-topup-page.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
+const coinTopupPage = fs.readFileSync(path.join(__dirname,'coin-topup.html'));
 const paymentAdminPage = fs.readFileSync(path.join(__dirname,'payment-admin.html'));
 const giftVideoPaths = new Map(Object.keys(giftCatalog).filter(id=>giftCatalog[id].sprite!==null||giftCatalog[id].active)
   .map(id => ['/gift-videos/'+id+'.mp4', path.join(__dirname,'gift-videos',id+'.mp4')]));
@@ -311,6 +312,10 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
     return res.end(monitorPage);
   }catch{return reply(503,{error:'İzleme ekranı açılamadı'})}
+}if(req.method==='GET'&&url==='/jeton-al'){
+  res.setHeader('X-Robots-Tag','noindex');
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  return res.end(coinTopupPage);
 }if(req.method==='GET'&&url==='/yonetim/odemeler'){
   try{
     const user=await account(req);
@@ -367,5 +372,5 @@ const at=new AccessToken(key,secret,{identity,ttl:'5m',name:u?.role==='admin'?'A
   }
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('</html>',screenAwakeTag+'</html>').replace(/<\/body>/i,analyticsScript+"<a href='/canli' style='position:fixed;top:85px;right:12px;z-index:900;background:#d71942;color:white;padding:9px 14px;border-radius:24px;text-decoration:none;font-weight:bold'>🔴 Canlı Yayın</a>"+"<script>sessionStorage.removeItem('mp_gate_retry')</script></body>"))}reply(404,{error:'Bulunamadı'})}).listen(Number(process.env.PORT)||3010,'0.0.0.0',()=>{
   console.log('PartyGo V2: http://127.0.0.1:3010');
-  liveGifts.initialize().then(()=>console.log('PartyGo: hediye ve jeton şeması hazır.')).catch(error=>console.error('Yayıncı altyapısı başlatılamadı:',error.message));
+  liveGifts.initialize().then(()=>console.log('PartyGo: hediye ve jeton şeması hazır. Jeton havalesi '+(paymentDetails()?'yapılandırıldı.':'yapılandırılmadı.'))).catch(error=>console.error('Yayıncı altyapısı başlatılamadı:',error.message));
 });

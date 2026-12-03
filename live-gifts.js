@@ -64,17 +64,18 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       const wallet=await db.query('SELECT balance FROM gift_wallets WHERE user_id=$1',[user.id]);
       return reply(200,{gifts,giftXp,balance:wallet.rows[0]?.balance || '0',admin});
     }
-    if (req.method === 'GET' && !action) {
-      const [wallet, orders, progress] = await Promise.all([
+    if (req.method === 'GET' && (!action || action === '/topup-options')) {
+      const [wallet, orders] = await Promise.all([
         db.query('SELECT balance FROM gift_wallets WHERE user_id=$1', [user.id]),
         db.query('SELECT id,coins,amount_kurus,status,created_at FROM gift_topups WHERE user_id=$1 ORDER BY created_at DESC LIMIT 8', [user.id]),
-        level(user.id,{admin}),
       ]);
-      return reply(200, {
-        gifts, giftXp, balance: wallet.rows[0]?.balance || '0', admin, payment, progress,
+      const options = {
+        balance: wallet.rows[0]?.balance || '0', payment,
         packages: [...packages].map(coins => ({ coins, amountKurus: packageAmountKurus(coins) })),
         orders: orders.rows,
-      });
+      };
+      if (action === '/topup-options') return reply(200, options);
+      return reply(200, {...options,gifts,giftXp,admin,progress:await level(user.id,{admin})});
     }
 
     if (req.method === 'GET' && ['/admin','/admin/payments'].includes(action)) {

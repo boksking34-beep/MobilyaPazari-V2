@@ -14,6 +14,11 @@ window.setupGiftTopup = function ({el, api, refresh, operation, message}) {
 
   function render(data) {
     el('giftTopup').hidden=!data.payment;
+    el('giftOrders').replaceChildren(...data.orders.map(order=>{
+      const row=document.createElement('p');
+      row.textContent=label(order.coins,order.amount_kurus)+' · '+orderStatus[order.status];
+      return row;
+    }));
     if(!data.payment)return;
     el('giftBank').textContent=data.payment.bank;
     el('giftIban').textContent=data.payment.iban;
@@ -22,11 +27,6 @@ window.setupGiftTopup = function ({el, api, refresh, operation, message}) {
     const selected=select.value;
     select.replaceChildren(...data.packages.map(item=>packageOption(item)));
     if(data.packages.some(item=>String(item.coins)===selected))select.value=selected;
-    el('giftOrders').replaceChildren(...data.orders.map(order=>{
-      const row=document.createElement('p');
-      row.textContent=label(order.coins,order.amount_kurus)+' · '+orderStatus[order.status];
-      return row;
-    }));
   }
 
   async function copyPayment(field, name) {
@@ -69,8 +69,10 @@ window.setupGiftTopup = function ({el, api, refresh, operation, message}) {
       }
       await api('/topup',{coins,amountKurus,reference,receipt});
       form.reset();
-      await refresh();
-      message.textContent='Ödeme bildirimin alındı. Yönetici onayı bekleniyor.';
+      const confirmation='Ödeme bildirimin alındı. Yönetici onayı bekleniyor.';
+      try { await refresh(); }
+      catch { message.textContent=confirmation+' Listeyi görmek için sayfayı yenileyebilirsin.'; return; }
+      message.textContent=confirmation;
     });
   };
   return {render};

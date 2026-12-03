@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161424">
+<title>Jeton al · PartyGo</title>
+<style>
+:root{color-scheme:dark;background:#161424;color:#f5efff;font:16px system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}
+main{max-width:640px;margin:auto;padding:20px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+a{color:#e0c6ff}h1{font-size:clamp(29px,7vw,38px);margin:18px 0 6px}h2{font-size:19px;margin:0 0 10px}
+p{line-height:1.55}section,form{background:#221c33;border:1px solid #493964;border-radius:17px;padding:16px;margin:14px 0}
+label,dt{display:block;font-weight:700}dd{margin:4px 0;overflow-wrap:anywhere}dl{display:grid;gap:15px;margin:4px 0}
+button,input,select{font:inherit;color:inherit}input,select{width:100%;padding:10px;border-radius:9px;border:1px solid #65507f;background:#1a132a;margin:6px 0 12px}
+button{background:#4a2a69;border:1px solid #7950a4;border-radius:10px;padding:9px 12px;min-height:42px}
+button[type=submit]{width:100%;background:#7137ca;font-weight:700}button:disabled{opacity:.55}
+small,.hint{color:#d3c8e0}#amountLine{font-size:20px}#checkoutMessage{min-height:1.4em;overflow-wrap:anywhere}
+</style>
+<script src="/gift-topup-client.js" defer></script>
+<script src="/coin-topup-page.js" defer></script>
+</head>
+<body><main>
+<a href="/">← PartyGo</a>
+<h1>Jeton al</h1>
+<p>Paketi seç, banka transferini yap ve işlem numarasını bildir. Jetonların, yönetici havaleyi doğruladıktan sonra yüklenir.</p>
+<p id="checkoutMessage" role="status">Jeton tarifesi yükleniyor…</p>
+<p id="loginHint" hidden><a href="/">PartyGo hesabına giriş yap</a>, sonra Hesabım → Jeton al bölümünü aç.</p>
+<p id="balance" hidden></p>
+<div id="giftTopup" hidden>
+<section aria-labelledby="bankHeading">
+<h2 id="bankHeading">Banka havale bilgileri</h2>
+<dl>
+<div><dt>Banka</dt><dd id="giftBank"></dd></div>
+<div><dt>IBAN</dt><dd id="giftIban"></dd><button id="copyGiftIban" type="button">IBAN’ı kopyala</button></div>
+<div><dt>Hesap sahibi</dt><dd id="giftRecipient"></dd><button id="copyGiftRecipient" type="button">Hesap sahibini kopyala</button></div>
+</dl><p id="giftCopyStatus" role="status"></p>
+</section>
+<form id="giftTopupForm">
+<h2>Paket ve ödeme bildirimi</h2>
+<label for="giftPackage">Jeton paketi</label><select id="giftPackage" required></select>
+<p id="amountLine">Havale tutarı: <strong id="payableAmount" aria-live="polite"></strong></p>
+<label for="giftReference">Banka işlem numarası</label>
+<input id="giftReference" required minlength="4" maxlength="100" pattern="[A-Za-z0-9\-]+" autocomplete="off">
+<label for="giftReceipt">Dekont görseli (isteğe bağlı)</label>
+<input id="giftReceipt" type="file" accept="image/jpeg,image/png,image/webp">
+<button type="submit">Ödeme bildir</button>
+</form></div>
+<section id="history" hidden aria-labelledby="ordersHeading">
+<h2 id="ordersHeading">Son ödeme bildirimlerim</h2><div id="giftOrders"></div>
+</section>
+</main></body></html>

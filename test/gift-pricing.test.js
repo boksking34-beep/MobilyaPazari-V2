@@ -84,3 +84,35 @@ test('each active gift has a distinct fast-start MP4 and a WebP atlas',()=>{
   assert.equal(art.toString('ascii',8,12),'WEBP',id);
  }
 });
+
+test('account checkout uses the room tariff and requires a signed-in member',async t=>{
+ const vars={GIFT_PAYMENT_IBAN:'TR470000000000000000000000',GIFT_PAYMENT_RECIPIENT:'Fixture',GIFT_PAYMENT_BANK:'Fixture Bank'};
+ for(const key of Object.keys(vars)){
+  const before=process.env[key];process.env[key]=vars[key];
+  t.after(()=>{if(before===undefined)delete process.env[key];else process.env[key]=before});
+ }
+ const oldOrder={id:'historic',coins:100000,amount_kurus:60000,status:'approved'};
+ const requests=[];
+ const db={query:async(sql,args)=>{
+  requests.push({sql,args});
+  if(sql.startsWith('SELECT balance'))return {rows:[{balance:'275000'}]};
+  if(sql.includes('FROM gift_topups WHERE user_id'))return {rows:[oldOrder]};
+  return {rows:[]};
+ }};
+ const handler=createLiveGifts({db,account:async req=>req.user});
+ const call=(path,user)=>handler({method:'GET',headers:{},user},path,(status,data)=>({status,data}));
+ const guest=await call('/live-gifts/topup-options',null);
+ assert.equal(guest.status,401);
+ assert.equal(requests.length,0);
+ const checkout=await call('/live-gifts/topup-options',{id:'viewer',role:'user'});
+ assert.equal(checkout.status,200);
+ assert.equal(checkout.data.balance,'275000');
+ assert.deepEqual(checkout.data.orders,[oldOrder]);
+ assert.equal(checkout.data.payment.bank,vars.GIFT_PAYMENT_BANK);
+ assert.equal(checkout.data.packages.length,19);
+ assert.ok(requests.some(r=>r.sql.includes('FROM gift_topups WHERE user_id=$1')&&r.args[0]==='viewer'));
+ assert.ok(!requests.some(r=>r.sql.includes('gifts_by_day')));
+ const room=await call('/live-gifts',{id:'viewer',role:'user'});
+ assert.deepEqual(checkout.data.packages,room.data.packages);
+ assert.deepEqual(checkout.data.payment,room.data.payment);
+});
