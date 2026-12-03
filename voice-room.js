@@ -44,6 +44,8 @@ let adminEntryTimer;
 const recentAdminEntries = new Set();
 const avatars = new Map();
 const chatSeen = new Map();
+const voiceChatWindow=300_000;
+let voiceChatTimer;
 const giftSeen = new Set();
 const giftCatalog = window.partyGoGiftCatalog;
 let giftBusy = false;
@@ -1331,13 +1333,61 @@ function initVoiceVideoReactions(){
   chooseReactionTab('emoji');
 }
 
+function liveVoiceChatNow(room){
+  return room.chatClock?room.chatClock.server+Math.max(0,performance.now()-room.chatClock.at):0;
+}
+function resetVoiceChat(){
+  clearTimeout(voiceChatTimer);
+  chatSeen.clear();
+  el('chatLog').replaceChildren();
+}
+function advanceVoiceChat(room){
+  if(connection!==room||!room?.chatView)return;
+  const view=room.chatView;
+  const serverNow=liveVoiceChatNow(room);
+  const currentStart=Math.floor(serverNow/voiceChatWindow)*voiceChatWindow;
+  if(currentStart>view.start){
+    resetVoiceChat();
+    view.start=currentStart;
+    view.floor=Math.max(view.floor,currentStart);
+    view.endsAt=currentStart+voiceChatWindow;
+    showChat([]);
+  }
+  clearTimeout(voiceChatTimer);
+  voiceChatTimer=setTimeout(()=>advanceVoiceChat(room),Math.max(10,view.endsAt-serverNow+2));
+}
+function syncVoiceChat(room,response){
+  if(connection!==room)return false;
+  const view=response.chatView, sample=response.serverNow;
+  if(!view||typeof view.key!=='string'||![sample,view.start,view.floor,view.endsAt].every(Number.isFinite)||
+    view.start%voiceChatWindow!==0||view.endsAt!==view.start+voiceChatWindow)return false;
+  const current=room.chatView;
+  if(current&&sample<current.sample&&current.key!==view.key)return false;
+  if(!current||current.key!==view.key){
+    resetVoiceChat();
+    room.chatView={...view,sample};
+  }else{
+    if(view.start>current.start){resetVoiceChat();current.start=view.start;current.endsAt=view.endsAt;}
+    current.floor=Math.max(current.floor,view.floor,current.start);
+    current.sample=Math.max(current.sample,sample);
+  }
+  room.chatClock={server:Math.max(sample,liveVoiceChatNow(room)),at:performance.now()};
+  advanceVoiceChat(room);
+  return true;
+}
 function showSupportReply(result) {
-  if (!result.supportReply) { showChat([result],true); return; }
-  showChat([result,result.supportReply],true,result.supportReply.at);
+  const room=connection;
+  if(!room||!syncVoiceChat(room,result))return;
+  showChat(result.supportReply?[result,result.supportReply]:[result],true,result.serverNow);
 }
 
 function showChat(messages, forceScroll = false, serverNow = null) {
+  const room=connection,view=room?.chatView;
+  if(!view)return;
   const log = el('chatLog');
+  const clock=liveVoiceChatNow(room);
+  const activeStart=Math.max(view.start,Math.floor(clock/voiceChatWindow)*voiceChatWindow);
+  messages=messages.filter(event=>typeof event?.id==='string'&&Number.isFinite(event.at)&&event.at>=Math.max(view.floor,activeStart)&&event.at<activeStart+voiceChatWindow);
   if (messages.length) log.querySelector('.chat-empty')?.remove();
   else if (!log.children.length) log.append(Object.assign(item('Henüz mesaj yok.'),{className:'chat-empty'}));
   const follow = forceScroll || log.scrollHeight - log.scrollTop - log.clientHeight < 35;
@@ -1360,7 +1410,7 @@ function showChat(messages, forceScroll = false, serverNow = null) {
     if (event.admin) message.classList.add('adminChatText');
     if (event.reaction) {
       message.classList.add('chatReaction');
-      if (Math.abs(Date.now()-event.at)<7000) floatReaction(event.text,event.effect,event.target);
+      if (Math.abs(clock-event.at)<7000) floatReaction(event.text,event.effect,event.target);
     }
     content.append(name,' ',message);
     if (event.support && ['/yayinci#guildName','/sesli-odalar','/canli','/'].includes(event.href)) {
@@ -1378,7 +1428,7 @@ function showChat(messages, forceScroll = false, serverNow = null) {
     row.append(avatar(event.member, event.name), content);
     chatSeen.set(event.id, row);
     log.append(row);
-    if (event.support && event.spoken && serverNow !== null && serverNow-event.at < 12000)
+    if (event.support && event.spoken && serverNow !== null && clock-event.at < 12000 && event.at<=clock+1200)
       speakSupport(event.text);
     if (chatSeen.size > 50) {
       const first = chatSeen.keys().next().value;
@@ -1947,7 +1997,7 @@ function clearRoomView() {
   seatState = { seats:{}, lockedSeats:[] };
   rosterKey = '';
   avatars.clear();
-  chatSeen.clear();
+  resetVoiceChat();
   giftSeen.clear();
   window.alsatGiftEffects?.dismiss(voiceGiftScene);
   window.partygoGiftRibbon?.clearLocal();
@@ -2241,7 +2291,7 @@ async function refresh() {
       }
       paintPerks(state.perks || basicPerks);
       const recent = isFeedback(room) && !room.invisible;
-      showChat(state.chat || [],false,recent ? state.serverNow : null);
+      if(syncVoiceChat(room,state))showChat(state.chat || [],false,recent ? state.serverNow : null);
       render(room);
       if(Array.isArray(state.videoReactions))for(const event of state.videoReactions)displayVideoReaction(room,event);
     } else {
@@ -2430,7 +2480,7 @@ function paintPerks(perks) {
     if(room!==connection)return;
     emojiTray.hidden=true;
     el('emojiButton').setAttribute('aria-expanded','false');
-    showChat([event],true);
+    if(syncVoiceChat(room,event))showChat([event],true);
   })));
 }
 paintPerks(basicPerks);
@@ -2650,6 +2700,7 @@ el('nextMusic').onclick=()=>{if(music)advanceMusic(music)};
 renderMusic();
 el('stopMusic').onclick = stopMusic;
 async function resumeRoomAudio(){
+  if(connection)advanceVoiceChat(connection);
   if (!connection && !joining && !document.hidden && pendingRoomResume && Date.now() >= nextRoomResumeAttempt) {
     const resume=pendingRoomResume;
     pendingRoomResume=null;

@@ -2,13 +2,56 @@
   'use strict';
   const el = id => document.getElementById(id);
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-  const tab = crypto.randomUUID();
+  let tab = crypto.randomUUID();
   const roster = el('musicListeners'), emptyRoster = el('musicListenerEmpty'), count = el('musicListenerCount');
   const feed = el('musicChatFeed'), messages = el('musicMessages'), emptyChat = el('musicChatEmpty');
   const form = el('musicChatForm'), input = el('musicChatInput'), send = el('musicChatSend'), status = el('musicChatStatus');
   let timer, reading = false, sending = false, online = false, away = false, requested = false;
   let listenerSignature, messageSignature, lastMessage;
   const chatRows=new Map();
+  const windowMs=300000;
+  let serverAnchor, monotonicAnchor, scopeWindow, scopeJoin, windowTimer;
+  const serverTime=()=>serverAnchor===undefined?null:serverAnchor+(performance.now()-monotonicAnchor);
+  function clearChatHistory(){
+    messageSignature=undefined;
+    lastMessage=undefined;
+    chatRows.clear();
+    messages.replaceChildren();
+    emptyChat.hidden=false;
+    text(emptyChat,'Henüz mesaj yok. İlk selamı sen ver!');
+    feed.scrollTop=0;
+  }
+  function clearExpiredChat(){
+    clearTimeout(windowTimer);
+    const time=serverTime();
+    if(time===null)return;
+    const expected=Math.floor(time/windowMs)*windowMs;
+    if(scopeWindow===undefined||scopeWindow<expected){
+      scopeWindow=expected;
+      clearChatHistory();
+    }
+    if(!away&&!denied&&!document.hidden)
+      windowTimer=setTimeout(()=>{clearExpiredChat();refresh();},Math.max(10,scopeWindow+windowMs-time+15));
+  }
+  function scoped(data,elapsed){
+    if([data.serverNow,data.chatWindow].every(Number.isFinite)){
+      const current=serverTime()??-Infinity;
+      // A response arriving late must never rewind the browser's cutoff.
+      if(data.chatWindow>=(scopeWindow??data.chatWindow)){
+        serverAnchor=Math.max(current,data.serverNow+Math.min(elapsed/2,1500));
+        monotonicAnchor=performance.now();
+      }
+      clearExpiredChat();
+    }
+    const valid=Number.isFinite(data.chatJoinedAt)&&Number.isFinite(data.chatWindow)&&data.chatWindow===scopeWindow;
+    if(valid&&data.chatJoinedAt!==scopeJoin){
+      scopeJoin=data.chatJoinedAt;
+      clearChatHistory();
+    }
+    const cutoff=valid?Math.max(scopeWindow,scopeJoin):Infinity;
+    return {...data,messages:Array.isArray(data.messages)?data.messages.filter(m=>Date.parse(m.at)>=cutoff):[],
+      reactions:Array.isArray(data.reactions)?data.reactions.filter(m=>(typeof m.at==='number'?m.at:Date.parse(m.at))>=cutoff):[]};
+  }
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
   const make = (tag, value, css) => {
     const node = document.createElement(tag);
@@ -51,6 +94,8 @@
     denied=true;
     online=false;
     clearTimeout(timer);
+    clearTimeout(windowTimer);
+    clearChatHistory();
     staffTools.hidden=true;
     closeCard();
     controls();
@@ -329,10 +374,11 @@
     if (reading) { requested = true; return; }
     reading = true;
     clearTimeout(timer);
+    const visit=tab, sentAt=performance.now();
     try {
       const state = await post('social');
-      if (away) return;
-      render(state);
+      if(away||visit!==tab)return;
+      render(scoped(state,performance.now()-sentAt));
       online = true;
     } catch (error) {
       online = false;
@@ -370,9 +416,17 @@
   window.addEventListener('pagehide',()=>{
     away = true;
     clearTimeout(timer);
-    navigator.sendBeacon?.('/api/music-room/leave',new Blob([JSON.stringify({tab})],{type:'application/json'}));
+    clearTimeout(windowTimer);
+    clearChatHistory();
+    const departing=tab;
+    tab=crypto.randomUUID();
+    scopeJoin=undefined;
+    navigator.sendBeacon?.('/api/music-room/leave',new Blob([JSON.stringify({tab:departing})],{type:'application/json'}));
   });
-  window.addEventListener('pageshow',()=>{if(away){away=false;refresh();}});
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden)clearTimeout(timer);else refresh(); });
+  window.addEventListener('pageshow',()=>{if(away){away=false;clearExpiredChat();refresh();}});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){clearTimeout(timer);clearTimeout(windowTimer);}
+    else{clearExpiredChat();refresh();}
+  });
   refresh();
 })();

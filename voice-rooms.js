@@ -15,6 +15,51 @@ const feedbackTitle = 'Yönetim Feedback';
 const feedbackAppearance = {title:feedbackTitle,hasAvatar:true,hasCover:true,artVersion:'1'};
 const defaultSeatLimit = 20;
 const resumeWindow = 30 * 60_000;
+const voiceChatWindow=300_000;
+function rotateVoiceChat(state,now=Date.now()){
+  const start=Math.floor(now/voiceChatWindow)*voiceChatWindow;
+  if(!Number.isFinite(state.chatStart)||start>state.chatStart){
+    state.chatStart=start;
+    state.chat.length=0;
+  }
+  return state.chatStart;
+}
+function addVoiceChat(state,event,now=Date.now()){
+  rotateVoiceChat(state,now);
+  const row={...event,at:now,chatOrder:++state.chatSerial};
+  if(now>=state.chatStart){
+    state.chat.push(row);
+    if(state.chat.length>50)state.chat.shift();
+  }
+  const {chatOrder,...publicRow}=row;
+  return publicRow;
+}
+function voiceChatView(state,participant,hidden,now=Date.now()){
+  let join;
+  try{join=JSON.parse(participant.metadata||'{}').chatJoin;}catch{}
+  const lease=state.resumes.get(participant.identity);
+  const saved=join&&join===lease?.chatJoin;
+  let view=saved?lease.chatView:state.chatPeers.get(participant.identity);
+  if(view&&!saved&&view.sid!==participant.sid)view=null;
+  if(!view){
+    const at=Number(participant.joinedAtMs||0);
+    const known=Number.isSafeInteger(at)&&at>0&&at<=now;
+    view={key:randomUUID(),sid:participant.sid,floor:known?at+1:now,after:known?0:state.chatSerial};
+    if(saved)lease.chatView=view;
+    else {
+      state.chatPeers.delete(participant.identity);
+      state.chatPeers.set(participant.identity,view);
+      if(state.chatPeers.size>256)state.chatPeers.delete(state.chatPeers.keys().next().value);
+    }
+  }
+  const start=rotateVoiceChat(state,now);
+  return {key:view.key,start,endsAt:start+voiceChatWindow,floor:Math.max(start,view.floor),after:view.after,hidden};
+}
+function publicVoiceChat(state,view){
+  return state.chat.filter(row=>row.at>=view.floor&&row.chatOrder>view.after)
+    .map(({chatOrder,...row})=>row);
+}
+
 const seatLimits = new Set([4, 8, 12, 20, 30, 50]);
 const monitorPrefix='voice-monitor-';
 const isMonitor=participant=>participant.identity.startsWith(monitorPrefix);
@@ -177,7 +222,11 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     return pendingReconcile ||= scanEmptyRooms().finally(()=>{pendingReconcile=null;});
   }
   if (lifecycleEnabled) {
-    const cleanup=setInterval(()=>reconcileEmptyRooms().catch(()=>{}),15_000);
+    const cleanup=setInterval(()=>{
+      const now=Date.now();
+      for(const state of rooms.values())rotateVoiceChat(state,now);
+      reconcileEmptyRooms().catch(()=>{});
+    },15_000);
     cleanup.unref();
   }
 
@@ -233,10 +282,11 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     }
     const previous = rooms.get(room);
     if (!previous) {
-      rooms.set(room, { seatLimit:room===feedbackRoom ? 3 : configuredSeatLimit ?? defaultSeatLimit, removed: new Set(), chat: [], chatTimes: new Map(), videoReactions: [], videoReactionTimes: new Map(), seats: new Map(), locked: new Set(), pending: new Set(), seatGrantGrace: new Map(), hostSeat:1, invitations:new Map(), resumes:new Map() });
+      rooms.set(room, { seatLimit:room===feedbackRoom ? 3 : configuredSeatLimit ?? defaultSeatLimit, removed: new Set(), chat: [], chatSerial:0, chatPeers:new Map(), chatTimes: new Map(), videoReactions: [], videoReactionTimes: new Map(), seats: new Map(), locked: new Set(), pending: new Set(), seatGrantGrace: new Map(), hostSeat:1, invitations:new Map(), resumes:new Map() });
     }
     const state = rooms.get(room);
     state.lastSeen = now;
+    rotateVoiceChat(state,now);
     for (const [id, resume] of state.resumes) if (resume.until <= now) state.resumes.delete(id);
     for (const [id, until] of state.seatGrantGrace) if (until <= now) state.seatGrantGrace.delete(id);
     for (const [id, invite] of state.invitations) if (invite.until <= now) state.invitations.delete(id);
@@ -400,8 +450,9 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
         level(user.id,{admin}).catch(()=>null),
         hidden||resuming||recovering?null:entryAccess(user.id,{admin}).catch(()=>null),
       ]);
+      const chatJoin=resuming&&lease.chatJoin?lease.chatJoin:randomUUID();
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: roomTokenSeconds, metadata:JSON.stringify({admin,staffRole,username:admin?'ARAS':profile.name,...entryAccessMetadata(entry),level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
+        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: roomTokenSeconds, metadata:JSON.stringify({admin,staffRole,chatJoin,username:admin?'ARAS':profile.name,...entryAccessMetadata(entry),level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
       });
       const sources = hidden ? [] : mediaSources(isOwner || (resuming && state.seats.has(identity)),canPlayMedia);
       token.addGrant({
@@ -414,7 +465,7 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
       const resume = {key: resuming ? lease.key : randomUUID(), until: Date.now()+resumeWindow};
       const joinedState=roomState(room,config.seat_limit);
       joinedState.joinGeneration=(joinedState.joinGeneration??0)+1;
-      joinedState.resumes.set(identity,{...resume,passwordHash:config.password_hash});
+      joinedState.resumes.set(identity,{...resume,passwordHash:config.password_hash,chatJoin,chatView:resuming?lease.chatView:undefined});
       return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator, staffRole, resume, serverNow:Date.now() });
     }
 
@@ -555,16 +606,16 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     const perks=['state','chat','reaction'].includes(action)
       ? voicePerks(memberLevel,await vipFor(user).catch(()=>0)) : null;
     if (action === 'state') {
+      const initialView=voiceChatView(state,self,hidden);
       if (permanent && !hidden) {
         const welcome = welcomeMember(state,self.identity);
-        if (welcome) {
-          state.chat.push(welcome);
-          if (state.chat.length > 50) state.chat.shift();
-        }
+        if (welcome) addVoiceChat(state,welcome);
       }
-      const key=state.resumes.get(self.identity)?.key || randomUUID();
+      const existingLease=state.resumes.get(self.identity);
+      const key=existingLease?.key || randomUUID();
       const until=Date.now()+resumeWindow;
-      state.resumes.set(self.identity,{key,until,passwordHash:config.password_hash});
+      state.resumes.set(self.identity,{...existingLease,key,until,passwordHash:config.password_hash,
+        chatView:existingLease?.chatJoin?existingLease.chatView:state.chatPeers.get(self.identity)});
       const [giftPoints,eventPreferences,customBackground]=await Promise.all([
         voiceSessionScores(room,participants.filter(isVisiblePerson)).catch(error=>{
           console.error('Oda hediye puanı:',error.code||error.name);
@@ -573,15 +624,17 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
         hidden?null:roomEvents.preferences(room,user.id),
         permanent?null:customBackgroundVersion(hostId).catch(()=>undefined)
       ]);
+      const serverNow=Date.now(),start=rotateVoiceChat(state,serverNow);
+      const chatView={...initialView,start,endsAt:start+voiceChatWindow,floor:Math.max(initialView.floor,start)};
       return reply(200, {
         resume:{key,until},
         giftPoints,customBackgroundVersion:customBackground,
         roomEvents:eventPreferences,
         roomModerator:moderator, staffRole, moderators:isOwner ? [...moderators] : [],
-        youtube:state.youtube || null, serverNow:Date.now(),
+        youtube:state.youtube || null, serverNow,
         // Legacy room tabs may still render these fields; there is no approval queue.
         requested:false, requests:[],
-        chat: state.chat,
+        chat:publicVoiceChat(state,chatView),chatView:{key:chatView.key,start:chatView.start,endsAt:chatView.endsAt,floor:chatView.floor},
         videoReactions:recentVideoReactions(state,participants,host,Date.now()),
         roomId:permanent ? feedbackRoomId : roomPublicId('voice',config.public_id),
         appearance:permanent ? feedbackAppearance : appearance(config),
@@ -713,22 +766,24 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
       if (state.chatTimes.size > 250) {
         for (const [id, at] of state.chatTimes) if (now - at > 1200) state.chatTimes.delete(id);
       }
-      const event = { id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, staffRole, level:memberLevel, badge, roles:await rolesFor(user.id), text, ...(reaction ? {reaction:true,at:now,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) };
-      state.chat.push(event);
+      const chatSession=voiceChatView(state,self,hidden,now);
+      const roles=await rolesFor(user.id);
+      const event = addVoiceChat(state,{ id: randomUUID(), member: self.identity, name: admin ? 'ARAS' : (self.name || 'Üye'), admin, staffRole, level:memberLevel, badge, roles, text, ...(reaction ? {reaction:true,effect:selectedEffect,target:recipient.identity,targetName:recipient.name || 'Üye'} : {}) });
       let supportReply;
       if (permanent && !hidden && !reaction) {
         const answer = supportAnswer(text);
         if (answer) {
           const spoken = /^@destek\b/i.test(text) && (data.spoken !== true || hasMic(self));
-          supportReply = spoken ? {...answer,spoken:true,at:Date.now()} : answer;
-          state.chat.push(supportReply);
+          supportReply=addVoiceChat(state,spoken?{...answer,spoken:true}:answer);
         }
       }
-      if (state.chat.length > 50) state.chat.splice(0,state.chat.length-50);
-      return reply(201,supportReply ? {...event,supportReply} : event);
+      const serverNow=Date.now(),start=rotateVoiceChat(state,serverNow);
+      const chatView={key:chatSession.key,start,endsAt:start+voiceChatWindow,floor:Math.max(chatSession.floor,start)};
+      return reply(201,{...event,...(supportReply?{supportReply}:{}),chatView,serverNow});
     }
     if (action === 'leave') {
       state.resumes.delete(self.identity);
+      state.chatPeers.delete(self.identity);
       state.seats.delete(self.identity);
       state.seatGrantGrace.delete(self.identity);
       if (!permanent && !participants.some(participant=>participant.identity!==self.identity && isConnectedPerson(participant))) {

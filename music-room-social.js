@@ -5,6 +5,8 @@ const {progressFromXp,voicePerks}=require('./gift-levels');
 const videoReactions=require('./voice-reaction-catalog');
 const {banMessage}=require('./staff-runtime');
 const system={id:'partygo-dj',name:getMusicRoomNow().dj.name,kind:'system',avatar:null};
+const chatWindowMs=300000;
+const windowStart=now=>Math.floor(now/chatWindowMs)*chatWindowMs;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const roomSocialSchema = `
   CREATE TABLE IF NOT EXISTS music_room_listeners (
@@ -12,6 +14,14 @@ const roomSocialSchema = `
     tab_id uuid NOT NULL,
     seen_at timestamptz NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS music_room_visits (
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tab_id uuid NOT NULL,
+    joined_at timestamptz NOT NULL,
+    seen_at timestamptz NOT NULL,
+    PRIMARY KEY (user_id,tab_id)
+  );
+  CREATE INDEX IF NOT EXISTS music_room_visits_seen_idx ON music_room_visits(seen_at);
   CREATE TABLE IF NOT EXISTS music_room_hidden (
     user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
   );
@@ -47,7 +57,7 @@ const profileAvatar=row=>row.photo?'/profile/avatar?id='+row.id:null;
 const person = (row,level) => ({id:row.id,name:row.name,avatar:profileAvatar(row),
   level:row.staff?null:level,staff:row.staff||null});
 function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWallet,moderation,onAccountBanned}){
-  let ready, nextCleanup=0;
+  let ready, nextCleanup=0, cleanupTimer;
   const levels=new Map(), vipRanks=new Map();
   async function reactionOptions(user){
     const now=Date.now();
@@ -66,13 +76,27 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
     .catch(error=>{ready=null;throw error;});
 
   async function clean(){
-    if(Date.now()<nextCleanup)return;
-    nextCleanup=Date.now()+300000;
-    try {
+    const now=Date.now();
+    if(now<nextCleanup)return;
+    const cutoff=windowStart(now);
+    nextCleanup=cutoff+chatWindowMs;
+    try{
+      await db.query('DELETE FROM music_room_chat WHERE created_at < $1::timestamptz',[new Date(cutoff)]);
+      await db.query("DELETE FROM music_room_visits WHERE seen_at < statement_timestamp()-interval '5 minutes'");
       await db.query("DELETE FROM music_room_listeners WHERE seen_at < statement_timestamp()-interval '5 minutes'");
       await db.query("DELETE FROM music_room_removed WHERE expires_at < statement_timestamp()");
-      await db.query("DELETE FROM music_room_chat WHERE created_at < statement_timestamp()-interval '24 hours'");
-    } catch(error){ nextCleanup=0; throw error; }
+    }catch(error){nextCleanup=0;throw error;}
+  }
+  function scheduleCleanup(){
+    if(cleanupTimer)return;
+    const now=Date.now();
+    cleanupTimer=setTimeout(async()=>{
+      cleanupTimer=null;
+      try{await clean();}
+      catch(error){console.error('Uyku Odası sohbet temizliği:',error.code||error.name);}
+      finally{scheduleCleanup();}
+    },Math.max(100,windowStart(now)+chatWindowMs-now+30));
+    cleanupTimer.unref();
   }
   async function rank(rows){
     const now=Date.now();
@@ -132,9 +156,9 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
     }catch(error){try{await c.query('ROLLBACK');}catch{}throw error;}
     finally{c.release();}
   }
-  async function snapshot(user,staff){
-    const id=user.id;
-    const [list,feed]=await Promise.all([
+  async function snapshot(user,staff,tab){
+    const id=user.id, start=windowStart(Date.now());
+    const [list,feed,visit]=await Promise.all([
       db.query(`SELECT u.id,${name} AS name,${avatar} AS photo,
           ${staffExpression} AS staff
         FROM music_room_listeners l JOIN users u ON u.id=l.user_id
@@ -143,8 +167,12 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       db.query(`SELECT u.id,${name} AS name,${avatar} AS photo,c.id::text AS message_id,c.message,c.created_at,c.reaction_kind,${staffExpression} AS staff
         FROM music_room_chat c JOIN users u ON u.id=c.author_id
         LEFT JOIN delegated_room_moderators m ON m.user_id=u.id
-        WHERE c.created_at>statement_timestamp()-interval '24 hours' AND ${visible}
-        ORDER BY c.id DESC LIMIT 40`,[id])
+        JOIN music_room_visits v ON v.user_id=$1 AND v.tab_id=$2
+          AND v.seen_at>statement_timestamp()-interval '50 seconds'
+        WHERE c.created_at>=GREATEST(v.joined_at,$3::timestamptz) AND ${visible}
+        ORDER BY c.id DESC LIMIT 40`,[id,tab,new Date(start)]),
+      db.query(`SELECT joined_at FROM music_room_visits WHERE user_id=$1 AND tab_id=$2
+        AND seen_at>statement_timestamp()-interval '50 seconds'`,[id,tab])
     ]);
     const listeners=[...(await rank(list.rows)),system];
     const isHidden=staff?await hidden(id):false;
@@ -155,7 +183,12 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
     const serverNow=Date.now();
     const reactions=messages.filter(message=>message.kind&&serverNow-Date.parse(message.at)<=4500)
       .map(message=>({id:message.id,userId:message.authorId,kind:message.kind,key:message.text,at:Date.parse(message.at)}));
-    return {self:id,staff,hidden:isHidden,listeners,messages,reactions,serverNow,reactionOptions:isHidden?[]:await reactionOptions(user)};
+    const chatWindow=windowStart(serverNow),chatJoinedAt=visit.rows.length?Date.parse(visit.rows[0].joined_at):null;
+    const within=m=>chatJoinedAt!==null&&Date.parse(m.at)>=Math.max(chatWindow,chatJoinedAt);
+    return {self:id,staff,hidden:isHidden,listeners,chatWindow,chatJoinedAt,serverNow,
+      messages:messages.filter(within),
+      reactions:reactions.filter(r=>chatJoinedAt!==null&&r.at>=Math.max(chatWindow,chatJoinedAt)),
+      reactionOptions:isHidden?[]:await reactionOptions(user)};
   }
   async function handle(req,url,reply){
     if(url==='/api/music-room/listeners'){
@@ -181,7 +214,9 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
     const args=[user.id,input.tab];
     await prepare();
     if(url.endsWith('/leave')){
-      await db.query('DELETE FROM music_room_listeners WHERE user_id=$1 AND tab_id=$2',args);
+      await db.query('DELETE FROM music_room_visits WHERE user_id=$1 AND tab_id=$2',args);
+      await db.query(`DELETE FROM music_room_listeners WHERE user_id=$1 AND tab_id=$2
+        AND NOT EXISTS(SELECT 1 FROM music_room_visits WHERE user_id=$1 AND seen_at>statement_timestamp()-interval '50 seconds')`,args);
       return reply(200,{ok:true});
     }
     if(await removed(user.id))return reply(403,{code:'ROOM_REMOVED',error:'Uyku Odası’ndan çıkarıldın. 1 dakika sonra yeniden girebilirsin.'});
@@ -235,10 +270,12 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
             await c.query(`INSERT INTO music_room_removed(user_id,expires_at) VALUES($1,statement_timestamp()+interval '1 minute')
               ON CONFLICT (user_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,[target]);
             await c.query('DELETE FROM music_room_listeners WHERE user_id=$1',[target]);
+            await c.query('DELETE FROM music_room_visits WHERE user_id=$1',[target]);
           }else{
             await c.query("UPDATE users SET blocked=true WHERE id=$1 AND role='user'",[target]);
             await c.query('DELETE FROM sessions WHERE user_id=$1',[target]);
             await c.query('DELETE FROM music_room_listeners WHERE user_id=$1',[target]);
+            await c.query('DELETE FROM music_room_visits WHERE user_id=$1',[target]);
           }
         });
         if(action==='permanent-ban')onAccountBanned(target);
@@ -249,14 +286,22 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       }
     }
     if(url.endsWith('/social')){
+      await db.query(`INSERT INTO music_room_visits(user_id,tab_id,joined_at,seen_at)
+        VALUES($1,$2,statement_timestamp(),statement_timestamp())
+        ON CONFLICT(user_id,tab_id) DO UPDATE
+          SET joined_at=CASE WHEN music_room_visits.seen_at<=EXCLUDED.seen_at-interval '50 seconds'
+                            THEN EXCLUDED.joined_at ELSE music_room_visits.joined_at END,
+              seen_at=EXCLUDED.seen_at
+        WHERE music_room_visits.seen_at<=EXCLUDED.seen_at-interval '12 seconds'`,args);
       await db.query(`INSERT INTO music_room_listeners(user_id,tab_id,seen_at)
         VALUES ($1,$2,statement_timestamp())
         ON CONFLICT(user_id) DO UPDATE SET tab_id=EXCLUDED.tab_id,seen_at=EXCLUDED.seen_at
         WHERE music_room_listeners.tab_id<>EXCLUDED.tab_id OR music_room_listeners.seen_at<statement_timestamp()-interval '12 seconds'`,args);
       await clean();
+      scheduleCleanup();
       const staff=await moderation.getRole(user.id);
       if(!staff)await db.query('DELETE FROM music_room_hidden WHERE user_id=$1',[user.id]);
-      return reply(200,await snapshot(user,staff));
+      return reply(200,await snapshot(user,staff,input.tab));
     }
     const reaction=url.endsWith('/reaction');
     const kind=reaction?input.kind:null;
@@ -272,8 +317,10 @@ function createMusicRoomSocial({db,account,body,origin,memberSocial,initializeWa
       await c.query('BEGIN');
       const locked=await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user.id]);
       const allowed=locked.rows.length&& (await c.query(`SELECT 1 FROM users u
-        JOIN music_room_listeners l ON l.user_id=u.id WHERE u.id=$1 AND ${eligible}
-          AND ${roomPresent}`,[user.id])).rows.length;
+        JOIN music_room_listeners l ON l.user_id=u.id
+        JOIN music_room_visits v ON v.user_id=u.id AND v.tab_id=$2
+        WHERE u.id=$1 AND ${eligible} AND v.seen_at>statement_timestamp()-interval '50 seconds'
+          AND ${roomPresent}`,args)).rows.length;
       if(!allowed){await c.query('ROLLBACK');return reply(403,{error:'Sohbete yazmak için odaya yeniden bağlan.'});}
       const limit=(await c.query(`SELECT count(*)::int AS total,
         COALESCE(bool_or(created_at>statement_timestamp()-interval '2 seconds' AND (reaction_kind IS NOT NULL)=$2),false) AS recent
