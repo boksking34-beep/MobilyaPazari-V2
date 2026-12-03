@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11101e">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png?v=partygo-2" type="image/png">
+<link rel="apple-touch-icon" href="/icon-192.png?v=partygo-2">
+<title>Hesabın hazır · PartyGo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));color:#fbf6ff;background:radial-gradient(ellipse at 24% 15%,#2d2150,transparent 52%),#11101e;font:16px/1.5 system-ui,-apple-system,sans-serif}
+main{width:min(100%,450px);border:1px solid #615286;background:#161424;border-radius:24px;padding:clamp(22px,6vw,34px);box-shadow:0 22px 65px #06050d85}
+.brand{display:flex;align-items:center;gap:10px;color:#f4e9ff;font-weight:800}.brand img{width:44px;height:44px;border-radius:13px}
+.eyebrow{display:block;margin:24px 0 6px;color:#ceefda;font-size:13px;font-weight:700;letter-spacing:.04em}
+h1{font-size:clamp(28px,7vw,39px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px}p{color:#d6cfe2;margin:0 0 21px}
+.actions{display:grid;gap:11px}.action{border-radius:13px;min-height:48px;display:grid;place-items:center;padding:12px 16px;width:100%;font:700 16px/1.3 system-ui;text-decoration:none;text-align:center;cursor:pointer}
+.primary{border:1px solid #e4ccff;background:#ddc6fa;color:#231438}.secondary{border:1px solid #685d83;color:#f1e8ff;background:#211c32}
+.action:focus-visible{outline:3px solid #c6f5d7;outline-offset:3px}.action:disabled{cursor:wait;opacity:.75}
+#installHelp{margin:15px 0 0;padding:12px;border-radius:12px;background:#262039;color:#eee5ff;font-size:14px}
+.note{margin:16px 0 0;color:#c4bad4;font-size:13px} [hidden]{display:none!important}
+</style>
+<script src="/install-welcome.js" defer></script>
+</head>
+<body>
+<main aria-labelledby="headline">
+  <div class="brand"><img alt="" src="/icon-192.png?v=partygo-2">PartyGo</div>
+  <span class="eyebrow">✓ Kayıt tamamlandı</span>
+  <h1 id="headline">Hesabın hazır!</h1>
+  <p>Oturumun açık. PartyGo’yu telefona yükleyebilir ya da kurmadan tarayıcıda devam edebilirsin.</p>
+  <div class="actions">
+    <button type="button" class="action primary" id="installPartyGo" aria-describedby="installHelp">Telefona yükle</button>
+    <a href="/" class="action secondary" id="continuePartyGo">Tarayıcıda devam et</a>
+  </div>
+  <p id="installHelp" role="status" aria-live="polite" hidden></p>
+  <p class="note">Yükleme isteğe bağlıdır. İki seçenekte de aynı PartyGo hesabını kullanırsın.</p>
+</main>
+</body>
+</html>

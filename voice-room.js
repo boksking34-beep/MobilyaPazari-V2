@@ -937,6 +937,7 @@ function paintAudioControls(room) {
   audio.title = audio.getAttribute('aria-label');
 }
 function applyRoomAudio(room) {
+  window.partygoEntryFx?.setRoomAudio(roomAudioOn);
   for (const audio of el('tracks').querySelectorAll('audio')) audio.muted = !roomAudioOn;
   if (music?.monitor) music.monitor.gain.value = roomAudioOn ? Number(el('volume').value)/100 : 0;
   updateMediaSession(room);
@@ -1387,6 +1388,7 @@ function minimizeRoom(minimized){
     restore.setAttribute('aria-label',(el('roomName').textContent||'Sesli oda')+' odasına dön');
     restore.focus();
   }else{
+    if(roomAudioOn)window.partygoEntryFx?.primeAudio();
     el('leave').focus();
   }
 }
@@ -1607,6 +1609,7 @@ function disconnected(room, message) {
   document.body.classList.remove('in-room');
   window.partygoRoomInvitations?.setRoom('');
   roomAudioOn = false;
+  window.partygoEntryFx?.setRoomAudio(false);
   updateMediaSession(null);
   el('room').hidden = true;
   el('directory').hidden = false;
@@ -1635,6 +1638,7 @@ async function applyDefaultMicrophone(room) {
 
 async function join(name, invisible=false, previous=null, resume=null) {
   if (joining || (connection && connection!==previous)) return;
+  if (previous ? roomAudioOn : resume?.audio ?? true) window.partygoEntryFx?.primeAudio();
   joining = true;
   const changingRoom = previous && previous.name !== name;
   if (resume || changingRoom) status(connectingMessage);
@@ -1739,8 +1743,8 @@ async function join(name, invisible=false, previous=null, resume=null) {
     window.partygoRoomInvitations?.setRoom(room.invisible?'':room.name);
     window.scrollTo(0,0);
     status('');
-    if(!room.invisible&&!resume)memberRoomEntry(room.localParticipant);
     applyRoomAudio(room);
+    if(!room.invisible&&!resume)memberRoomEntry(room.localParticipant);
     render(room);
     if (roomAudioOn) room.startAudio().catch(() => {});
     applyDefaultMicrophone(room);
@@ -2110,6 +2114,7 @@ el('audio').onclick = async () => {
   const room = connection;
   if (!room) return;
   roomAudioOn = !roomAudioOn;
+  if (roomAudioOn) window.partygoEntryFx?.primeAudio();
   rememberAudioChoices(room);
   if (!roomAudioOn) { silenceSupport(); syncSupportRecognition(); }
   applyRoomAudio(room);

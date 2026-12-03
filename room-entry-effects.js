@@ -42,23 +42,43 @@
   let current=null,timer=null;
   let queue=[];
   const recent=new Map();
-  let soundOn=false,audioCtx=null;
+  let effectsSoundOn=true,roomSoundOn=false,audioCtx=null;
   const sounds=new Map();
   const soundButtons=()=>document.querySelectorAll('[data-entry-sound]');
-  try{soundOn=localStorage.getItem('partygo.entrySound')==='on';}catch{}
+  // Previous versions only wrote 'off' when the listener explicitly chose it.
+  try{effectsSoundOn=localStorage.getItem('partygo.entrySound')!=='off';}catch{}
+  const soundAllowed=()=>effectsSoundOn&&roomSoundOn;
   function paintSound(){
     for(const button of soundButtons()){
-      button.setAttribute('aria-pressed',String(soundOn));
-      button.textContent=(soundOn?'🔊':'🔇')+' Giriş sesi';
+      button.setAttribute('aria-pressed',String(effectsSoundOn));
+      button.textContent=(soundAllowed()?'🔊':'🔇')+' Giriş sesi';
+      button.title=effectsSoundOn?(roomSoundOn?'Giriş sesini kapat':'Oda sesi açılınca giriş sesi çalar'):'Giriş sesini aç';
     }
   }
-  function unlockAudio(){
+  function syncPlayingSound(){
+    const clip=current?.node.querySelector('video');
+    if(clip)playEffectSound(current.node,clip,current.tier);
+  }
+  function primeAudio(){
     const Audio=window.AudioContext||window.webkitAudioContext;
-    if(!Audio||!soundOn)return;
+    if(!Audio||!effectsSoundOn||navigator.userActivation?.hasBeenActive===false)return;
     try{
-      audioCtx||=new Audio();
-      if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{});
+      if(!audioCtx){
+        audioCtx=new Audio();
+        audioCtx.addEventListener('statechange',()=>{
+          if(audioCtx.state==='running')syncPlayingSound();
+          else stopEffectSound();
+        });
+      }
+      if(audioCtx.state==='running')syncPlayingSound();
+      else audioCtx.resume().then(syncPlayingSound,()=>{});
     }catch{}
+  }
+  function setRoomAudio(enabled){
+    roomSoundOn=Boolean(enabled);
+    paintSound();
+    if(soundAllowed())syncPlayingSound();
+    else stopEffectSound();
   }
   function stopEffectSound(){
     const source=current?.sound;
@@ -78,10 +98,11 @@
     return sounds.get(tier);
   }
   async function playEffectSound(card,clip,tier){
-    if(!soundOn||!audioCtx||audioCtx.state!=='running')return;
+    if(!soundAllowed()||!audioCtx||audioCtx.state!=='running'||current?.sound)return;
     try{
       const buffer=await bufferFor(tier);
-      if(!soundOn||current?.node!==card||current.sound||clip.paused||clip.ended||document.hidden)return;
+      if(!soundAllowed()||audioCtx.state!=='running'||current?.node!==card||current.sound||
+        clip.paused||clip.ended||clip.seeking||clip.readyState<3||document.hidden)return;
       const offset=clip.currentTime;
       if(offset>=buffer.duration)return;
       const source=audioCtx.createBufferSource();
@@ -95,19 +116,26 @@
   function bindSound(){
     paintSound();
     for(const button of soundButtons())button.addEventListener('click',()=>{
-      soundOn=!soundOn;
-      try{localStorage.setItem('partygo.entrySound',soundOn?'on':'off');}catch{}
-      paintSound();
-      if(!soundOn){stopEffectSound();return;}
-      unlockAudio();
-      const clip=current?.node.querySelector('video');
-      if(clip&&!clip.paused)playEffectSound(current.node,clip,current.tier);
+      effectsSoundOn=!effectsSoundOn;
+      try{localStorage.setItem('partygo.entrySound',effectsSoundOn?'on':'off');}catch{}
+      setRoomAudio(roomSoundOn);
+      if(soundAllowed())primeAudio();
     });
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindSound,{once:true});
   else bindSound();
-  document.addEventListener('pointerdown',unlockAudio,{passive:true});
-
+  // A shared room link can connect without a tap. Resume from the current video
+  // position on the first real gesture (a click also covers keyboard activation).
+  function unlockOnGesture(event){
+    if(event.isTrusted&&soundAllowed()&&audioCtx?.state!=='running')primeAudio();
+  }
+  for(const type of ['pointerdown','pointerup','click']){
+    document.addEventListener(type,unlockOnGesture,{capture:true,passive:true});
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)stopEffectSound();
+    else if(soundAllowed()&&audioCtx)primeAudio();
+  });
 
   function dismiss(){
     clearTimeout(timer);
@@ -200,6 +228,7 @@
       timer=setTimeout(next,11250); // hard stop only if playback cannot finish
     });
     for(const reason of ['waiting','pause','seeking'])clip.addEventListener(reason,()=>{if(current?.node===card)stopEffectSound();});
+    clip.addEventListener('seeked',syncPlayingSound);
     clip.addEventListener('ended',()=>{if(current?.node===card)next();},{once:true});
     clip.addEventListener('error',()=>clip.remove(),{once:true});
     card.prepend(clip);
@@ -239,5 +268,5 @@
     return true;
   }
   function clear(){queue=[];recent.clear();dismiss();}
-  window.partygoEntryFx={show,clear};
+  window.partygoEntryFx={show,clear,setRoomAudio,primeAudio};
 })();

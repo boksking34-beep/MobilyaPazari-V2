@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111019">
+<title>PartyGo · Giriş ve kayıt</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script defer src="/auth-page.js"></script>
+<style>
+  :root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#111019;color:#f7f4fc;line-height:1.45}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#3c2655 0%,#191625 46%,#111019 85%)}
+  main{width:min(100%,31rem);margin-inline:auto;padding:max(1.6rem,env(safe-area-inset-top)) max(1.15rem,env(safe-area-inset-right)) max(1.7rem,env(safe-area-inset-bottom)) max(1.15rem,env(safe-area-inset-left))}
+  header{text-align:center;margin:0 0 1.4rem}
+  .mark{width:4.5rem;height:4.5rem;border-radius:1.3rem;box-shadow:0 8px 32px #09061170;margin-bottom:.45rem;object-fit:contain}
+  h1{margin:0;font-size:clamp(1.9rem,8vw,2.5rem);line-height:1.1;letter-spacing:-.045em}
+  header p{margin:.55rem 0 0;color:#e1d3ec;font-size:.94rem}
+  .card{border:1px solid #554664;border-radius:1.4rem;background:#201a2b;box-shadow:0 18px 46px #0b07185c;padding:clamp(.9rem,4vw,1.35rem)}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:.25rem;padding:.24rem;background:#15101f;border:1px solid #44384e;border-radius:.85rem;margin-bottom:1.1rem}
+  button,input{font:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:3px solid #e0bbff;outline-offset:3px}
+  .mode,.submit{min-height:2.75rem;border:0;font-weight:760}
+  .mode{border-radius:.67rem;color:#e0d3ed;background:transparent;padding:.48rem .35rem}
+  .mode[aria-pressed="true"]{color:#fff;background:#5d3d76}
+  fieldset{border:0;padding:0;margin:0;min-width:0}
+  .field{margin-bottom:.83rem}
+  label{display:block;margin:0 0 .31rem;font-weight:700;font-size:.91rem}
+  input{display:block;width:100%;min-width:0;min-height:2.85rem;padding:.59rem .73rem;border:1px solid #6c5a7a;border-radius:.68rem;background:#15101e;color:#fff;font-size:1rem}
+  input::placeholder{color:#b3a5bf}
+  input[aria-invalid="true"]{border-color:#ffb8b8}
+  .help{font-size:.81rem;color:#d2c1df;margin:.3rem 0 0}
+  .photo{display:grid;grid-template-columns:3.25rem minmax(0,1fr);gap:.65rem;align-items:start}
+  .photo-shell{width:3.25rem;height:3.25rem;display:grid;place-items:center;border:1px solid #73588b;border-radius:50%;background:#362345;color:#e3cbfa;overflow:hidden}
+  .photo-shell img{width:100%;height:100%;object-fit:cover}
+  .file-chooser{position:relative;display:flex;align-items:center;gap:.42rem;min-height:2.85rem;padding:.35rem;border:1px solid #6c5a7a;border-radius:.68rem;background:#15101e;font-size:.8rem}
+  .file-chooser:focus-within{outline:3px solid #e0bbff;outline-offset:3px}
+  .file-chooser[data-error]{border-color:#ffb8b8}
+  .file-chooser input[type="file"]{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+  .file-button{flex:none;border-radius:.42rem;padding:.37rem .52rem;background:#523667;color:#fff;font-weight:700}
+  .file-name{color:#e0d3ed;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .submit{width:100%;border-radius:.83rem;margin-top:.17rem;padding:.65rem .75rem;color:#1b1026;background:#e6c4ff}
+  button:disabled,input:disabled{cursor:wait;opacity:.72}
+  .notice{min-height:1.35rem;margin:.62rem 0 0;font-size:.87rem;color:#e3d0f4}
+  .notice:empty{min-height:0;margin:0}
+  .error,.help[data-error]{color:#ffc2c2}
+  footer{margin:.9rem 0 0;text-align:center;color:#c3b3cc;font-size:.8rem}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="mark" src="/icon-192.png" width="72" height="72" alt="">
+    <h1>PartyGo</h1>
+    <p>Sesli odaları, canlı yayınları ve yeni arkadaşları keşfet.</p>
+  </header>
+  <section class="card" aria-label="PartyGo hesabı">
+    <div class="modes" role="group" aria-label="Hesap işlemi">
+      <button class="mode" type="button" id="mode-login" aria-pressed="true">Giriş yap</button>
+      <button class="mode" type="button" id="mode-register" aria-pressed="false">Ücretsiz kayıt ol</button>
+    </div>
+    <form id="auth-form" method="post" action="/auth/login">
+      <p class="sr-only" id="auth-mode" aria-live="polite">Giriş yap</p>
+      <div class="field">
+        <label for="email">E-posta</label>
+        <input id="email" name="email" type="email" maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="ornek@eposta.com">
+      </div>
+      <div class="field">
+        <label for="password">Şifre</label>
+        <input id="password" name="password" type="password" minlength="4" maxlength="128" autocomplete="current-password" required>
+        <p id="password-help" class="help" hidden>Şifren 4–8 karakter olmalı.</p>
+      </div>
+      <fieldset id="register-fields" disabled hidden>
+        <legend class="sr-only">Yeni profil bilgileri</legend>
+        <div class="field">
+          <label for="username">Kullanıcı adı</label>
+          <input id="username" name="username" type="text" minlength="3" maxlength="40" autocomplete="nickname" spellcheck="false" aria-describedby="username-help" required>
+          <p class="help" id="username-help">3–40 karakter. Diğer üyeler bu adı görür.</p>
+        </div>
+        <div class="field">
+          <label for="avatar">Profil fotoğrafı</label>
+          <div class="photo">
+            <div class="photo-shell" aria-hidden="true">
+              <svg id="avatar-placeholder" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="8" r="3"></circle><path d="M5 20v-2a7 7 0 0 1 14 0v2"></path>
+              </svg>
+              <img id="avatar-preview" alt="" hidden>
+            </div>
+            <div>
+              <div class="file-chooser" id="file-chooser">
+                <span class="file-button" aria-hidden="true">Fotoğraf seç</span>
+                <span class="file-name" id="file-name" aria-hidden="true">Seçilmedi</span>
+                <input id="avatar" name="avatar" type="file" accept="image/*" aria-describedby="photo-help photo-feedback" required>
+              </div>
+              <p id="photo-help" class="help">Kameradan çek veya galeriden seç. En fazla 15 MB.</p>
+              <p id="photo-feedback" class="help" role="status"></p>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <button type="submit" id="auth-submit" class="submit">Giriş yap</button>
+      <p id="auth-notice" class="notice" role="status"></p>
+      <noscript><p class="error">Giriş ve kayıt için tarayıcında JavaScript’i aç.</p></noscript>
+    </form>
+    <p id="register-next" class="help" hidden>Kayıttan sonra uygulamayı yükleyebilir veya tarayıcıda devam edebilirsin.</p>
+  </section>
+  <footer>PartyGo · Sesli odalar ve canlı yayınlar</footer>
+</main>
+</body>
+</html>
