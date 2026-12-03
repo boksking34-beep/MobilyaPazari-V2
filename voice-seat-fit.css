@@ -102,3 +102,37 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
 @media (max-height:660px){
   #room[data-seat-layout="50"]{--seat-cols:10;--seat-rows:5}
 }
+
+/* A decorative frame needs a real slot above the name, not just a paint layer. */
+#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats:has(.seat[data-host-feature] > .chair > .pg-cosmetic-frame){
+  max-height:calc(var(--seat-rows) * var(--seat-row-max,74px) + 34px);
+  grid-template-rows:minmax(0,1.42fr) repeat(calc(var(--seat-rows) - 1),minmax(0,1fr));
+}
+#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat > .chair:has(> .pg-cosmetic-frame){
+  --pg-frame-inset:-17%;
+  --seat-framed-max:var(--seat-avatar-max,52px);
+  --seat-caption-room:30px;
+  --framed-chair:min(var(--seat-framed-max),72cqw,max(10px,calc((100cqh - var(--seat-caption-room) - 8px) / 1.34)));
+  width:var(--framed-chair);
+  margin-block:calc(var(--framed-chair) * .17 + 3px) calc(var(--framed-chair) * .17 + 5px);
+}
+#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-host-feature] > .chair:has(> .pg-cosmetic-frame){
+  --seat-framed-max:var(--seat-host-max,65px);
+  --seat-caption-room:43px;
+  width:var(--framed-chair);
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair:has(> .pg-cosmetic-frame){
+  --pg-frame-inset:0;--pg-voice-inset:0;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair:has(> .pg-cosmetic-frame) > .avatar{
+  width:65%;height:65%;
+}
+#room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .chair > .pg-cosmetic-voice{
+  clip-path:inset(0 round 28%);
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair > .pg-cosmetic-frame{
+  clip-path:inset(0);
+}
+#room[data-seat-layout] #seats .seat > :is(.voiceIdentity,.seat-role){
+  position:relative;z-index:3;
+}

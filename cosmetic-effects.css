@@ -10,7 +10,7 @@
 }
 .pg-cosmetic-frame {
   z-index:2;
-  inset:-23%;
+  inset:var(--pg-frame-inset,-23%);
   background:var(--pg-frame-art) center center/100% 100% no-repeat;
   filter:drop-shadow(0 0 3px var(--pg-frame-glow));
   animation:pg-frame-gleam 4.8s ease-in-out infinite;
@@ -51,7 +51,7 @@
 
 .pg-cosmetic-voice {
   z-index:1;
-  inset:-12%;
+  inset:var(--pg-voice-inset,-12%);
   border:1px solid var(--pg-voice-core);
   box-shadow:0 0 5px var(--pg-voice-mid),0 0 12px var(--pg-voice-edge),inset 0 0 4px var(--pg-voice-mid);
   animation:pg-voice-breathe 1.35s ease-in-out infinite alternate;
@@ -184,7 +184,7 @@
   --pg-frame-glow:#dfa85d9c;
   --pg-frame-bright:#ffe4a5d9;
   --pg-star:#fff4bf;
-  inset:-24%;
+  inset:var(--pg-frame-inset,-24%);
   animation-duration:5.8s;
 }
 .pg-cosmetic-frame.pg-frame-imperial::before {top:10%;left:16%}
@@ -193,7 +193,7 @@
   --pg-voice-core:#fff3c3;
   --pg-voice-mid:#ffbe67;
   --pg-voice-edge:#f29b4ba6;
-  inset:-16%;
+  inset:var(--pg-voice-inset,-16%);
   border:1px solid #ffe4a2;
   box-shadow:0 0 4px #ffda88,0 0 13px #cc7836bf,inset 0 0 6px #b66f44;
   animation:pg-imperial-voice-pulse 1.25s ease-in-out infinite alternate;
@@ -224,3 +224,24 @@
   .pg-cosmetic-voice.pg-voice-imperial::before,
   .pg-cosmetic-voice.pg-voice-imperial::after {animation:none}
 }
+
+/* Give portraits their own panel area wherever the text is a separate sibling. */
+.pgIdentity:has(.pg-cosmetic-frame){column-gap:20px}
+#personProfile > .pg-cosmetic-avatar:has(> .pg-cosmetic-frame){margin-block:14px 16px}
+#livePersonCard > .pg-cosmetic-avatar:has(> .pg-cosmetic-frame){margin:9px 15px 8px}
+:is(.liveCosmeticFace,.liveChatFramedAvatar,#chatLog .pg-cosmetic-avatar,#listeners .pg-cosmetic-avatar):has(> .pg-cosmetic-frame){
+  --pg-frame-inset:-17%;
+  margin-inline:4px 5px;
+}
+:is(.liveCosmeticFace,.liveChatFramedAvatar,#chatLog .pg-cosmetic-avatar,#listeners .pg-cosmetic-avatar) > .pg-cosmetic-frame{
+  clip-path:inset(0);
+}
+.liveChatFramedAvatar:has(> .pg-cosmetic-frame){flex:none;overflow:visible}
+#sellerNameText,.liveCosmeticSpeaker > span:last-child{position:relative;z-index:3}
+/* The fixed Feedback layout keeps its current stage size. */
+#room[data-seat-layout="feedback"] .chair:has(> .pg-cosmetic-frame){
+  --pg-frame-inset:0;--pg-voice-inset:0;
+}
+#room[data-seat-layout="feedback"] .chair:has(> .pg-cosmetic-frame) > .avatar{width:65%;height:65%}
+#room[data-seat-layout="feedback"] .chair > .pg-cosmetic-frame,
+#room[data-seat-layout="feedback"] .chair > .pg-cosmetic-voice {clip-path:inset(0)}
