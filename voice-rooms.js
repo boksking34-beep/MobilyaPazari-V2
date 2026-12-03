@@ -6,8 +6,9 @@ const { randomUUID, randomBytes, scrypt, timingSafeEqual } = require('node:crypt
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
 const backgrounds = new Set(['lounge','ocean','forest','ember']);
-const { AccessToken, TrackSource } = require('livekit-server-sdk');
+const { AccessToken, TrackSource, RoomConfiguration, ParticipantInfo_State } = require('livekit-server-sdk');
 
+const memberPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const roomPattern = /^voice-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const feedbackRoom = 'voice-feedback';
 const feedbackTitle = 'Yönetim Feedback';
@@ -17,6 +18,15 @@ const resumeWindow = 30 * 60_000;
 const seatLimits = new Set([4, 8, 12, 20, 50]);
 const monitorPrefix='voice-monitor-';
 const isMonitor=participant=>participant.identity.startsWith(monitorPrefix);
+const isConnectedPerson=participant=>typeof participant?.identity==='string' &&
+  participant.state!==ParticipantInfo_State.DISCONNECTED &&
+  (participant.kind==null || participant.kind===0 /* LiveKit STANDARD */) &&
+  memberPattern.test(isMonitor(participant)?participant.identity.slice(monitorPrefix.length):participant.identity);
+const isVisiblePerson=participant=>isConnectedPerson(participant) && !isMonitor(participant) && !participant.permission?.hidden;
+const emptyVoiceGrace = 60_000;
+const roomTokenSeconds = 45;
+const explicitLeaveGrace = 4_000;
+const explicitLeaveWindow = 20_000;
 const { voicePerks } = require('./gift-levels');
 const hasMic = participant => {
   const permission = participant.permission;
@@ -29,10 +39,13 @@ const mediaSources = (mic,music) => [
 ];
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level, entryAccess = async()=>null, vipFor, displayName, rolesFor, roomEvents, sessionHash }) {
+function createVoiceRooms({ account, body, db, service, level, entryAccess = async()=>null, vipFor, displayName, rolesFor, roomEvents, sessionHash, lifecycleClock = Date.now, lifecycleEnabled = true }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
+  let pendingReconcile;
+  const emptySince = new Map();
+  const lastLeave = new Map();
 
   async function ensureSettings() {
     await (settingsReady ||= db.query(`CREATE TABLE IF NOT EXISTS voice_room_settings (
@@ -44,6 +57,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       ADD COLUMN IF NOT EXISTS title text, ADD COLUMN IF NOT EXISTS avatar text,
       ADD COLUMN IF NOT EXISTS cover text, ADD COLUMN IF NOT EXISTS art_version uuid,
       ADD COLUMN IF NOT EXISTS is_open boolean,
+      ADD COLUMN IF NOT EXISTS join_lease_until timestamptz,
       ADD COLUMN IF NOT EXISTS moderators uuid[] NOT NULL DEFAULT '{}',
       ADD COLUMN IF NOT EXISTS seat_limit integer NOT NULL DEFAULT 20 CHECK (seat_limit IN (4,8,12,20,50))
     `).catch(error => { settingsReady = null; throw error; }));
@@ -59,6 +73,95 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     await db.query(`INSERT INTO voice_room_settings(owner_id,is_open) VALUES($1,$2)
       ON CONFLICT(owner_id) DO UPDATE SET is_open=EXCLUDED.is_open
       WHERE NOT $3::boolean OR voice_room_settings.is_open IS NULL`, [id,open,onlyIfUnset]);
+  }
+
+  // Reserve the lifetime of a minted join token before returning it. An expiry sweep must
+  // never close a room while a just-issued token can still join (even on another instance).
+  async function reserveRoomJoin(id, allowOpening) {
+    const extend = `GREATEST(voice_room_settings.join_lease_until,
+      CURRENT_TIMESTAMP + INTERVAL '45 seconds')`;
+    const result = allowOpening
+      ? await db.query(`INSERT INTO voice_room_settings(owner_id,is_open,join_lease_until)
+        VALUES($1,true,CURRENT_TIMESTAMP + INTERVAL '45 seconds')
+        ON CONFLICT(owner_id) DO UPDATE SET is_open=true,join_lease_until=${extend}
+        RETURNING owner_id`, [id])
+      : await db.query(`UPDATE voice_room_settings SET join_lease_until=${extend}
+        WHERE owner_id=$1 AND is_open IS TRUE RETURNING owner_id`, [id]);
+    return Boolean(result.rowCount);
+  }
+
+  async function readParticipants(client, room) {
+    return client.listParticipants(room).catch(error => {
+      if (error.status === 404 || error.code === 'not_found') return [];
+      throw error;
+    });
+  }
+
+  async function scanEmptyRooms() {
+    const client=service();
+    if (!client) return;
+    await ensureSettings();
+    const {rows}=await db.query('SELECT owner_id FROM voice_room_settings WHERE is_open IS TRUE');
+    const names=new Set(rows.map(({owner_id})=>'voice-'+owner_id));
+    for (const room of emptySince.keys()) if (!names.has(room)) emptySince.delete(room);
+    for (const room of lastLeave.keys()) if (!names.has(room)) lastLeave.delete(room);
+    if(!rows.length)return;
+    let liveNames;
+    try {liveNames=new Set((await client.listRooms()).map(room=>room.name));}
+    catch(error) {emptySince.clear();lastLeave.clear();throw error;}
+    for(let i=0;i<rows.length;i+=12) {
+      await Promise.allSettled(rows.slice(i,i+12).map(async ({owner_id})=>{
+        const room='voice-'+owner_id;
+        if (!roomPattern.test(room)) return;
+        try {
+          const active=liveNames.has(room)?(await readParticipants(client,room)).filter(isConnectedPerson):[];
+          const at=lifecycleClock();
+          const leave=lastLeave.get(room);
+          if (leave && (leave.until<=at || active.some(participant=>participant.sid!==leave.sid))) {
+            lastLeave.delete(room);
+          }
+          if (active.length) {emptySince.delete(room); return;}
+          const first=emptySince.get(room)??at;
+          emptySince.set(room,first);
+          const explicit=lastLeave.get(room);
+          if (at-first<emptyVoiceGrace && !(explicit && at-explicit.at>=explicitLeaveGrace)) return;
+
+          // Recheck the actual roster instead of assuming that a directory snapshot is still
+          // current. LiveKit expires the media room itself; we never hard-delete it here.
+          if ((await readParticipants(client,room)).some(isConnectedPerson)) {
+            emptySince.delete(room);
+            lastLeave.delete(room);
+            return;
+          }
+          const oldState=rooms.get(room);
+          const oldGeneration=oldState?.joinGeneration;
+          const updated=await db.query(`UPDATE voice_room_settings
+            SET is_open=false,join_lease_until=NULL WHERE owner_id=$1 AND is_open IS TRUE
+            AND (join_lease_until IS NULL OR join_lease_until<=CURRENT_TIMESTAMP)
+            RETURNING CURRENT_TIMESTAMP::text AS closed_at`, [owner_id]);
+          if (updated.rowCount) {
+            if(rooms.get(room)===oldState && oldState?.joinGeneration===oldGeneration)rooms.delete(room);
+            emptySince.delete(room);
+            lastLeave.delete(room);
+            // Keep preferences/history; close only an active event from the old session.
+            await db.query(`UPDATE voice_room_events SET active=false
+              WHERE room=$1 AND active AND started_at<=$2::timestamptz`,[room,updated.rows[0].closed_at])
+              .catch(error=>{if(error.code!=='42P01')throw error;});
+          }
+        } catch {
+          // An API error is not evidence that the room is empty.
+          emptySince.delete(room);
+        }
+      }));
+    }
+  }
+
+  function reconcileEmptyRooms(){
+    return pendingReconcile ||= scanEmptyRooms().finally(()=>{pendingReconcile=null;});
+  }
+  if (lifecycleEnabled) {
+    const cleanup=setInterval(()=>reconcileEmptyRooms().catch(()=>{}),15_000);
+    cleanup.unref();
   }
 
   async function checkPassword(hash, password, key) {
@@ -164,11 +267,12 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     const openByName = new Map(openRooms.map(config=>['voice-'+config.owner_id,config]));
     const names = new Set([...liveNames,...openByName.keys()]);
     const results = await Promise.allSettled([...names].map(async name => {
-      const participants = liveNames.has(name) ? await client.listParticipants(name) : [];
+      const participants = liveNames.has(name) ? await readParticipants(client,name) : [];
       const open = openByName.get(name);
       const host = owner(name, participants);
       const ownerId = name.slice(6);
-      const count = participants.filter(p=>!isMonitor(p)).length;
+      const count = participants.filter(isVisiblePerson).length;
+      if (!count) return null;
       if (open) return {room:name,id:roomPublicId('voice',open.public_id),name:open.name,listeners:count,locked:open.locked,...appearance(open)};
       if (!host || !await eligible(ownerId)) return null;
       const config = await settings(ownerId);
@@ -176,8 +280,8 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       if (config.is_open==null) await setRoomOpen(ownerId,true,true);
       return {room:name,id:roomPublicId('voice',config.public_id),name:isMonitor(host)?'Sesli oda':host.name,listeners:count,locked:Boolean(config.password_hash),...appearance(config)};
     }));
-    const participants = await client.listParticipants(feedbackRoom).catch(()=>[]);
-    const permanent = {room:feedbackRoom,id:feedbackRoomId,name:feedbackTitle,listeners:participants.filter(p=>!isMonitor(p)).length+1,supportPresent:true,locked:false,permanent:true,...feedbackAppearance};
+    const participants = await readParticipants(client,feedbackRoom).catch(()=>[]);
+    const permanent = {room:feedbackRoom,id:feedbackRoomId,name:feedbackTitle,listeners:participants.filter(isVisiblePerson).length,supportPresent:true,locked:false,permanent:true,...feedbackAppearance};
     return [permanent,...results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])];
   }
 
@@ -217,10 +321,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
         (['background', 'password', 'invite', 'appearance', 'seat-limit', 'room-moderator'].includes(action) && !isOwner)) {
       return reply(403, { error: 'Bu işlemi oda sahibi yapabilir.' });
     }
-    const participants = await client.listParticipants(room).catch(error => {
-      if (error.status === 404 || error.code === 'not_found') return [];
-      throw error;
-    });
+    const participants = await readParticipants(client,room);
     const host = permanent ? participants.find(p=>p.identity===hostId) : owner(room, participants);
     const config = permanent ? {background:'lounge'} : await settings(hostId);
     const moderators = new Set(config.moderators || []);
@@ -242,6 +343,8 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       const resuming = typeof data.resume === 'string' && data.resume === lease?.key &&
         lease.until > Date.now() && lease.passwordHash === config.password_hash;
       if (data.resume && !resuming) return reply(409,{error:'Önceki oda oturumu sona erdi.'});
+      if (!permanent && !isOwner && !resuming && !participants.some(isConnectedPerson))
+        return reply(404,{error:'Oda şu anda kapalı.'});
       if (!resuming && !isOwner && !admin && config.password_hash) {
         if (password == null) return reply(403, { code:'password_required', error:'Oda şifresi gerekli.' });
         const result = await checkPassword(config.password_hash, password, room + ':' + user.id);
@@ -254,17 +357,20 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
         hidden||resuming?null:entryAccess(user.id,{admin}).catch(()=>null),
       ]);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,username:admin?'ARAS':profile.name,...entryAccessMetadata(entry),level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
+        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: roomTokenSeconds, metadata:JSON.stringify({admin,username:admin?'ARAS':profile.name,...entryAccessMetadata(entry),level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
       });
       const sources = hidden ? [] : mediaSources(isOwner || (resuming && state.seats.has(identity)),canPlayMedia);
       token.addGrant({
         room, roomJoin: true, canSubscribe: true, hidden, canPublish: sources.length>0,
         canPublishSources:sources, canPublishData: false, canUpdateOwnMetadata: false,
       });
+      token.roomConfig=new RoomConfiguration({name:room,emptyTimeout:60,departureTimeout:60});
       const jwt = await token.toJwt();
-      if (!permanent && opening) await setRoomOpen(hostId,true);
+      if (!permanent && !await reserveRoomJoin(hostId,opening)) return reply(404,{error:'Oda şu anda kapalı.'});
       const resume = {key: resuming ? lease.key : randomUUID(), until: Date.now()+resumeWindow};
-      state.resumes.set(identity,{...resume,passwordHash:config.password_hash});
+      const joinedState=roomState(room,config.seat_limit);
+      joinedState.joinGeneration=(joinedState.joinGeneration??0)+1;
+      joinedState.resumes.set(identity,{...resume,passwordHash:config.password_hash});
       return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator, resume });
     }
 
@@ -533,6 +639,10 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     if (action === 'leave') {
       state.resumes.delete(self.identity);
       state.seats.delete(self.identity);
+      if (!permanent && !participants.some(participant=>participant.identity!==self.identity && isConnectedPerson(participant))) {
+        const at=lifecycleClock();
+        lastLeave.set(room,{sid:self.sid,at,until:at+explicitLeaveWindow});
+      }
       return reply(200,{ok:true});
     }
     if (action === 'release' && !isOwner) {
@@ -625,7 +735,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     return reply(200, { ok: true });
   }
 
-  return { handle, ensureSettings };
+  return { handle, ensureSettings, reconcileEmptyRooms };
 }
 
 module.exports = { createVoiceRooms, feedbackRoom };

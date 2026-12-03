@@ -1862,7 +1862,7 @@ async function refresh() {
         const name=document.createElement('strong');
         name.textContent=(row.locked?'🔒 ':'')+title;
         const detail=document.createElement('small');
-        detail.textContent=(row.id ? row.id+' · ' : '')+row.listeners+' kişi'+(row.supportPresent?' · PartyGo Destek odada':row.permanent?' · Sürekli açık':'');
+        detail.textContent=(row.id ? row.id+' · ' : '')+row.listeners+' kişi'+(row.supportPresent?' · PartyGo Destek hazır':row.permanent?' · Sürekli açık':'');
         enter.append(cover,name,detail);
         card.append(enter);
         return card;
