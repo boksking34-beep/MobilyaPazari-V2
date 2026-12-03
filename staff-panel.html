@@ -52,6 +52,21 @@
       <ul id="staff-list" aria-label="Yetki verilen ADMİN hesapları"></ul>
       <p id="staff-empty">Henüz ADMİN yetkisi verilmemiş.</p>
     </section>
+    <section class="panel coin-panel" id="staff-coins" aria-labelledby="staff-coins-title" hidden>
+      <div class="coin-heading">
+        <h2 id="staff-coins-title">Üyeye jeton gönder</h2>
+        <span class="coin-unlimited">Sınırsız bakiye</span>
+      </div>
+      <p id="staff-coins-note">Jetonlar doğrudan üyenin PartyGo hesabına eklenir. Tek işlemde 1 ile 1.000.000.000 arasında jeton gönderebilirsin.</p>
+      <form id="coins-form" aria-describedby="staff-coins-note">
+        <div class="fields">
+          <label>Alıcının üye numarası<input id="coins-recipient-id" name="publicId" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="19" pattern="[1-9][0-9]{0,18}" required></label>
+          <label>Jeton miktarı<input id="coins-amount" name="amount" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="10" pattern="[1-9][0-9]{0,9}" required></label>
+        </div>
+        <button type="submit" class="action coin-action" id="coins-review">Alıcıyı kontrol et</button>
+        <p class="result" id="coins-result" role="status" aria-atomic="true"></p>
+      </form>
+    </section>
     <section class="panel" id="staff-management" aria-labelledby="staff-management-title" hidden>
       <h2 id="staff-management-title">Yönetim işlemleri</h2>
       <nav class="actions" aria-label="Yönetim işlemleri">

@@ -318,9 +318,13 @@ function renderProfileOverview(a,p,id,admin=false){
   let balance;
   if(own){
     const head=profileEl('div','','pgCoinTop'),label=profileEl('div','','pgCoinHeading'),words=profileEl('div');
-    balance=profileEl('strong','—');words.append(profileEl('small','Jeton bakiyesi'),balance);
+    balance=profileEl('strong',staff==='management'?'Sınırsız':'—');words.append(profileEl('small','Jeton bakiyesi'),balance);
     label.append(profileGlyph('coin','amber'),words);
-    const add=profileEl('a','Jeton al','pgCoinLink');add.href='/jeton-al';head.append(label,add);economy.append(head);
+    head.append(label);
+    if(staff!=='management'){
+      const add=profileEl('a','Jeton al','pgCoinLink');add.href='/jeton-al';head.append(add);
+    }
+    economy.append(head);
   }
   const xp=profileEl('div','',own?'pgXp':''),line=profileEl('div','','pgLevelLine');
   if(!staff){xp.append(line);economy.append(xp);}
@@ -377,7 +381,7 @@ function renderProfileOverview(a,p,id,admin=false){
       if(Array.isArray(rows))friends.textContent=profileCount(rows.filter(row=>row.state==='friends').length);
     }).catch(()=>{});
     profileRead('/member-social/visitors').then(data=>{
-      visitors.textContent=profileCount(data.total);balance.textContent=profileCount(data.balance);
+      visitors.textContent=profileCount(data.total);if(staff!=='management')balance.textContent=profileCount(data.balance);
     }).catch(()=>{});
   }else{
     const actions=profileEl('div','','pgProfileShortcuts pgProfilePanel');

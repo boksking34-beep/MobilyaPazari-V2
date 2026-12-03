@@ -115,4 +115,11 @@ test('isolated PostgreSQL: permanent ownership, exact-ID managed grants, debits,
   assert.equal((await equip('frame',null)).data.equipped.frame,null);
   assert.deepEqual((await publicRead()).data,{equippedByUserId:{}});
   assert.deepEqual((await handle(persisted,'shop',{user:'buyer'})).data.owned,['frame-royal','frame-violet']);
+  const managementClaim=await handle(store,'buy',{user:'manager',role:'admin',payload:{itemId:'name-solar'}});
+  assert.equal(managementClaim.status,200);
+  assert.equal(managementClaim.data.unlimitedCoins,true);
+  assert.equal(managementClaim.data.balance,1234);
+  assert.ok(managementClaim.data.owned.includes('name-solar'));
+  const otherShop=await handle(persisted,'shop',{user:'buyer'});
+  assert.equal(otherShop.data.unlimitedCoins,false);
 });

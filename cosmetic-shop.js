@@ -49,7 +49,10 @@
     $('inventory').hidden=!signed;
     if(!signed)mine=false;
     $('inventory').setAttribute('aria-pressed',String(mine));
-    if(signed)$('balance').textContent=money(state.balance);
+    if(signed)$('balance').textContent=state.unlimitedCoins?'Sınırsız jeton':money(state.balance);
+    const walletAction=$('wallet').querySelector('a');
+    walletAction.href=state.unlimitedCoins?'/personel-paneli':'/jeton-al';
+    walletAction.textContent=state.unlimitedCoins?'Jeton aktar':'Jeton al';
     $('list-title').textContent=mine?'Koleksiyonum':category==='all'?'Öne çıkan efektler':names[category];
     document.querySelectorAll('[data-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===category)));
     const owned=new Set(state.owned||[]), equipped=state.equipped||{};
@@ -68,7 +71,7 @@
       body.append(info);
       if(signed) {
         if(isOwned)body.append(button(active?'Çıkar':'Kullan',active?'quiet':'primary',b=>changeEquip(item,active,b)));
-        else body.append(button('Satın al','primary',b=>open('buy',item,b)));
+        else body.append(button(state.unlimitedCoins?'Koleksiyona ekle':'Satın al','primary',b=>open('buy',item,b)));
       } else {
         const signin=el('a','Giriş yap','primary');signin.href=$('signin').getAttribute('href');body.append(signin);
       }
@@ -97,11 +100,11 @@
     trigger=b;selection={action,item};$('dialog-error').textContent='';$('recipient').value='';
     $('dialog-art').replaceChildren(visual(item));
     $('confirm-title').textContent=item.name;
-    $('dialog-copy').textContent=action==='buy' ? `Koleksiyonuna eklemek için bakiyenden ${money(item.price)} düşer. ${copy[item.category]}` : action==='grant' ?
+    $('dialog-copy').textContent=action==='buy' ? (state.unlimitedCoins?'Yönetim avantajı: Bakiyenden jeton düşmez. '+copy[item.category]:`Koleksiyonuna eklemek için bakiyenden ${money(item.price)} düşer. ${copy[item.category]}`) : action==='grant' ?
       'Efekt, seçtiğin üyenin koleksiyonuna eklenir. Hiçbir bakiyeden jeton düşmez.' : copy[item.category];
     $('recipient-label').hidden=action!=='grant';$('recipient').required=action==='grant';
     $('confirm').hidden=action==='preview';
-    $('confirm').textContent=action==='grant'?'Ücretsiz gönder':'Satın al · '+money(item.price);
+    $('confirm').textContent=action==='grant'?'Ücretsiz gönder':state.unlimitedCoins?'Ücretsiz ekle':'Satın al · '+money(item.price);
     dialog.showModal();
     if(action==='grant')$('recipient').focus();else $('close').focus();
   }

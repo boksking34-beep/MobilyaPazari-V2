@@ -36,3 +36,8 @@ li button{flex:none}
 dialog{margin:auto;width:min(calc(100% - 24px),460px);color:#f0eff8}
 dialog::backdrop{background:#090711b5}
 @media(max-width:380px){.fields{grid-template-columns:1fr}.top,main{padding-inline:13px}}
+
+.coin-panel{border-color:#785a39;background:linear-gradient(120deg,#272032,var(--panel) 65%)}
+.coin-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.coin-unlimited{border:1px solid #9b753e;border-radius:11px;padding:4px 8px;color:#ffe2a0;background:#3c2b23;font-size:.75rem;font-weight:800}
+.coin-action{color:#3d2612;background:#ffdea0;border-color:#ffdea0}

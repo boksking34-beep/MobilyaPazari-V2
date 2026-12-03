@@ -157,6 +157,29 @@ const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { configureLiveRoom, listLiveBroadcasts, liveRoomOccupants, liveRoomPattern } = require('./live-room-lifecycle');
 const { createLiveGifts, paymentDetails } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
+const {createManagementCoins}=require('./management-coins');
+const managementCoins=createManagementCoins({db,initializeWallet:liveGifts.initialize});
+async function coinManagement(req,url,reply){
+  const lookup=url==='/api/management-coins/recipient';
+  if(!lookup&&url!=='/api/management-coins/transfer')return reply(404,{error:'İşlem bulunamadı.'});
+  if(req.method!==(lookup?'GET':'POST'))return reply(405,{error:'Geçersiz işlem.'});
+  if(!lookup&&req.headers.origin!==publicOrigin)return reply(403,{error:'Geçersiz kaynak.'});
+  const user=await account(req);
+  if(!user)return reply(401,{error:'Giriş gerekli.'});
+  if(user.role!=='admin')return reply(403,{error:'Jeton aktarımı yalnızca Yönetim hesabına açık.'});
+  try {
+    if(lookup){
+      const publicId=new URL(req.url,publicOrigin).searchParams.get('id');
+      return reply(200,await managementCoins.recipient(user.id,publicId));
+    }
+    let input;
+    try{input=await body(req,4096);}catch{return reply(400,{error:'Geçersiz aktarım bilgisi.'});}
+    return reply(200,await managementCoins.transfer(user.id,input));
+  }catch(error){
+    if(Number.isInteger(error.status)&&error.status>=400&&error.status<500)return reply(error.status,{error:error.message});
+    throw error;
+  }
+}
 const {createCosmeticStore}=require('./cosmetic-store');
 const cosmeticStore=createCosmeticStore({db,account,body,initializeWallet:liveGifts.initialize,staffRoles:moderation.getRoles,
   origin:process.env.PARTYGO_ORIGIN||'https://mobilya-pazari-v2.onrender.com'});
@@ -314,7 +337,13 @@ async function onlineMembers(){
   return rows;
 }
 
-http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(url.startsWith('/api/staff/')){
+http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(url.startsWith('/api/management-coins/')){
+  try{return await coinManagement(req,url,reply)}
+  catch(error){
+    console.error('PartyGo coin transfer:',error.code||error.name);
+    return reply(503,{error:'Jeton aktarımı şu anda kullanılamıyor.'});
+  }
+}if(url.startsWith('/api/staff/')){
   try{return await staffRuntime.handle(req,url,reply)}
   catch(error){
     console.error('PartyGo staff:',error.code||error.name);

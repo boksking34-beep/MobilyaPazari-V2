@@ -22,8 +22,18 @@
 
   async function load(){
     const data=await api('/topup-options');
-    topup.render(data);
     el('balance').hidden=false;
+    if(data.unlimitedCoins===true){
+      el('balance').textContent='Yönetim bakiyesi: Sınırsız';
+      el('giftTopup').hidden=true;
+      el('history').hidden=true;
+      const panel=document.createElement('a');
+      panel.href='/personel-paneli';
+      panel.textContent='Yönetim panelinden jeton aktar';
+      message.replaceChildren(panel);
+      return;
+    }
+    topup.render(data);
     el('balance').textContent='Bakiye: '+coins.format(BigInt(data.balance))+' jeton';
     el('history').hidden=!data.orders.length;
     if(!data.payment)message.textContent='Jeton havalesi şu an kullanılamıyor. Lütfen ödeme yapmayın.';

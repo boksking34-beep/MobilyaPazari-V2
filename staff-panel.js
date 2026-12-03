@@ -4,23 +4,27 @@
   const elements={
     scope:byId('staff-scope'), title:byId('staff-title'), role:byId('staff-role'), notice:byId('staff-notice'),
     login:byId('staff-login'), retry:byId('staff-retry'), ban:byId('staff-ban'), roles:byId('staff-roles'),
-    management:byId('staff-management'), list:byId('staff-list'), empty:byId('staff-empty'), dialog:byId('staff-confirm')
+    management:byId('staff-management'), coins:byId('staff-coins'), list:byId('staff-list'), empty:byId('staff-empty'), dialog:byId('staff-confirm')
   };
   let staffRole=null,busy=false;
   const banForm=byId('ban-form'),roleForm=byId('role-form');
   const banResult=byId('ban-result'),roleResult=byId('role-result');
+  const coinsForm=byId('coins-form'),coinsResult=byId('coins-result');
+  const coinsRecipientInput=byId('coins-recipient-id'),coinsAmountInput=byId('coins-amount');
+  const pendingKey='partygo-management-coin-retry-v1';
+  let pendingTransfer=null,coinsRestored=false;
   const validId=id=>/^[1-9][0-9]{0,18}$/.test(id)&&BigInt(id)<=9223372036854775807n;
   const feedback=(element,message,error=false)=>{
     element.dataset.error=String(error);
     element.textContent=message;
   };
-  async function request(action,data){
+  async function request(action,data,base='/api/staff/'){
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
       const opts={cache:'no-store',credentials:'same-origin',signal:controller.signal};
       if(data!==undefined)Object.assign(opts,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-      const response=await fetch('/api/staff/'+action,opts);
+      const response=await fetch(base+action,opts);
       const payload=await response.json().catch(()=>null);
       if(!response.ok||!payload){
         const error=new Error(payload?.error||'İşlem doğrulanamadı. Tekrar dene.');
@@ -37,7 +41,7 @@
     staffRole=null;
     elements.title.textContent='Personel paneli';
     document.title='Personel paneli · PartyGo';
-    elements.role.hidden=elements.ban.hidden=elements.roles.hidden=elements.management.hidden=true;
+    elements.role.hidden=elements.ban.hidden=elements.roles.hidden=elements.management.hidden=elements.coins.hidden=true;
     elements.login.hidden=error.status!==401;
     elements.retry.hidden=[401,403].includes(error.status);
     const message=error.status===401?'Personel paneli için giriş yapmalısın.':
@@ -78,10 +82,10 @@
       elements.role.textContent=management?'♛ YÖNETİM':'ADMİN';
       elements.role.dataset.role=staffRole;
       elements.role.hidden=elements.ban.hidden=false;
-      elements.management.hidden=elements.roles.hidden=!management;
+      elements.management.hidden=elements.roles.hidden=elements.coins.hidden=!management;
       elements.login.hidden=elements.retry.hidden=true;
       feedback(elements.notice,'');
-      if(management)drawRoles(state.moderators);
+      if(management){drawRoles(state.moderators);restorePendingTransfer();}
       return true;
     }catch(error){clearAccess(error);return false;}
     finally{elements.retry.disabled=false;}
@@ -102,7 +106,7 @@
   }
   function setBusy(value){
     busy=value;
-    for(const button of document.querySelectorAll('#staff-ban button,#staff-roles button'))button.disabled=value;
+    for(const button of document.querySelectorAll('#staff-ban button,#staff-roles button,#staff-coins button'))button.disabled=value;
   }
   function writeFailure(slot,error){
     if(error.status===401){clearAccess(error);return;}
@@ -155,6 +159,87 @@
     const action=event.submitter?.value;
     if(action!=='grant'&&action!=='revoke')return;
     changeRole(roleForm.elements.publicId.value.trim(),action==='grant');
+  });
+  const validAmount=value=>/^[1-9][0-9]{0,9}$/.test(value)&&BigInt(value)<=1000000000n;
+  const coinCount=value=>BigInt(value).toLocaleString('tr-TR');
+  const coinApi=(action,data)=>request(action,data,'/api/management-coins/');
+  function savePendingTransfer(pending){
+    pendingTransfer=pending;
+    try{
+      if(pending)sessionStorage.setItem(pendingKey,JSON.stringify(pending));
+      else sessionStorage.removeItem(pendingKey);
+    }catch{}
+  }
+  function restorePendingTransfer(){
+    if(coinsRestored)return;
+    coinsRestored=true;
+    try{
+      const pending=JSON.parse(sessionStorage.getItem(pendingKey)||'null');
+      if(!pending||!validId(pending.publicId)||!validAmount(pending.amount)||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pending.requestId))return;
+      pendingTransfer=pending;
+      coinsRecipientInput.value=pending.publicId;
+      coinsAmountInput.value=pending.amount;
+      feedback(coinsResult,'Önceki gönderim doğrulanamadı. Aynı alıcı ve tutarla yeniden deneyebilirsin; ikinci kez jeton eklenmez.',true);
+    }catch{}
+  }
+  coinsForm.addEventListener('input',()=>{
+    if(pendingTransfer&&(coinsRecipientInput.value.trim()!==pendingTransfer.publicId||
+        coinsAmountInput.value.trim()!==pendingTransfer.amount))savePendingTransfer(null);
+    feedback(coinsResult,'');
+  });
+  coinsForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(busy||staffRole!=='management')return;
+    const publicId=coinsRecipientInput.value.trim(),amount=coinsAmountInput.value.trim();
+    if(!validId(publicId)||!validAmount(amount)){
+      feedback(coinsResult,'Geçerli bir üye numarası ve 1–1.000.000.000 arasında tam sayı jeton miktarı gir.',true);
+      return;
+    }
+    const focusTarget=event.submitter||byId('coins-review');
+    let submitted=false;
+    setBusy(true);
+    coinsRecipientInput.readOnly=coinsAmountInput.readOnly=true;
+    feedback(coinsResult,'Alıcı kontrol ediliyor…');
+    try{
+      if(pendingTransfer&&(pendingTransfer.publicId!==publicId||pendingTransfer.amount!==amount))savePendingTransfer(null);
+      const recipient=await coinApi('recipient?id='+encodeURIComponent(publicId));
+      if(String(recipient.publicId)!==publicId||typeof recipient.username!=='string'||!recipient.username.trim()){
+        throw new Error('Alıcı kimliği doğrulanamadı. Jeton gönderilmedi.');
+      }
+      const label=recipient.username+' (Üye No: '+publicId+')';
+      feedback(coinsResult,'Alıcı: '+label+'.');
+      if(!await ask('Jeton gönderimini onayla',
+        label+' hesabına '+coinCount(amount)+' PartyGo jetonu eklenecek. Onay verirsen bakiye hemen artar.',
+        'Jetonları gönder',true)){
+        feedback(coinsResult,'Gönderim iptal edildi.');
+        return;
+      }
+      const requestId=pendingTransfer?.requestId||globalThis.crypto.randomUUID();
+      savePendingTransfer({publicId,amount,requestId});
+      submitted=true;
+      feedback(coinsResult,'Jetonlar gönderiliyor…');
+      const result=await coinApi('transfer',{publicId,amount,requestId});
+      if(String(result.publicId)!==publicId||result.amount!==amount||
+          typeof result.balance!=='string'||!/^[0-9]{1,19}$/.test(result.balance)){
+        throw new Error('Gönderim sonucu doğrulanamadı.');
+      }
+      savePendingTransfer(null);
+      coinsForm.reset();
+      feedback(coinsResult,(result.alreadyApplied?'Önceki gönderim doğrulandı. ':'')+
+        (result.username||recipient.username)+' (Üye No: '+publicId+') hesabına '+coinCount(result.amount)+
+        ' jeton eklendi. Yeni bakiye: '+coinCount(result.balance)+' jeton.');
+    }catch(error){
+      if(error.status===401){clearAccess(error);return;}
+      const uncertain=submitted&&(!error.status||error.status<300||error.status>=500);
+      feedback(coinsResult,uncertain?
+        'Gönderim doğrulanamadı. Aynı alıcı ve tutarla yeniden deneyebilirsin; ikinci kez jeton eklenmez.':
+        (error.message||'Jeton gönderilemedi.'),true);
+    }finally{
+      coinsRecipientInput.readOnly=coinsAmountInput.readOnly=false;
+      setBusy(false);
+      if(staffRole==='management')focusTarget.focus();
+    }
   });
   elements.retry.addEventListener('click',loadState);
   loadState();

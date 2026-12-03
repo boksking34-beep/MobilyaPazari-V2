@@ -69,7 +69,7 @@ function createCosmeticStore({db, account, body, initializeWallet, origin, staff
   }
 
   async function shop(id, sql=db) {
-    const guest={items,owned:[],equipped:empty(),balance:null,canGrant:false,authenticated:false};
+    const guest={items,owned:[],equipped:empty(),balance:null,canGrant:false,unlimitedCoins:false,authenticated:false};
     if(!id) return guest;
     if(sql===db){await initializeWallet();await prepare();}
     const {rows:[state]}=await sql.query(`
@@ -83,7 +83,7 @@ function createCosmeticStore({db, account, body, initializeWallet, origin, staff
       const item=state.equipped[category];
       if(itemById.get(item)?.category===category) guest.equipped[category]=item;
     }
-    return {...guest,owned:state.owned.filter(id=>itemById.has(id)),balance:Number(state.balance),canGrant:state.role==='admin',authenticated:true};
+    return {...guest,owned:state.owned.filter(id=>itemById.has(id)),balance:Number(state.balance),canGrant:state.role==='admin',unlimitedCoins:state.role==='admin',authenticated:true};
   }
 
   async function active(ids){
@@ -110,18 +110,19 @@ function createCosmeticStore({db, account, body, initializeWallet, origin, staff
   }
 
   async function lockMember(c,id){
-    const {rowCount}=await c.query('SELECT 1 FROM users WHERE id=$1 AND NOT blocked FOR UPDATE',[id]);
-    if(!rowCount) throw new ShopError(401,'Giriş gerekli.');
+    const {rows:[member]}=await c.query('SELECT role FROM users WHERE id=$1 AND NOT blocked FOR UPDATE',[id]);
+    if(!member) throw new ShopError(401,'Giriş gerekli.');
+    return member.role;
   }
 
   function buy(id,item){
     return tx(async c=>{
-      await lockMember(c,id);
+      const unlimited=await lockMember(c,id)==='admin';
       const {rowCount}=await c.query(`
         INSERT INTO cosmetic_ownership(user_id,item_id,actor_id,source,coins_charged)
-        VALUES($1,$2,$1,'purchase',$3) ON CONFLICT DO NOTHING
-      `,[id,item.id,item.price]);
-      if(rowCount){
+        VALUES($1,$2,$1,$3,$4) ON CONFLICT DO NOTHING
+      `,[id,item.id,unlimited?'management':'purchase',unlimited?0:item.price]);
+      if(rowCount&&!unlimited){
         const debit=await c.query('UPDATE gift_wallets SET balance=balance-$2 WHERE user_id=$1 AND balance >= $2',[id,item.price]);
         if(!debit.rowCount) throw new ShopError(409,'Yetersiz jeton bakiyesi.');
       }

@@ -114,7 +114,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
 
     if (req.method === 'GET' && action === '/voice-catalog') {
       const wallet=await db.query('SELECT balance FROM gift_wallets WHERE user_id=$1',[user.id]);
-      return reply(200,{gifts,giftXp,balance:wallet.rows[0]?.balance || '0',admin});
+      return reply(200,{gifts,giftXp,balance:wallet.rows[0]?.balance || '0',admin,unlimitedCoins:admin});
     }
     if (req.method === 'GET' && (!action || action === '/topup-options')) {
       const [wallet, orders] = await Promise.all([
@@ -122,7 +122,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         db.query('SELECT id,coins,amount_kurus,status,created_at FROM gift_topups WHERE user_id=$1 ORDER BY created_at DESC LIMIT 8', [user.id]),
       ]);
       const options = {
-        balance: wallet.rows[0]?.balance || '0', payment,
+        balance: wallet.rows[0]?.balance || '0', payment, unlimitedCoins:admin,
         packages: [...packages].map(coins => ({ coins, amountKurus: packageAmountKurus(coins) })),
         orders: orders.rows,
       };
