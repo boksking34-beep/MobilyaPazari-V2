@@ -259,11 +259,10 @@ async function roomEventAction(button, work) {
   const request=(name,values={})=>api('/voice/control',{action:name,room:room.name,...values});
   try {
     await work(room,request);
-    if(connection===room)renderRoomEvents(room);
   } catch(error) { if(connection===room)status(error.message); }
   finally {
     button.disabled=false;
-    if(connection===room)renderRoomEvents(room);
+    if(connection===room)render(room);
   }
 }
 
@@ -317,6 +316,85 @@ el('roomPush').onclick=event=>roomEventAction(event.currentTarget,async(room,req
   sessionStorage.setItem('partygo-room-push:'+user.id,'1');
   status('Bu cihazda etkinlik bildirimleri açık.');
 });
+
+const giftScoreUser=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const giftScoreDecimal=/^[1-9][0-9]{0,35}$/;
+const giftScoreNumber=new Intl.NumberFormat('tr-TR');
+function giftScoreSession(participant){
+  return participant?.sid||participant;
+}
+function giftScoreRoster(room){
+  return new Map([
+    ...(room.invisible?[]:[room.localParticipant]),...room.remoteParticipants.values(),
+  ].filter(p=>p&&giftScoreUser.test(p.identity)&&p.permissions?.hidden!==true)
+    .map(p=>[p.identity.toLowerCase(),giftScoreSession(p)]));
+}
+function readGiftScores(room,raw,before){
+  const current=giftScoreRoster(room);
+  const scores=new Map();
+  for(const [id,session] of current){
+    // A response that started before a seat holder rejoined must not paint
+    // the previous person's score over the new LiveKit participant instance.
+    if(!before.has(id)||before.get(id)!==session)continue;
+    const amount=raw?.[id];
+    if(typeof amount==='string'&&giftScoreDecimal.test(amount))scores.set(id,{session,amount});
+  }
+  room.giftScores=scores;
+}
+function compactGiftScore(value){
+  if(value<10000n)return giftScoreNumber.format(value);
+  const units=['','B','Mn','Mr','T','Ktr','Knt','Sks','Spt','Okt','Nn','Dk'];
+  const position=Math.min(units.length-1,Math.floor((String(value).length-1)/3));
+  const scale=1000n**BigInt(position);
+  const digits=value/scale;
+  const decimal=(value%scale)*10n/scale;
+  return digits+(decimal&&digits<100n?','+decimal:'')+units[position];
+}
+function paintSeatGiftScore(room,row,participant){
+  const score=room.giftScores?.get(participant?.identity?.toLowerCase());
+  const occupied=participant && giftScoreUser.test(participant.identity)
+    && participant.permissions?.hidden!==true;
+  const visible=score&&score.session===giftScoreSession(participant);
+  const amount=visible?score.amount:(occupied&&room.events?.event?'0':null);
+  let badge=row.querySelector(':scope > .voiceGiftPoints');
+  row.toggleAttribute('data-has-gift-points',amount!==null);
+  if(amount===null){badge?.remove();return '';}
+  if(badge?.dataset.amount===amount)return badge.title;
+  const value=BigInt(amount);
+  const exact=giftScoreNumber.format(value);
+  const label=exact+' hediye puanı';
+  if(!badge){
+    badge=document.createElement('span');
+    badge.className='voiceGiftPoints';
+    row.insertBefore(badge,row.querySelector('.voiceIdentity'));
+  }
+  badge.dataset.amount=amount;
+  // Visual tiers are based on the exact amount, not its compact display form.
+  badge.dataset.tier=value>=200000n?'gold':value>=50000n?'violet':'turquoise';
+  badge.title=label;
+  const full=document.createElement('span');
+  full.className='voiceGiftPointsFull';
+  full.textContent=value<10000000n?exact:compactGiftScore(value);
+  full.setAttribute('aria-hidden','true');
+  const compact=document.createElement('span');
+  compact.className='voiceGiftPointsCompact';
+  compact.textContent=compactGiftScore(value);
+  compact.setAttribute('aria-hidden','true');
+  const sr=document.createElement('span');
+  sr.className='voiceGiftPointsAccessible';
+  sr.textContent=label;
+  badge.replaceChildren(full,compact,sr);
+  return label;
+}
+function requestGiftScoreRefresh(room){
+  if(!room||room!==connection)return;
+  room.giftScorePending=true;
+  if(room.giftScoreTimer||document.hidden)return;
+  room.giftScoreTimer=setTimeout(()=>{
+    room.giftScoreTimer=null;
+    if(room===connection&&room.giftScorePending)refresh();
+  },100);
+}
 
 function render(room) {
   if (!room || connection !== room) return;
@@ -467,7 +545,9 @@ function render(room) {
     const cosmetics=window.partygoCosmetics;
     if(cosmetics)cosmetics.bindAnchor(chair,cosmetics.member(participant),{speaking:speakers.has(node.dataset.member)});
     drawVoiceStaffCosmetic(chair,voiceStaffRole(participant),speakers.has(node.dataset.member));
-    chair.setAttribute('aria-label', chair.dataset.label + (mic.hidden ? ', mikrofon açık' : ', mikrofon kapalı'));
+    const scoreLabel=paintSeatGiftScore(room,node,participant);
+    chair.setAttribute('aria-label', chair.dataset.label + (mic.hidden ? ', mikrofon açık' : ', mikrofon kapalı') +
+      (scoreLabel?', '+scoreLabel:''));
   }
 }
 
@@ -1119,6 +1199,9 @@ function showGift(event) {
   if (event?.type !== 'gift' || !Object.hasOwn(giftCatalog, event.gift) ||
       typeof event.id !== 'string' || giftSeen.has(event.id)) return;
   giftSeen.add(event.id);
+  // Existing authenticated send response or server-origin LiveKit gift packet.
+  // Use it only as a refresh signal; its payload is never used as a score.
+  requestGiftScoreRefresh(connection);
   if (giftSeen.size > 60) giftSeen.delete(giftSeen.keys().next().value);
   const notice = el('giftNotice');
   const caption = (event.sender || 'Üye') + ' → ' + (event.recipient || 'Oda sahibi') + ' · ' + giftCatalog[event.gift].name;
@@ -1723,7 +1806,8 @@ async function join(name, invisible=false, previous=null, resume=null) {
   try {
     if (!window.LivekitClient) throw Error('Sesli oda oynatıcısı yüklenemedi.');
     const { Room, RoomEvent, DisconnectReason } = window.LivekitClient;
-    room = new Room();
+    // A browser background lifecycle transition is not the room's explicit leave action.
+    room = new Room({disconnectOnPageLeave:false});
     room.micWanted = resume?.mic ?? previous?.micWanted ?? true;
     room.on(RoomEvent.ParticipantPermissionsChanged,(_previous,participant)=>{
       if (participant === room.localParticipant) applyDefaultMicrophone(room);
@@ -1735,7 +1819,11 @@ async function join(name, invisible=false, previous=null, resume=null) {
       try { showGift(JSON.parse(new TextDecoder().decode(payload))); } catch {}
     });
     room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(node => node.remove()));
-    room.on(RoomEvent.ParticipantDisconnected, () => render(room));
+    room.on(RoomEvent.ParticipantDisconnected,participant=>{
+      const id=participant?.identity?.toLowerCase();
+      if(room.giftScores?.get(id)?.session===giftScoreSession(participant))room.giftScores?.delete(id);
+      render(room);
+    });
     for (const event of [RoomEvent.ParticipantConnected, RoomEvent.ActiveSpeakersChanged,
       RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.TrackMuted,
       RoomEvent.TrackUnmuted, RoomEvent.ParticipantPermissionsChanged]) {
@@ -1779,8 +1867,8 @@ async function join(name, invisible=false, previous=null, resume=null) {
     room.invisible=invisible;
     if(!previous)connection=room;
     await room.connect(token.url, token.token, { maxRetries: 0 });
-    // LiveKit 2.15.6 registers this handler for both freeze and real page exits.
-    // A frozen background page should keep its room, so remove only the freeze listener.
+    // LiveKit 2.15.6 registers freeze separately even with disconnectOnPageLeave disabled.
+    // Explicit leave still disconnects below, but Android background freeze must not.
     if (typeof room.onPageLeave === 'function') {
       document.removeEventListener('freeze', room.onPageLeave);
     }
@@ -1884,8 +1972,11 @@ async function refresh() {
   const room = connection;
   try {
     if (room) {
+      const giftMembersBeforeRead=giftScoreRoster(room);
+      room.giftScorePending=false;
       const state = await action('state');
       if (connection !== room) return;
+      readGiftScores(room,state.giftPoints,giftMembersBeforeRead);
       if (el('status').textContent===connectingMessage) status('');
       seatState = state;
       room.events=state.roomEvents;
@@ -1936,11 +2027,45 @@ async function refresh() {
         cover.src=artKind?artUrl(row.room,artKind,row.artVersion):'/voice-lounge.webp';
         if(row.permanent)cover.classList.add('directoryRoomPermanent');
         cover.addEventListener('error',()=>{cover.src='/voice-lounge.webp'},{once:true});
+        const wrap=document.createElement('span');
+        wrap.className='directoryRoomArtwork';
         const name=document.createElement('strong');
-        name.textContent=(row.locked?'🔒 ':'')+title;
-        const detail=document.createElement('small');
-        detail.textContent=(row.id ? row.id+' · ' : '')+row.listeners+' kişi'+(row.supportPresent?' · PartyGo Destek hazır':row.permanent?' · Sürekli açık':'');
-        enter.append(cover,name,detail);
+        name.className='directoryRoomTitle';
+        const nameText=document.createElement('span');
+        nameText.textContent=(row.locked?'🔒 ':'')+title;
+        name.append(nameText);
+        if(row.id){
+          const key=document.createElement('span');
+          key.className='directoryRoomKey';
+          key.textContent=row.id;name.append(key);
+        }
+        name.title=title;
+        const count=document.createElement('span');
+        count.className='directoryRoomCount';
+        count.textContent=row.listeners+' kişi';
+        count.setAttribute('aria-hidden','true');
+        const spoken=[title,row.listeners+' kişi'];
+        if(row.locked)spoken.push('Kilitli');
+        if(row.id)spoken.push(row.id);
+        if(row.supportPresent)spoken.push('PartyGo Destek hazır');
+        else if(row.permanent)spoken.push('Sürekli açık');
+        wrap.append(cover,name,count);
+        if(typeof row.eventTitle==='string'&&row.eventTitle.trim()){
+          const event=document.createElement('span');
+          event.className='directoryRoomEvent';
+          event.title=row.eventTitle;
+          const text=document.createElement('span');
+          text.textContent=row.eventTitle;
+          event.append(text);wrap.append(event);
+          spoken.push('Etkinlik: '+row.eventTitle);
+        }else if(row.supportPresent){
+          const status=document.createElement('span');
+          status.className='directorySupportLabel';
+          status.textContent='PartyGo Destek hazır';
+          wrap.append(status);
+        }
+        enter.setAttribute('aria-label',spoken.join(' · '));
+        enter.append(wrap);
         card.append(enter);
         return card;
       }) : [Object.assign(item('Şu anda açık oda yok.'),{className:'directoryEmpty'})]));
@@ -1965,7 +2090,10 @@ async function refresh() {
       await room.disconnect().catch(() => {});
     }
     status(error.message);
-  } finally { refreshing = false; }
+  } finally {
+    refreshing = false;
+    if(connection?.giftScorePending&&!joining)requestGiftScoreRefresh(connection);
+  }
 }
 
 const roomMenu=el('roomMenu');

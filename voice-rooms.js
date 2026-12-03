@@ -39,7 +39,7 @@ const mediaSources = (mic,music) => [
 ];
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level, entryAccess = async()=>null, vipFor, displayName, rolesFor, roomEvents, sessionHash, moderation, onAccountBanned, lifecycleClock = Date.now, lifecycleEnabled = true }) {
+function createVoiceRooms({ account, body, db, service, level, voiceSessionScores=async()=>({}), entryAccess = async()=>null, vipFor, displayName, rolesFor, roomEvents, sessionHash, moderation, onAccountBanned, lifecycleClock = Date.now, lifecycleEnabled = true }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
@@ -279,6 +279,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
     const liveNames = new Set(live.map(room=>room.name));
     const openByName = new Map(openRooms.map(config=>['voice-'+config.owner_id,config]));
     const names = new Set([...liveNames,...openByName.keys()]);
+    const events=await (roomEvents.activeTitles?.([...names,feedbackRoom])||Promise.resolve(new Map())).catch(()=>new Map());
     const results = await Promise.allSettled([...names].map(async name => {
       const participants = liveNames.has(name) ? await readParticipants(client,name) : [];
       const open = openByName.get(name);
@@ -286,15 +287,15 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       const ownerId = name.slice(6);
       const count = participants.filter(isVisiblePerson).length;
       if (!count) return null;
-      if (open) return {room:name,id:roomPublicId('voice',open.public_id),name:open.name,listeners:count,locked:open.locked,...appearance(open)};
+      if (open) return {room:name,id:roomPublicId('voice',open.public_id),name:open.name,listeners:count,locked:open.locked,eventTitle:events.get(name)||null,...appearance(open)};
       if (!host || !await eligible(ownerId)) return null;
       const config = await settings(ownerId);
       if (config.is_open===false) return null;
       if (config.is_open==null) await setRoomOpen(ownerId,true,true);
-      return {room:name,id:roomPublicId('voice',config.public_id),name:isMonitor(host)?'Sesli oda':host.name,listeners:count,locked:Boolean(config.password_hash),...appearance(config)};
+      return {room:name,id:roomPublicId('voice',config.public_id),name:isMonitor(host)?'Sesli oda':host.name,listeners:count,locked:Boolean(config.password_hash),eventTitle:events.get(name)||null,...appearance(config)};
     }));
     const participants = await readParticipants(client,feedbackRoom).catch(()=>[]);
-    const permanent = {room:feedbackRoom,id:feedbackRoomId,name:feedbackTitle,listeners:participants.filter(isVisiblePerson).length,supportPresent:true,locked:false,permanent:true,...feedbackAppearance};
+    const permanent = {room:feedbackRoom,id:feedbackRoomId,name:feedbackTitle,listeners:participants.filter(isVisiblePerson).length,supportPresent:true,locked:false,permanent:true,eventTitle:events.get(feedbackRoom)||null,...feedbackAppearance};
     return [permanent,...results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])];
   }
 
@@ -360,8 +361,13 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       const lease = state?.resumes.get(identity);
       const resuming = typeof data.resume === 'string' && data.resume === lease?.key &&
         lease.until > Date.now() && lease.passwordHash === config.password_hash;
-      if (data.resume && !resuming) return reply(409,{error:'Önceki oda oturumu sona erdi.'});
-      if (!permanent && !isOwner && !resuming && !participants.some(isConnectedPerson))
+      const hasOccupant=participants.some(isConnectedPerson);
+      // A server restart can discard its in-memory resume lease while the media room is
+      // still occupied. An old key never bypasses the password or reopens an empty room.
+      const recovering=typeof data.resume==='string' && memberPattern.test(data.resume)
+        && !resuming && hasOccupant && (!config.password_hash || isOwner || admin);
+      if (data.resume && !resuming && !recovering) return reply(409,{error:'Önceki oda oturumu sona erdi.'});
+      if (!permanent && !isOwner && !resuming && !hasOccupant)
         return reply(404,{error:'Oda şu anda kapalı.'});
       if (!resuming && !isOwner && !admin && config.password_hash) {
         if (password == null) return reply(403, { code:'password_required', error:'Oda şifresi gerekli.' });
@@ -372,7 +378,7 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       if (!profile) return reply(403, { error: 'Üye girişi gerekli.' });
       const [progress,entry] = await Promise.all([
         level(user.id,{admin}).catch(()=>null),
-        hidden||resuming?null:entryAccess(user.id,{admin}).catch(()=>null),
+        hidden||resuming||recovering?null:entryAccess(user.id,{admin}).catch(()=>null),
       ]);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
         identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: roomTokenSeconds, metadata:JSON.stringify({admin,staffRole,username:admin?'ARAS':profile.name,...entryAccessMetadata(entry),level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
@@ -524,9 +530,17 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
         const participant = participants.find(item => item.identity === id && item.sid === request.sid);
         return participant ? [{ id, name: participant.name, seat:request.seat }] : [];
       }) : [];
+      const [giftPoints,eventPreferences]=await Promise.all([
+        voiceSessionScores(room,participants.filter(isVisiblePerson)).catch(error=>{
+          console.error('Oda hediye puanı:',error.code||error.name);
+          return null;
+        }),
+        hidden?null:roomEvents.preferences(room,user.id)
+      ]);
       return reply(200, {
         resume:{key,until},
-        roomEvents:!hidden ? await roomEvents.preferences(room,user.id) : null,
+        giftPoints,
+        roomEvents:eventPreferences,
         roomModerator:moderator, staffRole, moderators:isOwner ? [...moderators] : [],
         youtube:state.youtube || null, serverNow:Date.now(),
         requested: state.requests.get(String(user.id))?.sid === self.sid,

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { DataPacket_Kind } = require('livekit-server-sdk');
+const { DataPacket_Kind, ParticipantInfo_State } = require('livekit-server-sdk');
 const { spend, submit, review, gifts, giftXp, giftCost, packages, packageAmountKurus } = require('./gift-wallet');
 const { readLevel, setBadge, rewards, badges, badgeLevels } = require('./gift-levels');
 const { readPaidEntryAccess } = require('./room-entry-tier');
@@ -12,6 +12,15 @@ const {feedbackRoom} = require('./voice-rooms');
 const voiceRoomPattern = /^voice-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const roomPattern = /^seller-[a-zA-Z0-9-]{1,80}$/;
 const schema = fs.readFileSync(path.join(__dirname, 'live-gifts.sql'), 'utf8');
+const sidPattern=/^PA_[A-Za-z0-9_-]{1,125}$/;
+function voiceScoreSession(participant){
+  if(typeof participant?.identity!=='string'||!uuid.test(participant.identity)||
+    typeof participant.sid!=='string'||!sidPattern.test(participant.sid)||
+    participant.permission?.hidden||participant.state===ParticipantInfo_State.DISCONNECTED||
+    (participant.kind!=null&&participant.kind!==0 /* LiveKit STANDARD */)) return null;
+  return {userId:participant.identity.toLowerCase(),sid:participant.sid};
+}
+
 
 function liveMember(participant) {
   try {
@@ -43,6 +52,35 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
   async function level(userId, options) {
     await initialize();
     return readLevel(db,userId,options);
+  }
+
+  async function voiceSessionScores(room, participants) {
+    if(typeof room!=='string'||(room!==feedbackRoom&&!voiceRoomPattern.test(room))||
+      !Array.isArray(participants)||!participants.length) return {};
+    const sessions=new Map();
+    const ambiguous=new Set();
+    for(const participant of participants.slice(0,256)){
+      const session=voiceScoreSession(participant);
+      if(!session||ambiguous.has(session.userId)) continue;
+      if(sessions.has(session.userId)&&sessions.get(session.userId)!==session.sid){
+        // A roster with two different SIDs for one identity is not authoritative
+        // for that identity until LiveKit returns a single current connection.
+        ambiguous.add(session.userId);
+        sessions.delete(session.userId);
+      }else sessions.set(session.userId,session.sid);
+    }
+    if(!sessions.size) return {};
+    await initialize();
+    const {rows}=await db.query(`
+      SELECT d.recipient_id,SUM(d.face_value)::text AS points
+      FROM unnest($2::uuid[],$3::text[]) AS current_session(user_id,sid)
+      JOIN voice_gift_deliveries d
+        ON d.recipient_id=current_session.user_id AND d.participant_sid=current_session.sid
+      JOIN users u ON u.id=d.recipient_id AND NOT u.blocked
+      WHERE d.room=$1 AND d.participant_sid IS NOT NULL AND d.face_value>0
+      GROUP BY d.recipient_id
+    `,[room,[...sessions.keys()],[...sessions.values()]]);
+    return Object.fromEntries(rows.map(row=>[row.recipient_id,row.points]));
   }
 
   async function liveGifts(req, pathname, reply) {
@@ -205,7 +243,13 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
             await transaction.query(`INSERT INTO broadcaster_quota(gift_id,recipient,points,guild_id)
               VALUES($1,$2,$3,(SELECT guild_id FROM broadcaster_guild_members WHERE user_id=$2))`,[id,publisherId,quota]);
           }
-          if(voiceRoom)await transaction.query('INSERT INTO voice_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,recipient.identity]);
+          if(voiceRoom){
+            const session=voiceScoreSession(recipient);
+            await transaction.query(`
+              INSERT INTO voice_gift_deliveries(gift_id,room,recipient_id,participant_sid,face_value)
+              VALUES($1,$2,$3,$4,$5)
+            `.trim(),[id,b.room,recipient.identity,session?.sid??null,session?gifts[b.gift]:null]);
+          }
           else await transaction.query('INSERT INTO live_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,liveRecipientId]);
           if(index!==recipients.length-1)return;
           const progress=await readLevel(transaction,user.id,{admin});
@@ -253,6 +297,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     return readPaidEntryAccess(db,userId);
   };
   liveGifts.level = level;
+  liveGifts.voiceSessionScores = voiceSessionScores;
   liveGifts.initialize = initialize;
   return liveGifts;
 }

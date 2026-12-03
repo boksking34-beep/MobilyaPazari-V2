@@ -168,6 +168,7 @@ const cosmeticStatic=new Map([
   ['/cosmetic-shop.js',['cosmetic-shop.js','text/javascript; charset=utf-8']],
   ['/cosmetic-shop.css',['cosmetic-shop.css','text/css; charset=utf-8']],
   ['/voice-seat-fit.css',['voice-seat-fit.css','text/css; charset=utf-8']],
+  ['/voice-gift-scores.css',['voice-gift-scores.css','text/css; charset=utf-8']],
   ['/cosmetic-effects.css',['cosmetic-effects.css','text/css; charset=utf-8']]
 ]);
 const {roomEntryGrants}=require('./room-entry-grants');
@@ -231,7 +232,7 @@ const roomEvents=createRoomEvents(db,'https://mobilya-pazari-v2.onrender.com');
 const voiceRooms=createVoiceRooms({account,body,db,roomEvents,moderation,onAccountBanned,sessionHash:req=>{
   const match=(req.headers.cookie||'').match(/(?:^|;\s*)mp_session=([a-f0-9]{64})(?:;|$)/);
   return match && hash(match[1]);
-},service:liveKitRoomService,level:liveGifts.level,entryAccess,vipFor:memberSocial.vipFor,displayName:broadcasterDisplayName,rolesFor});
+},service:liveKitRoomService,level:liveGifts.level,voiceSessionScores:liveGifts.voiceSessionScores,entryAccess,vipFor:memberSocial.vipFor,displayName:broadcasterDisplayName,rolesFor});
 const {createRoomPresence,roomPublicId,memberId}=require('./room-presence');
 const roomPresence=createRoomPresence({db,service:liveKitRoomService,blocked:memberSocial.blocked,
   ensureVoiceSettings:voiceRooms.ensureSettings});

@@ -70,6 +70,13 @@ CREATE TABLE IF NOT EXISTS voice_gift_deliveries (
  recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Legacy deliveries remain intact and do not gain a score under later sessions.
+ALTER TABLE voice_gift_deliveries ADD COLUMN IF NOT EXISTS participant_sid text;
+ALTER TABLE voice_gift_deliveries ADD COLUMN IF NOT EXISTS face_value integer;
+CREATE INDEX IF NOT EXISTS voice_gift_delivery_session_idx
+  ON voice_gift_deliveries(room,recipient_id,participant_sid) INCLUDE (face_value)
+  WHERE participant_sid IS NOT NULL AND face_value>0;
+
 CREATE TABLE IF NOT EXISTS live_gift_deliveries (
  gift_id uuid PRIMARY KEY REFERENCES gift_ledger(id) ON DELETE CASCADE,
  room text NOT NULL,

@@ -53,6 +53,14 @@ function createRoomEvents(db, origin) {
     return row;
   }
 
+  async function activeTitles(rooms){
+    const names=[...new Set(rooms)].filter(room=>typeof room==='string'&&roomPattern.test(room));
+    if(!names.length)return new Map();
+    await init();
+    const {rows}=await db.query('SELECT room,title FROM voice_room_events WHERE active AND room=ANY($1::text[])',[names]);
+    return new Map(rows.map(({room,title})=>[room,title]));
+  }
+
   async function follow(room,member,enabled) {
     await init();
     await db.query(enabled
@@ -122,7 +130,7 @@ function createRoomEvents(db, origin) {
     await db.query('UPDATE voice_room_events SET active=false WHERE room=$1 AND active',[room]);
   }
 
-  return {keys,preferences,follow,subscribe,unsubscribe,logout,start,stop};
+  return {keys,preferences,activeTitles,follow,subscribe,unsubscribe,logout,start,stop};
 }
 
 module.exports={createRoomEvents};
