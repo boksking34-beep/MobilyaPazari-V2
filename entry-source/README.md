@@ -10,3 +10,7 @@ Rebuild from the repository root:
 python scripts/render-entry-videos.py entry-source/member-atlas.webp entry-source/management.webp --dragon entry-source/management-dragon.webp --creatures entry-source/creatures-atlas.webp --winged entry-source/management-winged-tiger.webp
 python scripts/render-entry-sounds.py
 ```
+
+## Live footage revision
+The active entrance clips use moving camera footage. See [the asset credits](../room-entry-credits.html) for sources and permissions. Only finished compositions are stored here. The ARAS door and wing layers are effects over footage of an actual tiger walking; the dragon is not in that edit.
+Use `python scripts/render-entry-footage.py <licensed-input-directory>` with the source files named in that script.

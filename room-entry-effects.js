@@ -3,7 +3,7 @@
   const looks={
     spotlight:'#84dbff',gold:'#ffcb77',aurora:'#aee8db',eclipse:'#ffb66e',management:'#ffe2a7',
   };
-  const videoVersion='full10-creatures-v2';
+  const videoVersion='footage10-v1';
   const styles=document.createElement('style');
   styles.textContent=`
     .roomEntryFx{position:fixed;inset:0;width:100%;height:100%;height:100dvh;z-index:11000;

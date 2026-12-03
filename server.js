@@ -95,6 +95,7 @@ const giftVideoPaths = new Map(Object.keys(giftCatalog).filter(id=>giftCatalog[i
   .map(id => ['/gift-videos/'+id+'.mp4', path.join(__dirname,'gift-videos',id+'.mp4')]));
 const giftArtFiles = new Map([...new Set(Object.values(giftCatalog).map(gift=>gift.asset).filter(Boolean))]
   .map(asset=>[asset,fs.readFileSync(path.join(__dirname,'.'+asset))]));
+const entryCreditsPage=fs.readFileSync(path.join(__dirname,'room-entry-credits.html'));
 const entryThemeIds=['spotlight','gold','aurora','eclipse','management'];
 const entryVideoPaths = new Map(entryThemeIds.flatMap(id=>[id,id+'-portrait'])
   .map(id=>['/entry-videos/'+id+'.mp4',path.join(__dirname,'entry-videos',id+'.mp4')]));
@@ -329,6 +330,9 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
     return res.end(paymentAdminPage);
   }catch{return reply(503,{error:'Ödeme yönetimi oturumu kontrol edilemedi'})}
+}if(req.method==='GET'&&url==='/giris-efekti-kaynaklari'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+  return res.end(entryCreditsPage);
 }if(req.method==='GET'&&entryAudioPaths.has(url)){
   const asset=fs.readFileSync(entryAudioPaths.get(url));
   res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':asset.length,'Cache-Control':'public, max-age=86400'});
