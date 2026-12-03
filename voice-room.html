@@ -104,11 +104,6 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 #listenerStrip{display:flex;align-items:center;gap:12px;width:calc(100% - 24px);min-height:44px;margin:0 12px 8px;padding:6px 10px;border-color:#c8adff72;border-radius:13px;background:linear-gradient(115deg,#b281e333,#54c4ec1f 66%,#b281e325);box-shadow:inset 0 0 10px #d4bcff24;color:#f0e1ff;text-align:left;font-size:12px}
 #listenerFaces{display:flex;padding-left:3px}#listenerFaces:empty{display:none}
 #listenerFaces .avatar{width:25px;height:25px;margin-left:-3px;box-shadow:0 0 6px #b18aea66}
-#roomMenu>summary{list-style:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--border);border-radius:11px;background:#352246;font-size:19px}
-#roomMenu>summary::-webkit-details-marker{display:none}.stageHeading{position:relative}#roomName{flex:1}
-.roomMenuPanel{position:absolute;z-index:5;right:0;top:calc(100% + 5px);width:min(290px,100%);max-height:360px;overflow:auto;padding:9px 12px;border-radius:14px;background:#291b38;border:1px solid var(--border);box-shadow:0 10px 24px #100817bb}
-.roomMenuPanel details{padding:5px 0}.roomMenuPanel details+details{border-top:1px solid var(--border)}
-.roomMenuPanel summary{padding:7px 3px}.menuContent{max-height:180px;overflow:auto}
 .gold-name,#chatLog .gold-name{color:#ffe090;text-shadow:0 0 8px #d79a4366}
 #adminEntry{margin:5px 0;padding:7px 9px;text-align:center;border-radius:10px;background:linear-gradient(100deg,#5b372a,#3f2c52,#5b372a);border:1px solid #edc98877;color:#ffe5a9;font-weight:750}
 #seatInvite{margin:7px 0;padding:8px;border-radius:10px;background:#3d2856}
@@ -127,8 +122,6 @@ small{color:var(--muted)}label{display:block;margin:10px 0}#volume{vertical-alig
 .stage:not([data-background]),.stage[data-background="lounge"]{background:transparent}
 #roomName{font-size:clamp(14px,3.9vw,20px);font-weight:650}
 #seatCount{border:0;background:#c59df218;color:#e8d8f1;padding:3px 6px}
-#roomMenu>summary{background:#c59df218;border-color:#c59df231}
-.roomMenuPanel{background:#23162de8;backdrop-filter:blur(12px);border-color:#c59df23a}
 .room-tools{padding:0 10px}
 #seatActions:not(:empty),#memberTools:not([hidden]){margin:2px 0 4px;padding:4px 6px;border-color:#c59df230;background:#c59df216;box-shadow:none}
 #seatActions button,#memberTools button{padding:5px 8px;min-height:36px;background:#c59df216;border-color:#c59df23a}
@@ -310,7 +303,6 @@ body.in-room .seats{grid-auto-rows:84px}
 #roomYoutubePlayer iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:200px;border:0;border-radius:8px}
 #roomYoutubeStatus{margin:6px 0 0;font-size:12px}
 #roomYoutubeStatus:empty{display:none}
-#roomYoutubeMenu a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#eadbff}
 #roomYoutubeShare::backdrop{background:#0c06179e}
 #roomEventTitle{margin:4px 0 8px;padding:6px 10px;background:#68448738;border-radius:8px;color:#f5dfff;font-size:13px;overflow-wrap:anywhere}
 #roomFollowControls[hidden],#roomPush[hidden]{display:none}
@@ -335,6 +327,72 @@ body.in-room .seats{grid-auto-rows:84px}
 .supportAvatar img{width:100%;height:100%;object-fit:contain;animation:supportLogoPulse 2.8s ease-in-out infinite}
 @keyframes supportLogoPulse{50%{transform:scale(.83) rotate(-7deg);filter:brightness(1.25)}}
 @media(prefers-reduced-motion:reduce){.supportAvatar img{animation:none}}
+
+/* PartyGo voice stage and room controls. Room artwork and alternative themes stay untouched. */
+body.in-room #room[data-theme="lounge"]:not([data-cover]){
+  background:
+    radial-gradient(circle at 14% 17%,#d4e9fb99 0 1px,transparent 1.6px) 5px 9px/109px 127px,
+    radial-gradient(circle at 36% 53%,#b6d8ef83 0 1px,transparent 1.5px) 2px -19px/157px 117px,
+    radial-gradient(circle at 74% 28%,#aadfff6b 0 1px,transparent 1.5px) -12px 22px/97px 93px,
+    radial-gradient(circle at 89% 42%,#d5e8ff5e 0 1px,transparent 1.6px) 28px -32px/143px 83px,
+    radial-gradient(ellipse at 48% 31%,#21517a 0,transparent 53%),
+    radial-gradient(ellipse at 4% 64%,#1a43585e 0,transparent 44%),
+    linear-gradient(171deg,#080f21 4%,#102b4d 49%,#090d21 84%);
+}
+#roomName{flex:1}
+.stageHeading{position:relative}
+#roomMenuToggle{flex:0 0 42px;width:42px;height:42px;padding:0;border-radius:50%;display:grid;place-items:center;background:#101a2d93;border:1px solid #e2ebff29}
+#roomMenuToggle[aria-expanded="true"]{background:#324670;border-color:#a3bce499}
+#roomMenu{position:fixed;inset:max(64px,calc(env(safe-area-inset-top) + 57px)) 0 auto;margin:0 auto;width:min(444px,calc(100% - 20px));max-width:none;
+  max-height:calc(100dvh - max(88px,calc(env(safe-area-inset-top) + 76px)) - env(safe-area-inset-bottom));
+  padding:0;border:1px solid #c8d8ff36;border-radius:23px;overflow:auto;overscroll-behavior:contain;color:#f6f6ff;
+  background:linear-gradient(160deg,#1e273bf2,#101627f5 64%,#18182bf7);box-shadow:0 16px 45px #01040bb5;scrollbar-width:thin}
+@supports (backdrop-filter:blur(1px)){
+ #roomMenu{background:linear-gradient(160deg,#202841dc,#101627e8 64%,#1c192ee7);backdrop-filter:blur(17px)}
+}
+#roomMenu::backdrop{background:#050a186e}
+.roomMenuHeader{padding:10px 13px 4px;display:flex;align-items:center;gap:5px}
+.roomMenuHeader h2{flex:1;font-size:17px;letter-spacing:.01em;overflow-wrap:anywhere}
+.roomMenuHeader button{display:grid;place-items:center;padding:0;width:42px;height:42px;border:1px solid #c7daff31;border-radius:50%;background:#cadbff12;color:#f5f8ff}
+#roomMenuMain{padding:1px 13px 12px}
+.roomMenuGroup{padding:7px 0 8px}
+.roomMenuGroup+.roomMenuGroup{border-top:1px solid #c8d8ff21;padding-top:11px}
+.roomMenuGroup h3{padding:0 3px 7px;font-size:14px;font-weight:760;color:#eff3ff}
+.roomMenuTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 4px}
+.roomMenuTile{display:grid;min-width:0;min-height:66px;align-content:start;justify-items:center;gap:4px;padding:4px 2px;
+  background:transparent;border:1px solid transparent;border-radius:12px;font-size:11px;font-weight:660;line-height:1.15;color:#e5eafa;text-align:center}
+.roomMenuTile:hover,.roomMenuTile[aria-pressed="true"]{background:#d6dfff11;border-color:#d6dfff26}
+.roomMenuTile span:last-child{overflow-wrap:break-word;max-width:100%;min-height:22px}
+.roomTileIcon{display:grid;place-items:center;width:39px;height:39px;border:1px solid #fff4;border-radius:12px;
+  background:linear-gradient(137deg,var(--tileLight,#79778c),var(--tileDark,#34344c));color:var(--tileInk,#fff);
+  box-shadow:inset 0 1px 0 #fff4,0 4px 12px #0006}
+.roomTileIcon svg{width:22px;height:22px}
+[data-color="violet"]{--tileLight:#af79fa;--tileDark:#6240ba}
+[data-color="mint"]{--tileLight:#9cdeb4;--tileDark:#378376;--tileInk:#072923}
+[data-color="gold"]{--tileLight:#ffd697;--tileDark:#cb7041;--tileInk:#412238}
+[data-color="blue"]{--tileLight:#93baf9;--tileDark:#3b58ba;--tileInk:#071a44}
+[data-color="pink"]{--tileLight:#f8aacd;--tileDark:#ad527f;--tileInk:#38132c}
+[data-color="rose"]{--tileLight:#fbafac;--tileDark:#a84461;--tileInk:#3c1028}
+[data-color="neutral"]{--tileLight:#7f92ae;--tileDark:#425572}
+.roomMenuDetail{padding:2px 17px 17px}
+.roomMenuDetail a{display:inline-flex;align-items:center;min-height:44px;color:#e1ecff}
+.roomMenuDetail p{margin:7px 0}
+.roomMenuDetail button,.roomMenuDetail select,.roomMenuDetail input:not([type="checkbox"]){min-height:42px}
+.roomMenuDetail select,.roomMenuDetail input:not([type="checkbox"]):not([type="range"]){font:inherit;color:inherit;background:#15233a;border:1px solid #b8caff4d;border-radius:9px;padding:7px;max-width:100%}
+.roomMenuDetail button{background:#2d3552;border-color:#c3d2ff58}
+.roomMenuDetail .roomPanelCount{font-size:12px;color:#c8d7f4}
+#roomSeatLimitSetting{padding:0}
+body.in-room .stage{padding-inline:clamp(12px,4vw,36px)}
+body.in-room .seats{grid-auto-rows:minmax(63px,auto);row-gap:10px}
+.seat-empty .chair{background:#131f33a0;border-color:#cad6f04a;box-shadow:inset 0 1px 9px #cfdfef25,0 3px 10px #0b142766}
+.seat-empty .chair-mark{color:#efd4a0}
+.seat-locked .chair-mark{color:#f4aec6}
+.seat[data-host-feature]{grid-column:1/-1;padding:4px 0 13px}
+.seat[data-host-feature] .chair{width:clamp(67px,18vw,86px)}
+.seat[data-host-feature] .seat-name{font-size:13px}
+.seat[data-host-feature] .seat-role{display:block}
+body.in-room #room[data-theme="lounge"]:not([data-cover]) #chatInput{background:#081425a8;border-color:#d4e2f839}
+@media(max-width:340px){.roomMenuTiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-catalog.js"></script>
@@ -344,7 +402,7 @@ body.in-room .seats{grid-auto-rows:84px}
 <script defer src="/role-badges-client.js"></script>
 <script defer src="/member-presence-client.js"></script>
 <script defer src="/pull-refresh.js"></script>
-<script defer src="/voice-room.js?v=room-audio-v2"></script>
+<script defer src="/voice-room.js?v=oda-paneli-v3"></script>
 <script defer src="/room-games-client.js"></script>
 <script defer src="/agency-ranking-client.js"></script>
 </head>
@@ -383,49 +441,31 @@ body.in-room .seats{grid-auto-rows:84px}
 <button type="button" data-room-game="penalty"><span aria-hidden="true">⚽</span>Penaltı Düellosu</button>
 <button type="button" data-room-game="racing"><span aria-hidden="true">🏁</span>Pist Düellosu</button>
 </div>
-<details id="roomMenu"><summary aria-label="Oda menüsü">☰</summary><div class="roomMenuPanel"><button type="button" data-entry-sound aria-pressed="false">🔇 Giriş sesi</button><a href="/giris-efekti-kaynaklari" target="_blank" rel="noopener">Giriş videoları kaynakları</a><button id="voiceInvisible" type="button" aria-pressed="false" hidden>Görünmez modu aç</button>
-<details id="listenerMenu"><summary id="listenerCount">Dinleyiciler</summary><div class="menuContent"><ul id="listeners"></ul></div></details>
-<details id="requestsPanel" hidden><summary id="requestCount">Mikrofon istekleri</summary><div class="menuContent"><ul id="requests"></ul></div></details>
-<label id="roomSeatLimitSetting" hidden>Mikrofon koltuğu sayısı
-<select id="roomSeatLimit">
-<option value="4">4 koltuk</option>
-<option value="8">8 koltuk</option>
-<option value="12">12 koltuk</option>
-<option value="20" selected>20 koltuk</option>
-<option value="50">50 koltuk</option>
-</select></label>
-<details id="roomSettings" hidden>
-<summary>Oda ayarları</summary>
-<form id="roomAppearanceForm">
-<label>Oda adı <input id="customRoomName" type="text" maxlength="48" placeholder="Odanın adını yaz"></label>
-<label>Oda profil resmi <input id="roomAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<label><input id="removeRoomAvatar" type="checkbox"> Profil resmini kaldır</label>
-<label>Oda kapağı <input id="roomCoverFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<label><input id="removeRoomCover" type="checkbox"> Kapağı kaldır</label>
-<button type="submit">Oda profilini kaydet</button>
-</form>
-<label>Arka plan <select id="roomBackground">
-<option value="lounge">Mor lounge</option><option value="ocean">Gece mavisi</option>
-<option value="forest">Orman yeşili</option><option value="ember">Gün batımı</option>
-</select></label>
-<form id="roomPasswordForm">
-<label>Oda şifresi <input id="roomPassword" type="password" minlength="4" maxlength="64" autocomplete="new-password" required></label>
-<div class="actions"><button type="submit">Odayı şifrele</button><button id="unlockRoom" type="button" hidden>Oda kilidini aç</button></div>
-</form>
-</details>
-
-<details id="roomEventSettings" hidden><summary>Oda etkinliği</summary>
-<form id="roomEventForm">
-<label>Etkinlik adı <input id="roomEventName" maxlength="64" placeholder="Müzik gecesi" required></label>
-<div class="actions"><button type="submit">Etkinliği başlat</button><button id="roomEventStop" type="button" disabled>Etkinliği bitir</button></div>
-</form></details>
-<details id="roomYoutubeMenu" hidden><summary>YouTube</summary>
-<a id="roomYoutubeLink" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube’u aç</a>
-<p>Videoyu seç ve YouTube’da <strong>Paylaş → PartyGo</strong> seçeneğine dokun.</p>
-<button id="roomYoutubeStop" type="button" disabled>Videoyu durdur</button>
-</details>
-<details><summary>Oda müziği</summary>
-<label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
+<button id="roomMenuToggle" type="button" aria-label="Oda menüsünü aç" aria-haspopup="dialog" aria-controls="roomMenu" aria-expanded="false">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+</div>
+<dialog id="roomMenu" aria-labelledby="roomMenuTitle">
+<div class="roomMenuHeader"><button id="roomMenuBack" type="button" aria-label="Oda menüsüne dön" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></button><h2 id="roomMenuTitle">Oda menüsü</h2><form method="dialog"><button id="roomMenuClose" type="submit" aria-label="Oda menüsünü kapat" autofocus><svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form></div>
+<div id="roomMenuMain">
+<div class="roomMenuGroup" aria-labelledby="roomMenuSettingsTitle"><h3 id="roomMenuSettingsTitle">Oda ayarları</h3><div class="roomMenuTiles">
+<button class="roomMenuTile" data-color="violet" type="button" data-room-panel="roomMusicDetails"><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></span><span>Müzik</span></button>
+<button class="roomMenuTile" data-color="mint" type="button" data-room-panel="roomWallDetails" id="roomWallTile" hidden><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm0 10 5-5 4 4 3-3 6 6m-6-9h.01"/></svg></span><span>Arka plan</span></button>
+<button class="roomMenuTile" data-color="gold" type="button" data-room-panel="roomSeatDetails" id="roomSeatTile" hidden><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12V8a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v4M6 11a2 2 0 0 0-2 2v4h16v-4a2 2 0 0 0-4 0v1H8v-1a2 2 0 0 0-2-2Zm1 6v2m10-2v2"/></svg></span><span>Koltuk düzeni</span></button>
+<button class="roomMenuTile" data-color="blue" type="button" data-room-panel="roomLockDetails" id="roomLockTile" hidden><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm2 0V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg></span><span>Odayı kilitle</span></button>
+<button class="roomMenuTile" data-color="pink" type="button" data-room-panel="roomProfileDetails" id="roomSettings" hidden><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1Z"/></svg></span><span>Oda profili</span></button>
+<button class="roomMenuTile" data-color="violet" type="button" data-room-panel="roomEventDetails" id="roomEventSettings" hidden><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12H4Zm0 3h16M8 3v4m8-4v4m-4 6v4m-2-2h4"/></svg></span><span>Etkinlik</span></button>
+<button class="roomMenuTile" data-color="rose" type="button" data-room-panel="roomWatchDetails" id="roomYoutubeMenu" hidden><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm6 3 6 4-6 4Z"/></svg></span><span>Birlikte izle</span></button></div></div>
+<div class="roomMenuGroup" aria-labelledby="roomMenuModesTitle"><h3 id="roomMenuModesTitle">Oda modu</h3><div class="roomMenuTiles">
+<button class="roomMenuTile" data-color="gold" type="button" id="roomChatTile"><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 6h10m-10 3h6"/></svg></span><span>Sohbet</span></button>
+<button class="roomMenuTile" data-color="blue" type="button" id="voiceInvisible" hidden aria-pressed="false"><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l-1 2 4-1 2 1 3-2 3 2 2-1 4 1-1-2V10A8 8 0 0 0 4 10Zm5-8h.01m6 0h.01"/></svg></span><span>Görünmez modu aç</span></button></div></div>
+<div class="roomMenuGroup" aria-labelledby="roomMenuMoreTitle"><h3 id="roomMenuMoreTitle">Diğer</h3><div class="roomMenuTiles">
+<button class="roomMenuTile" data-color="blue" type="button" data-room-panel="listenerMenu" id="listenerTile"><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6 10H4v-2a6 6 0 0 1 12 0Zm1-15a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4v2h-2"/></svg></span><span>Dinleyiciler</span></button>
+<button class="roomMenuTile" data-color="mint" type="button" data-room-panel="roomRequestDetails" id="requestsPanel" hidden><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12V6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Zm-3 0a6 6 0 0 0 12 0m-6 6v3m-3 0h6"/></svg></span><span>Mikrofon istekleri</span></button>
+<button class="roomMenuTile" data-color="violet" type="button" data-room-panel="roomSoundDetails"><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Zm13 0a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></span><span>Giriş sesi</span></button>
+<button class="roomMenuTile" data-color="neutral" type="button" id="roomKeepTile"><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h7V3m0 7L4 4m17 10h-7v7m0-7 6 6"/></svg></span><span>Odayı sakla</span></button>
+<button class="roomMenuTile" data-color="rose" type="button" id="roomExitTile"><span class="roomTileIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H5v16h7m-2-8h11m-4-4 4 4-4 4"/></svg></span><span>Odadan ayrıl</span></button></div></div>
+</div>
+<div id="roomMusicDetails" class="roomMenuDetail" data-panel-title="Müzik" hidden><label>Müzik sesi <input id="volume" type="range" min="0" max="100" value="65"></label>
 <div id="musicPanel" hidden>
 <label>Çalma listesine müzik ekle <input id="musicFile" type="file" accept="audio/*" multiple></label>
 <p id="musicCount" aria-live="polite">0 / 100 parça</p>
@@ -433,8 +473,37 @@ body.in-room .seats{grid-auto-rows:84px}
 <div class="actions"><button id="play" disabled>Listeyi çal</button><button id="nextMusic" disabled>Sonraki</button><button id="stopMusic" disabled>Durdur</button></div>
 <small>En fazla 20 MB. Parçayı odadaki herkes dinleyebilir.</small>
 </div>
-</details>
-</div></details></div>
+</div><div id="roomWallDetails" class="roomMenuDetail" data-panel-title="Arka plan" hidden><label>Arka plan <select id="roomBackground">
+<option value="lounge">Yıldızlı gece sahnesi</option><option value="ocean">Gece mavisi</option>
+<option value="forest">Orman yeşili</option><option value="ember">Gün batımı</option>
+</select></label>
+</div><div id="roomSeatDetails" class="roomMenuDetail" data-panel-title="Koltuk düzeni" hidden><label id="roomSeatLimitSetting">Mikrofon koltuğu sayısı
+<select id="roomSeatLimit">
+<option value="4">4 koltuk</option>
+<option value="8">8 koltuk</option>
+<option value="12">12 koltuk</option>
+<option value="20" selected>20 koltuk</option>
+<option value="50">50 koltuk</option>
+</select></label>
+</div><div id="roomLockDetails" class="roomMenuDetail" data-panel-title="Odayı kilitle" hidden><form id="roomPasswordForm">
+<label>Oda şifresi <input id="roomPassword" type="password" minlength="4" maxlength="64" autocomplete="new-password" required></label>
+<div class="actions"><button type="submit">Odayı şifrele</button><button id="unlockRoom" type="button" hidden>Oda kilidini aç</button></div>
+</form>
+</div><div id="roomProfileDetails" class="roomMenuDetail" data-panel-title="Oda profili" hidden><form id="roomAppearanceForm">
+<label>Oda adı <input id="customRoomName" type="text" maxlength="48" placeholder="Odanın adını yaz"></label>
+<label>Oda profil resmi <input id="roomAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label><input id="removeRoomAvatar" type="checkbox"> Profil resmini kaldır</label>
+<label>Oda kapağı <input id="roomCoverFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label><input id="removeRoomCover" type="checkbox"> Kapağı kaldır</label>
+<button type="submit">Oda profilini kaydet</button>
+</form>
+</div><div id="roomEventDetails" class="roomMenuDetail" data-panel-title="Oda etkinliği" hidden><form id="roomEventForm">
+<label>Etkinlik adı <input id="roomEventName" maxlength="64" placeholder="Müzik gecesi" required></label>
+<div class="actions"><button type="submit">Etkinliği başlat</button><button id="roomEventStop" type="button" disabled>Etkinliği bitir</button></div>
+</form></div><div id="roomWatchDetails" class="roomMenuDetail" data-panel-title="Birlikte izle" hidden><a id="roomYoutubeLink" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube’u aç</a>
+<p>Videoyu seç ve YouTube’da <strong>Paylaş → PartyGo</strong> seçeneğine dokun.</p>
+<button id="roomYoutubeStop" type="button" disabled>Videoyu durdur</button>
+</div><div id="listenerMenu" class="roomMenuDetail" data-panel-title="Dinleyiciler" hidden><p id="listenerCount" class="roomPanelCount">Dinleyiciler</p><ul id="listeners"></ul></div><div id="roomRequestDetails" class="roomMenuDetail" data-panel-title="Mikrofon istekleri" hidden><p id="requestCount" class="roomPanelCount">Mikrofon istekleri</p><ul id="requests"></ul></div><div id="roomSoundDetails" class="roomMenuDetail" data-panel-title="Giriş sesi" hidden><button type="button" data-entry-sound aria-pressed="false">🔇 Giriş sesi</button> <a href="/giris-efekti-kaynaklari" target="_blank" rel="noopener">Giriş videolarının kaynakları</a></div></dialog>
 <div class="actions controls roomQuickControls" aria-label="Oda kontrolleri">
 <button id="adminClose" class="roomIcon exitIcon" type="button" aria-label="Yönetim · Odayı kapat" title="Yönetim · Odayı kapat" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 <button id="mic" class="roomIcon" type="button" aria-label="Mikrofonu aç" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 18.5V22m-3 0h6"/><path class="iconSlash" d="M3 3l18 18"/></svg></button>

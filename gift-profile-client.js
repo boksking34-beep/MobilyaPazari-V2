@@ -89,7 +89,7 @@
       const frameUnlocked = data.level >= frameLevel;
       frameAvatar(avatar, data.level);
       if (name) {
-        const badge = element('span','Lv. ' + data.level);
+        const badge = element('span','Seviye ' + data.level);
         badge.className = 'profileNameLevel';
         badge.dataset.levelTier = tier;
         if (data.badge) badge.dataset.badge = data.badge;
@@ -103,7 +103,7 @@
       const heading = element('h3','Seviye ' + data.level);
       const maxed = data.level >= data.maxLevel;
       const amount = element('p', maxed ? 'En yüksek seviye' :
-        data.xp.toLocaleString('tr-TR') + ' XP · Sonraki seviye için ' + data.xpRemaining.toLocaleString('tr-TR') + ' XP');
+        data.xp.toLocaleString('tr-TR') + ' deneyim puanı · Sonraki seviyeye ' + data.xpRemaining.toLocaleString('tr-TR') + ' puan');
       const bar = element('progress');
       bar.max = data.xpRequired || 1;
       bar.value = data.xpInLevel || 0;
@@ -125,7 +125,7 @@
         const select = element('select');
         for (const [key,name] of Object.entries(data.badges)) {
           const required = data.badgeLevels[key];
-          const option = new Option(name + ' · Lv. ' + required,key);
+          const option = new Option(name + ' · Seviye ' + required,key);
           option.disabled = data.level < required;
           select.add(option);
         }
@@ -154,10 +154,11 @@
         section.append(label,button,status);
       }
       const milestones = element('details');
+      milestones.dataset.partygoLevelRewards = '';
       milestones.append(element('summary','Tüm seviye ödülleri'));
       const list = element('ul');
       for (const [required,reward] of Object.entries(data.rewards)) {
-        list.append(element('li','Lv. '+required+' · '+reward+(data.level>=Number(required)?' ✓':'')));
+        list.append(element('li','Seviye '+required+' · '+reward+(data.level>=Number(required)?' ✓':'')));
       }
       milestones.append(list);
       section.append(milestones);
@@ -172,6 +173,7 @@
   }
   function visitorsPanel(section) {
     const panel=element('details');
+    panel.dataset.partygoProfileVisitors = '';
     panel.append(element('summary','Profil ziyaretçileri ve VIP'));
     const content=element('div');
     panel.append(content);

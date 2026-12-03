@@ -244,7 +244,7 @@ el('roomEventForm').onsubmit=event=>{
     const {event:title}=await request('room-event',{title:el('roomEventName').value});
     room.events={...room.events,event:title};
     form.reset();
-    el('roomMenu').open=false;
+    closeRoomMenu();
     status('Etkinlik başladı.');
   });
 };
@@ -307,7 +307,8 @@ function render(room) {
   const invisible=el('voiceInvisible');
   invisible.hidden=!admin;
   invisible.setAttribute('aria-pressed',String(Boolean(room.invisible)));
-  invisible.textContent=room.invisible?'Görünmez modu kapat':'Görünmez modu aç';
+  invisible.lastElementChild.textContent=room.invisible?'Görünmez modu kapat':'Görünmez modu aç';
+  el('roomChatTile').hidden=room.invisible;
   for(const id of ['chatForm','giftButton','roomGamesOpen'])el(id).hidden=Boolean(room.invisible);
   el('request').hidden = Boolean(canSpeak || room.invisible);
   el('request').disabled = requested;
@@ -320,15 +321,20 @@ function render(room) {
   el('musicPanel').hidden = !canPlayRoomMedia(room);
   el('roomYoutubeMenu').hidden = !canPlayRoomMedia(room);
   el('requestsPanel').hidden = !canManage;
-  el('roomSettings').hidden = !owner || permanent || room.invisible;
+  const canEditRoom = owner && !permanent && !room.invisible;
+  for(const id of ['roomSettings','roomWallTile','roomLockTile']) el(id).hidden=!canEditRoom;
   el('guildApplication').hidden = !owner || permanent;
   el('seatInvite').hidden = room.invisible || !seatState.invited || Boolean(canSpeak);
   el('adminClose').hidden = permanent || !admin || owner || room.invisible;
   el('unlockRoom').hidden = !seatState.locked;
   el('roomBackground').value = seatState.background || 'lounge';
+  el('room').dataset.theme=permanent?'feedback':(seatState.background || 'lounge');
+  el('roomLockTile').lastElementChild.textContent=seatState.locked?'Oda kilidi':'Odayı kilitle';
   el('room').querySelector('.stage').dataset.background = seatState.background || 'lounge';
   const seatLimit = permanent ? 3 : seatState.seatLimit ?? 20;
-  el('roomSeatLimitSetting').hidden = !owner || permanent || room.invisible || seatState.seatLimit == null;
+  el('roomSeatTile').hidden = !canEditRoom || seatState.seatLimit == null;
+  const shownPanel=el('roomMenu').querySelector('.roomMenuDetail:not([hidden])');
+  if(shownPanel&&el('roomMenu').querySelector('[data-room-panel="'+shownPanel.id+'"]')?.hidden) paintRoomMenu();
   if (!el('roomSeatLimit').disabled) el('roomSeatLimit').value = String(seatLimit);
   el('seatCount').textContent = seats.length + '/' + seatLimit;
   el('seats').style.setProperty('--seat-columns', permanent ? 4 : seatLimit <= 4 ? seatLimit : seatLimit === 8 ? 4 : seatLimit === 20 ? 5 : 6);
@@ -458,6 +464,7 @@ function seatNode(participant, number, canManage, canUse, owner) {
   row.className = 'seat' + (host ? ' seat-host' : '') + (!participant ? ' seat-empty' : '') + (locked?' seat-locked':'');
   if (number === selectedSeat) row.setAttribute('aria-current','true');
   if (participant) row.dataset.member = participant.identity;
+  if (host && number===1 && !isFeedback(connection)) row.dataset.hostFeature='';
   const name = participant ? displayName(participant) : number === 1 ? (isFeedback(connection)?'Yönetim’e ayrıldı':'Sahibe ayrıldı') : locked ? 'Kilitli' : isFeedback(connection)?'Misafir':'Boş';
   const label = participant ? name + (host ? ', oda sahibi' : ', mikrofon koltuğunda') : 'Boş mikrofon koltuğu';
   let chair;
@@ -1377,6 +1384,7 @@ function updateMediaSession(room){
 
 function minimizeRoom(minimized){
   if(!connection)return;
+  if(minimized)closeRoomMenu();
   el('room').hidden=minimized;
   el('minimizedRoom').hidden=!minimized;
   syncSupportRecognition();
@@ -1514,7 +1522,7 @@ async function updateYoutube(videoId) {
     const result = await api('/voice/control',{action:'youtube',room:room.name,videoId});
     if (connection!==room) return;
     renderYoutube(result.youtube,result.serverNow);
-    el('roomMenu').open = false;
+    closeRoomMenu();
   } catch(error) { status(error.message); }
 }
 
@@ -1591,7 +1599,7 @@ function clearRoomView() {
   window.partygoEntryFx?.clear();
   clearTimeout(adminEntryTimer);
   el('adminEntry').hidden = true;
-  el('roomMenu').open = false;
+  closeRoomMenu();
   clearTimeout(giftNoticeTimer);
   el('chatLog').replaceChildren();
   el('chatForm').reset();
@@ -1721,7 +1729,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
         el('tracks').replaceChildren();
         if (el('giftDialog').open) el('giftDialog').close();
         if (el('personCard').open) el('personCard').close();
-        el('roomMenu').open=false;
+        closeRoomMenu();
       }
       for (const participant of room.remoteParticipants.values())
         for (const publication of participant.audioTrackPublications.values())
@@ -1891,15 +1899,54 @@ async function refresh() {
   } finally { refreshing = false; }
 }
 
-const listenerMenu = el('listenerMenu');
-const requestsMenu = el('requestsPanel');
-listenerMenu.ontoggle = () => { if (listenerMenu.open) requestsMenu.open = false; };
-requestsMenu.ontoggle = () => { if (requestsMenu.open) listenerMenu.open = false; };
-el('listenerStrip').onclick = () => {
-  el('roomMenu').open = true;
-  listenerMenu.open = true;
-  el('listenerCount').focus();
-  el('listenerCount').scrollIntoView({block:'nearest'});
+const roomMenu=el('roomMenu');
+const roomMenuToggle=el('roomMenuToggle');
+function paintRoomMenu(panelId){
+  const selected=panelId&&el(panelId);
+  const back=el('roomMenuBack');
+  if(!selected && document.activeElement===back && roomMenu.open) el('roomMenuClose').focus();
+  el('roomMenuMain').hidden=Boolean(selected);
+  back.hidden=!selected;
+  for(const panel of roomMenu.querySelectorAll('.roomMenuDetail')) panel.hidden=panel!==selected;
+  el('roomMenuTitle').textContent=selected?.dataset.panelTitle||'Oda menüsü';
+  roomMenu.scrollTop=0;
+}
+function openRoomMenu(panelId){
+  if(!connection || el('room').hidden)return;
+  const source=panelId&&roomMenu.querySelector('[data-room-panel="'+panelId+'"]');
+  if(source?.hidden)return;
+  paintRoomMenu(panelId);
+  if(!roomMenu.open)roomMenu.showModal();
+  roomMenuToggle.setAttribute('aria-expanded','true');
+  if(panelId)el('roomMenuBack').focus();
+}
+function closeRoomMenu(){
+  if(roomMenu.open)roomMenu.close();
+}
+roomMenuToggle.onclick=()=>openRoomMenu();
+el('roomMenuBack').onclick=()=>{
+  const selected=roomMenu.querySelector('.roomMenuDetail:not([hidden])');
+  paintRoomMenu();
+  if(selected)roomMenu.querySelector('[data-room-panel="'+selected.id+'"]:not([hidden])')?.focus();
+};
+for(const tile of roomMenu.querySelectorAll('[data-room-panel]'))tile.onclick=()=>openRoomMenu(tile.dataset.roomPanel);
+roomMenu.addEventListener('click',event=>{
+  if(event.target!==roomMenu)return;
+  const box=roomMenu.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeRoomMenu();
+});
+roomMenu.addEventListener('close',()=>{
+  if(!roomMenu.open)roomMenuToggle.setAttribute('aria-expanded','false');
+});
+el('listenerStrip').onclick=()=>openRoomMenu('listenerMenu');
+el('roomChatTile').onclick=()=>{
+  closeRoomMenu();
+  el('chatInput').focus();
+};
+el('roomKeepTile').onclick=()=>minimizeRoom(true);
+el('roomExitTile').onclick=()=>{
+  closeRoomMenu();
+  openLeaveOptions();
 };
 el('acceptInvite').onclick = () => updateRoom('accept-invite',{}).catch(error=>status(error.message));
 el('declineInvite').onclick = () => updateRoom('decline-invite',{}).catch(error=>status(error.message));
