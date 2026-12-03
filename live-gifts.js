@@ -3,7 +3,7 @@ const path = require('node:path');
 const { DataPacket_Kind } = require('livekit-server-sdk');
 const { spend, submit, review, gifts, giftXp, giftCost, packages, packageAmountKurus } = require('./gift-wallet');
 const { readLevel, setBadge, rewards, badges, badgeLevels } = require('./gift-levels');
-const { readEntryTier } = require('./room-entry-tier');
+const { readPaidEntryAccess } = require('./room-entry-tier');
 const { liveKitRoomService } = require('./live-guests');
 
 const origin = 'https://mobilya-pazari-v2.onrender.com';
@@ -248,9 +248,9 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     }
     return reply(404, { error: 'Hediye işlemi bulunamadı' });
   }
-  liveGifts.entryEffect = async (userId,options) => {
+  liveGifts.paidEntryAccess = async userId => {
     await initialize();
-    return readEntryTier(db,userId,options);
+    return readPaidEntryAccess(db,userId);
   };
   liveGifts.level = level;
   liveGifts.initialize = initialize;

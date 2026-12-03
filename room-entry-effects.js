@@ -122,15 +122,17 @@
   function next(){
     dismiss();
     while(queue.length && Date.now()-queue[0].at>11000)queue.shift();
-    const event=queue.shift();
-    if(!event||document.hidden)return;
+    if(document.hidden)return;
+    let event;
+    while((event=queue.shift())&&event.validUntil<=Date.now()){}
+    if(!event)return;
     const {tier,name,level,id}=event;
     const card=document.createElement('section');
     card.className='roomEntryFx video-pending';
     card.dataset.effect=tier;
     card.style.setProperty('--entry-accent',looks[tier]);
     card.setAttribute('role','status');
-    const management=tier==='management';
+    const management=tier==='management'&&event.admin;
     if(management)card.classList.add('roomEntryFx--management');
     card.setAttribute('aria-label',management
       ? name+', seviye '+level+', Yönetim, giriş yaptı'
@@ -175,7 +177,7 @@
     }else caption.append(title,badge);
     identity.append(avatar,caption);
     card.append(identity);
-    current={node:card,tier};
+    current={node:card,tier,admin:management};
     document.body.append(card);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(reduced){timer=setTimeout(next,2200);return;}
@@ -211,7 +213,10 @@
     try{metadata=JSON.parse(participant.metadata||'{}');}catch{return false;}
     if(!metadata||!Object.hasOwn(looks,metadata.entryEffect))return false;
     const tier=metadata.entryEffect;
-    if(tier==='management'&&metadata.admin!==true)return false;
+    const admin=metadata.admin===true;
+    if(tier==='management'&&!admin&&metadata.entryEffectGranted!==true)return false;
+    const validUntil=admin?Infinity:Date.parse(metadata.entryEffectExpiresAt??'');
+    if(!admin&&!(validUntil>Date.now()))return false;
     const key=metadata.member||participant.identity||participant.sid;
     if(!key||/^voice-monitor-|^monitor-/.test(String(participant.identity||'')))return false;
     const now=Date.now();
@@ -221,10 +226,10 @@
     const rawId=metadata.member||participant.identity;
     const id=typeof rawId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawId)?rawId:null;
     const levelValue=Number(metadata.level??metadata.progress?.level);
-    const level=Number.isInteger(levelValue)&&levelValue>=0?Math.min(180,levelValue):(tier==='management'?180:1);
+    const level=Number.isInteger(levelValue)&&levelValue>=0?Math.min(180,levelValue):(admin?180:1);
     const name=String(metadata.username||participant.name||'Üye').trim().slice(0,64)||'Üye';
-    const event={tier,id,name,level,at:now};
-    if(tier==='management'&&current?.tier!=='management'){
+    const event={tier,id,name,level,at:now,admin,validUntil};
+    if(tier==='management'&&admin&&!current?.admin){
       queue.unshift(event);
       next();
     }else{

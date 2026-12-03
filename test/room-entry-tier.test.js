@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {entryTier,readEntryTier}=require('../room-entry-tier');
+const {entryTier,readEntryTier,readPaidEntryAccess}=require('../room-entry-tier');
 
 test('cumulative approved purchases unlock four effects at exact thresholds',()=>{
  const expected={0:null,199999:null,200000:'spotlight',499999:'spotlight',500000:'gold',
@@ -20,10 +20,29 @@ test('only approved bank topups are used, never the current wallet balance',asyn
  const db={query:async(sql,args)=>{
   assert.match(sql,/sum\(coins\)/);
   assert.match(sql,/FROM gift_topups WHERE user_id=\$1 AND status='approved'/);
+  assert.match(sql,/HAVING max\(reviewed_at\) FILTER \(WHERE reviewed_at <= CURRENT_TIMESTAMP\)\s+> CURRENT_TIMESTAMP - INTERVAL '168 hours'/);
+  assert.doesNotMatch(sql,/created_at|wallet_balance/);
   assert.deepEqual(args,['member']);
-  return {rows:[{approved_coins:'1000000'}]};
+  return {rows:[{approved_coins:'1000000',access_expires_at:'2026-12-10T05:30:00Z'}]};
  }};
  assert.equal(await readEntryTier(db,'member'),'aurora');
+});
+
+test('paid access includes the actual expiry for both room token types',async()=>{
+ const expiry='2026-12-10T05:30:00.000Z';
+ const db={query:async()=>({rows:[{approved_coins:'200000',access_expires_at:new Date(expiry)}]})};
+ assert.deepEqual(await readPaidEntryAccess(db,'member'),{tier:'spotlight',expiresAt:expiry});
+});
+
+test('missing or expired approvals return no paid entrance',async()=>{
+ const db={query:async()=>({rows:[]})};
+ assert.equal(await readEntryTier(db,'member'),null);
+});
+
+test('a valid approval can renew the cumulative tier but not bypass its minimum',async()=>{
+ const tier=total=>readEntryTier({query:async()=>({rows:[{approved_coins:total,access_expires_at:'2026-12-10T05:30:00Z'}]})},'member');
+ assert.equal(await tier('199999'),null);
+ assert.equal(await tier('2000000'),'eclipse');
 });
 
 test('every enabled entrance video is exactly ten seconds, including the portrait management cut',()=>{

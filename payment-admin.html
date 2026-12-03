@@ -16,8 +16,14 @@ article h3{margin:0 0 6px;font-size:17px}.actions{margin-top:10px}.metadata{font
 dialog{width:min(92vw,520px);color:#edf7f3;background:#1d2a2b;border:1px solid #708b85;border-radius:16px}
 dialog::backdrop{background:#000a}dialog h2{margin:0 0 8px}dialog img{display:block;max-width:100%;max-height:62vh;object-fit:contain;margin:10px auto}
 code{font-size:14px}
+.entry-grant{border:1px solid #4c6764;border-radius:13px;background:#1d2a2b;padding:0 13px 13px}
+.entry-grant form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-top:10px}
+.entry-grant label{display:grid;gap:4px;flex:1 1 135px;min-width:0;font-size:14px}
+.entry-grant input,.entry-grant select{font:inherit;padding:9px;border:1px solid #4c6764;border-radius:8px;background:#11191b;color:#edf7f3;width:100%;min-width:0}
+#entryGrantStatus{min-height:1.4em;color:#cceccd}
+
 </style>
-<script src="/payment-admin.js" defer></script>
+<script src="/payment-admin.js?v=timed-entrances-v1" defer></script>
 </head>
 <body>
 <main>
@@ -25,6 +31,23 @@ code{font-size:14px}
 <h1>Ödeme onayları</h1>
 <p>Gelen havaleyi banka hareketlerinde, işlem numarası ve tutarı karşılaştırarak doğruladıktan sonra onayla.</p>
 <p><a href="/jeton-al">Jeton tarifesi ve havale bilgileri →</a></p>
+<section class="entry-grant" aria-labelledby="entryGrantTitle">
+<h2 id="entryGrantTitle">Giriş efekti ver</h2>
+<p>Üyeye 3 günlüğüne bir giriş efekti tanımla. Yeni tanımlama önceki Yönetim hediyesinin yerini alır ve süreyi yeniden başlatır.</p>
+<form id="entryGrantForm">
+<label>Üye ID<input id="entryGrantMember" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,18}" maxlength="19" required autocomplete="off"></label>
+<label>Efekt<select id="entryGrantTier" required>
+<option value="">Efekt seç</option>
+<option value="spotlight">Buz Kaplanı</option>
+<option value="gold">Kehribar Kobra</option>
+<option value="aurora">Gece Akrebi</option>
+<option value="eclipse">Köz Muhafızı</option>
+<option value="management">Altın Yele (ARAS efekti)</option>
+</select></label>
+<button type="submit" class="primary" id="entryGrantSend">3 günlüğüne ver</button>
+</form>
+<p id="entryGrantStatus" role="status"></p>
+</section>
 <nav aria-label="Ödeme görünümü">
 <button type="button" id="waiting" aria-pressed="true">Bekleyenler</button>
 <button type="button" id="recent" aria-pressed="false">Son kararlar</button>

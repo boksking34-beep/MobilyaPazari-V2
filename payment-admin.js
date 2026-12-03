@@ -134,6 +134,23 @@
     render();
   };
   el('refresh').onclick=()=>{if(!busy)load()};
+  const grantForm=el('entryGrantForm');
+  if(grantForm)grantForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const member=el('entryGrantMember'), tier=el('entryGrantTier'), button=el('entryGrantSend'), status=el('entryGrantStatus');
+    const publicId=member.value.trim(), selected=tier.value;
+    const label=tier.selectedOptions[0]?.textContent;
+    if(button.disabled||!grantForm.reportValidity()||!selected)return;
+    button.disabled=member.disabled=tier.disabled=true;
+    status.textContent='Giriş efekti tanımlanıyor…';
+    try{
+      const grant=await api('/yonetim/giris-efektleri/ver',{publicId,tier:selected});
+      status.textContent='Üye '+grant.publicId+' · '+label+' · Bitiş: '+time.format(new Date(grant.expiresAt));
+      grantForm.reset();
+    }catch(error){status.textContent=error.message;}
+    finally{button.disabled=member.disabled=tier.disabled=false;}
+  });
+
   el('receiptDialog').addEventListener('close',()=>el('receipt').removeAttribute('src'));
   load();
 })();
