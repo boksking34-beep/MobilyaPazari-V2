@@ -269,7 +269,6 @@
     activeRoom=name;
     for(const button of sendButtons){
       button.hidden=!name;
-      button.textContent='✉';
     }
   },setViewer,refresh,markSeen,actOnInvite,subscribe,roomHref};
   document.addEventListener('visibilitychange',refresh);

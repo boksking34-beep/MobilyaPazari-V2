@@ -105,8 +105,12 @@ function artUrl(room,kind,version) {
   if(room===feedbackRoom)return '/yonetim-feedback.gif';
   return '/voice/art?' + new URLSearchParams({room,kind,v:version || ''});
 }
+function coverImage(room,profile){
+  const kind=profile.hasCover?'cover':profile.hasAvatar?'avatar':null;
+  return kind?artUrl(room,kind,profile.artVersion):'/voice-lounge.webp';
+}
 function renderAppearance(room,profile) {
-  const key = room.name + ':' + (profile.artVersion || '');
+  const key = JSON.stringify([room.name,profile.artVersion||'',Boolean(profile.hasCover),Boolean(profile.hasAvatar)]);
   if (appearanceKey === key) return;
   appearanceKey = key;
   const icon = el('roomAvatar');
@@ -114,9 +118,8 @@ function renderAppearance(room,profile) {
   const cover=el('feedbackCover');
   cover.hidden=!feedback;
   if(feedback && !cover.hasAttribute('src'))cover.src=artUrl(room.name,'cover',profile.artVersion);
-  icon.hidden = feedback || !profile.hasAvatar;
-  if (profile.hasAvatar && !feedback) icon.src = artUrl(room.name,'avatar',profile.artVersion);
-  else icon.removeAttribute('src');
+  icon.toggleAttribute('data-permanent',feedback);
+  icon.src=feedback?artUrl(room.name,'cover',profile.artVersion):coverImage(room.name,profile);
   const panel = el('room');
   panel.toggleAttribute('data-cover',Boolean(profile.hasCover && !feedback));
   if (profile.hasCover && !feedback) panel.style.setProperty('--room-cover','url("' + artUrl(room.name,'cover',profile.artVersion) + '")');
@@ -2203,8 +2206,7 @@ async function refresh() {
         cover.loading='lazy';
         cover.width=160;
         cover.height=160;
-        const artKind=row.hasCover?'cover':row.hasAvatar?'avatar':null;
-        cover.src=artKind?artUrl(row.room,artKind,row.artVersion):'/voice-lounge.webp';
+        cover.src=coverImage(row.room,row);
         if(row.permanent)cover.classList.add('directoryRoomPermanent');
         cover.addEventListener('error',()=>{cover.src='/voice-lounge.webp'},{once:true});
         const wrap=document.createElement('span');
@@ -2314,6 +2316,10 @@ roomMenu.addEventListener('click',event=>{
 });
 roomMenu.addEventListener('close',()=>{
   if(!roomMenu.open)roomMenuToggle.setAttribute('aria-expanded','false');
+});
+el('roomAvatar').addEventListener('error',()=>{
+  const icon=el('roomAvatar');
+  if(icon.getAttribute('src')!=='/voice-lounge.webp')icon.src='/voice-lounge.webp';
 });
 el('listenerStrip').onclick=()=>openRoomMenu('listenerMenu');
 el('roomChatTile').onclick=()=>{
