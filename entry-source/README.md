@@ -17,7 +17,7 @@ in [impact-timing.json](impact-timing.json).
 
 ## Management
 
-The existing ARAS entrance is unchanged by the member-tier revision. It uses
-moving footage of a walking tiger and composites the portal and angel wings.
-That scene has no dragon. The old footage generator is retained as a record
-of the earlier revision; do not run it over the new member-tier exports.
+ARAS uses Altın Yele, real lion footage edited with a warm grade, atmosphere
+and timed camera movement. The roar is an actual tiger recording by eZZin, synchronized to the filmed
+lion. The room overlay adds the round profile photo, ARAS, LVL, Yönetim and
+giriş yaptı; the video has no burned-in titles.

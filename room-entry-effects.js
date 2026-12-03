@@ -3,7 +3,7 @@
   const looks={
     spotlight:'#84dbff',gold:'#ffcb77',aurora:'#aee8db',eclipse:'#ffb66e',management:'#ffe2a7',
   };
-  const videoVersion='cinema-tiers-v2';
+  const videoVersion='cinema-aras-lion-v3';
   const styles=document.createElement('style');
   styles.textContent=`
     .roomEntryFx{position:fixed;inset:0;width:100%;height:100%;height:100dvh;z-index:11000;
@@ -26,6 +26,16 @@
     .roomEntryCaption{display:grid;gap:4px;min-width:0}
     .roomEntryName{font:800 clamp(16px,4.3vw,25px) system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .roomEntryLevel{color:var(--entry-accent);font:800 11px system-ui;letter-spacing:.07em}
+    .roomEntryFx--management .roomEntryIdentity{gap:10px;padding:8px 13px 8px 9px;
+      border-radius:16px;border-color:#e6bc7373;background:#141009dd}
+    .roomEntryFx--management .roomEntryAvatar{flex-basis:40px;width:40px;height:40px;background:#372a1b}
+    .roomEntryFx--management .roomEntryCaption{gap:5px}
+    .roomEntryManagementTop{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px}
+    .roomEntryManagementTop .roomEntryName{color:#fff0cd;font-size:clamp(16px,4vw,20px)}
+    .roomEntryManagementTop .roomEntryLevel{white-space:nowrap;font-size:10px}
+    .roomEntryManagementRole{border:1px solid #e9ba636e;border-radius:999px;
+      padding:2px 6px;background:#3b2b12;color:#fff1c7;font:800 10px system-ui;white-space:nowrap}
+    .roomEntryArrival{color:#f9f2e6;font:600 12px system-ui}
     @media (orientation:landscape) and (max-height:480px){.roomEntryIdentity{bottom:max(env(safe-area-inset-bottom),7%)}}
   `;
   document.head.append(styles);
@@ -120,7 +130,11 @@
     card.dataset.effect=tier;
     card.style.setProperty('--entry-accent',looks[tier]);
     card.setAttribute('role','status');
-    card.setAttribute('aria-label',name+' katıldı, seviye '+level);
+    const management=tier==='management';
+    if(management)card.classList.add('roomEntryFx--management');
+    card.setAttribute('aria-label',management
+      ? name+', seviye '+level+', Yönetim, giriş yaptı'
+      : name+' katıldı, seviye '+level);
     const identity=document.createElement('div');
     identity.className='roomEntryIdentity';
     const avatar=document.createElement('span');
@@ -147,7 +161,18 @@
     const badge=document.createElement('span');
     badge.className='roomEntryLevel';
     badge.textContent='LVL '+level;
-    caption.append(title,badge);
+    if(management){
+      const line=document.createElement('span');
+      line.className='roomEntryManagementTop';
+      const role=document.createElement('span');
+      role.className='roomEntryManagementRole';
+      role.textContent='Yönetim';
+      const arrival=document.createElement('span');
+      arrival.className='roomEntryArrival';
+      arrival.textContent='giriş yaptı';
+      line.append(title,badge,role);
+      caption.append(line,arrival);
+    }else caption.append(title,badge);
     identity.append(avatar,caption);
     card.append(identity);
     current={node:card,tier};
