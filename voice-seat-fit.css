@@ -104,7 +104,7 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
   max-height:calc(var(--seat-rows) * var(--seat-row-max,74px) + 34px);
   grid-template-rows:minmax(0,1.42fr) repeat(calc(var(--seat-rows) - 1),minmax(0,1fr));
 }
-#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat > .chair:has(> .pg-cosmetic-frame){
+#room:is([data-seat-layout="4"],[data-seat-layout="8"]) #seats .seat > .chair:has(> .pg-cosmetic-frame){
   --pg-frame-inset:-17%;
   --seat-framed-max:var(--seat-avatar-max,52px);
   --seat-caption-room:26px;
@@ -112,7 +112,7 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
   width:var(--framed-chair);
   margin-block:calc(var(--framed-chair) * .17 + 3px) calc(var(--framed-chair) * .17 + 5px);
 }
-#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-host-feature] > .chair:has(> .pg-cosmetic-frame){
+#room:is([data-seat-layout="4"],[data-seat-layout="8"]) #seats .seat[data-host-feature] > .chair:has(> .pg-cosmetic-frame){
   --seat-framed-max:var(--seat-host-max,65px);
   --seat-caption-room:39px;
   width:var(--framed-chair);
@@ -221,4 +221,9 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
     align-items:stretch;
     grid-template-rows:minmax(0,1fr);
   }
+}
+
+/* Taller phones have space for stronger 20-seat portraits above the chat. */
+@media (orientation:portrait) and (min-height:720px){
+  body.in-room #room[data-seat-layout="20"]{--chat-seat-row:clamp(60px,8.4dvh,69px)}
 }

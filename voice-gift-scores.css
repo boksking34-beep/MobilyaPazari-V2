@@ -21,13 +21,13 @@
 #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-has-gift-points]>.chair{
   width:min(var(--seat-avatar-max,52px),81cqw,78cqh,max(8px,calc(100cqh - 24px - var(--voice-gift-line))));
 }
-#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-host-feature][data-has-gift-points]>.chair{
+#room:is([data-seat-layout="4"],[data-seat-layout="8"]) #seats .seat[data-host-feature][data-has-gift-points]>.chair{
   width:min(var(--seat-host-max,65px),81cqw,max(8px,calc(100cqh - 39px - var(--voice-gift-line))));
 }
-#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-has-gift-points]>.chair:has(>.pg-cosmetic-frame){
+#room:is([data-seat-layout="4"],[data-seat-layout="8"]) #seats .seat[data-has-gift-points]>.chair:has(>.pg-cosmetic-frame){
   --seat-caption-room:calc(26px + var(--voice-gift-line));width:var(--framed-chair);
 }
-#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-host-feature][data-has-gift-points]>.chair:has(>.pg-cosmetic-frame){
+#room:is([data-seat-layout="4"],[data-seat-layout="8"]) #seats .seat[data-host-feature][data-has-gift-points]>.chair:has(>.pg-cosmetic-frame){
   --seat-caption-room:calc(39px + var(--voice-gift-line));width:var(--framed-chair);
 }
 #room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-has-gift-points]{
@@ -60,3 +60,50 @@
 .directoryRoomEvent::before{content:'';position:absolute;inset:0;opacity:.64;pointer-events:none;background:linear-gradient(110deg,transparent 24%,#d38cff38 45%,#ffdca44d 53%,transparent 72%);transform:translateX(-120%);animation:pg-event-sheen 4.7s ease-out infinite}
 @keyframes pg-event-sheen{0%,24%{transform:translateX(-120%)}64%,100%{transform:translateX(120%)}}
 @media(prefers-reduced-motion:reduce){.directoryRoomEvent::before{display:none}}
+
+/* In 12/20/30 rooms the photo leads and the seat labels are secondary.
+   This comes after score sizing so receiving a gift cannot restore the old, small chair. */
+#room[data-seat-layout="12"] #seats .seat[data-member]{--occupied-portrait-max:59px}
+#room[data-seat-layout="12"] #seats .seat[data-member][data-host-feature]{
+  --occupied-portrait-max:78px;
+  --occupied-role-space:8px;
+}
+#room[data-seat-layout="20"] #seats .seat[data-member]{--occupied-portrait-max:62px}
+#room[data-seat-layout="30"] #seats .seat[data-member]{--occupied-portrait-max:57px}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member][data-has-gift-points]{
+  --occupied-points-space:var(--voice-gift-line);
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] > .chair{
+  --occupied-text-space:20px;
+  width:min(var(--occupied-portrait-max),94cqw,max(9px,calc(100cqh - var(--occupied-text-space) - var(--occupied-role-space,0px) - var(--occupied-points-space,0px))));
+  margin-block:0;
+  --pg-frame-inset:0;--pg-voice-inset:0;
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] > .chair > .avatar{
+  position:relative;z-index:2;width:92%;height:92%;
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] > .chair:has(> .pg-cosmetic-frame) > .avatar{
+  width:86%;height:86%;
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .pg-cosmetic-frame{
+  z-index:1;clip-path:inset(0);
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .seat-mic{z-index:3}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .seat-name{
+  font-size:9px;font-weight:650;line-height:1;letter-spacing:normal;min-width:0;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .seat-name{font-size:8.5px}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .voiceLevel{
+  font-size:7.5px;font-weight:650;line-height:1;padding:0 2px;flex:none;box-shadow:none;
+}
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .voiceLevel::before,
+#room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] .voiceLevel::after{content:none}
+#room[data-seat-layout="12"] #seats .seat[data-member][data-host-feature] .seat-role{font-size:7px;line-height:1}
+@container (min-width:53px){
+  #room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member]:not(:has(.pg-admin-badge)) > .chair{
+    --occupied-text-space:12px;
+  }
+  #room:is([data-seat-layout="12"],[data-seat-layout="20"],[data-seat-layout="30"]) #seats .seat[data-member] > .voiceIdentity:not(:has(>.pg-admin-badge)){
+    flex-direction:row;justify-content:center;column-gap:3px;
+  }
+}
