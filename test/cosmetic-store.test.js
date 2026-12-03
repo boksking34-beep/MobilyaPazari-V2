@@ -62,6 +62,18 @@ test('isolated PostgreSQL: permanent ownership, exact-ID managed grants, debits,
   const equip=(category,itemId)=>handle(store,'equip',{user:'buyer',payload:{category,itemId}});
   const balance=async()=>Number((await query('SELECT balance FROM gift_wallets WHERE user_id=$1',[ids.buyer])).rows[0].balance);
 
+  const reserved=()=>handle(store,'active',{query:'?ids='+ids.manager+','+ids.buyer});
+  assert.deepEqual((await reserved()).data,{equippedByUserId:{
+    [ids.manager]:{frame:'frame-imperial',voice:'voice-imperial',name:null}
+  }});
+  assert.equal((await buy('frame-imperial')).status,400);
+  assert.equal((await grant('200','voice-imperial')).status,400);
+  assert.equal((await equip('frame','frame-imperial')).status,400);
+  assert.equal(await balance(),95000);
+  await query('UPDATE users SET blocked=true WHERE id=$1',[ids.manager]);
+  assert.deepEqual((await reserved()).data,{equippedByUserId:{}});
+  await query('UPDATE users SET blocked=false WHERE id=$1',[ids.manager]);
+
   const first=await buy('frame-violet');
   assert.equal(first.status,200);
   assert.equal(first.data.balance,75000);

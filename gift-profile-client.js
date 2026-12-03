@@ -8,8 +8,8 @@
   }
   // Equipment is public appearance only; ownership and authorisation remain server-side.
   const known={
-    frame:new Set(['frame-violet','frame-royal','frame-ember']),
-    voice:new Set(['voice-stardust','voice-aurora']),
+    frame:new Set(['frame-violet','frame-royal','frame-ember','frame-imperial']),
+    voice:new Set(['voice-stardust','voice-aurora','voice-imperial']),
     name:new Set(['name-dusk','name-emerald','name-solar']),
   };
   const validUser=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)?value.toLowerCase():null;

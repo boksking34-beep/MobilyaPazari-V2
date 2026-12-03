@@ -177,3 +177,50 @@
   .pg-cosmetic-name { color:CanvasText; background:Canvas; border-color:Highlight; text-shadow:none; }
   .pg-cosmetic-voice { border-color:Highlight; }
 }
+
+/* Management appearance is delivered by the role-checked active cosmetics API. */
+.pg-cosmetic-frame.pg-frame-imperial {
+  --pg-frame-art:url('/cosmetic-art/imperial.svg');
+  --pg-frame-glow:#dfa85d9c;
+  --pg-frame-bright:#ffe4a5d9;
+  --pg-star:#fff4bf;
+  inset:-24%;
+  animation-duration:5.8s;
+}
+.pg-cosmetic-frame.pg-frame-imperial::before {top:10%;left:16%}
+.pg-cosmetic-frame.pg-frame-imperial::after {right:18%;bottom:10%}
+.pg-cosmetic-voice.pg-voice-imperial {
+  --pg-voice-core:#fff3c3;
+  --pg-voice-mid:#ffbe67;
+  --pg-voice-edge:#f29b4ba6;
+  inset:-16%;
+  border:1px solid #ffe4a2;
+  box-shadow:0 0 4px #ffda88,0 0 13px #cc7836bf,inset 0 0 6px #b66f44;
+  animation:pg-imperial-voice-pulse 1.25s ease-in-out infinite alternate;
+}
+.pg-cosmetic-voice.pg-voice-imperial::before {
+  inset:-17%;
+  border:2px solid transparent;
+  border-block-color:#fff4ad;
+  border-inline-start-color:#ea7f62;
+  box-shadow:0 0 7px #f5b47673;
+  mask-image:conic-gradient(from 12deg,transparent 1%,black 12%,black 63%,transparent 80%,black 87%,transparent);
+  animation-duration:5.2s;
+}
+.pg-cosmetic-voice.pg-voice-imperial::after {
+  inset:-24%;
+  border:2px dotted #f9b969;
+  box-shadow:none;
+  mask-image:conic-gradient(from 84deg,transparent 1%,black 16%,transparent 41%,transparent 53%,black 72%,transparent 94%);
+  animation-duration:3.2s;
+}
+@keyframes pg-imperial-voice-pulse {
+  from{opacity:.74;transform:scale(.97)}
+  to{opacity:1;transform:scale(1.1)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .pg-cosmetic-frame.pg-frame-imperial,
+  .pg-cosmetic-voice.pg-voice-imperial,
+  .pg-cosmetic-voice.pg-voice-imperial::before,
+  .pg-cosmetic-voice.pg-voice-imperial::after {animation:none}
+}

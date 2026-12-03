@@ -11,6 +11,7 @@ const items = Object.freeze([
   ['name-solar','name','Altın Parıltı',80000]
 ].map(([id,category,name,price]) => Object.freeze({id,category,name,price})));
 const itemById = new Map(items.map(item=>[item.id,item]));
+const managementAppearance=Object.freeze({frame:'frame-imperial',voice:'voice-imperial'});
 const slots = ['frame','voice','name'];
 const empty = () => ({frame:null,voice:null,name:null});
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -88,14 +89,19 @@ function createCosmeticStore({db, account, body, initializeWallet, origin}) {
     if(!ids.length) return {};
     await prepare();
     const {rows}=await db.query(`
-      SELECT e.user_id,e.category,e.item_id FROM cosmetic_equipment e
-      JOIN users u ON u.id=e.user_id
-      WHERE NOT u.blocked AND e.user_id=ANY($1::uuid[])
+      SELECT u.id AS user_id,u.role,e.category,e.item_id FROM users u
+      LEFT JOIN cosmetic_equipment e ON e.user_id=u.id
+      WHERE NOT u.blocked AND u.id=ANY($1::uuid[]) AND (e.item_id IS NOT NULL OR u.role='admin')
     `,[ids]);
     const result={};
     for(const row of rows){
-      if(itemById.get(row.item_id)?.category!==row.category) continue;
-      (result[row.user_id] ||= empty())[row.category]=row.item_id;
+      const item = itemById.get(row.item_id);
+      if (row.role === 'admin') {
+        const equipped = result[row.user_id] ||= {...empty(),...managementAppearance};
+        if (item?.category==='name' && row.category==='name') equipped.name=row.item_id;
+      } else if (item && item.category===row.category) {
+        (result[row.user_id] ||= empty())[row.category]=row.item_id;
+      }
     }
     return result;
   }

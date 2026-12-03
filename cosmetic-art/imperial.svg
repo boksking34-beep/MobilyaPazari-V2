@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" fill="none">
+<defs>
+ <linearGradient id="gold" x1="26" y1="18" x2="113" y2="122" gradientUnits="userSpaceOnUse"><stop stop-color="#61401d"/><stop offset=".16" stop-color="#eab65c"/><stop offset=".28" stop-color="#fff1ac"/><stop offset=".43" stop-color="#a76a2f"/><stop offset=".61" stop-color="#fbdb79"/><stop offset=".74" stop-color="#b47932"/><stop offset=".89" stop-color="#fff2a2"/><stop offset="1" stop-color="#764218"/></linearGradient>
+ <linearGradient id="obsidian" x1="21" y1="25" x2="41" y2="110" gradientUnits="userSpaceOnUse"><stop stop-color="#42334d"/><stop offset=".45" stop-color="#201726"/><stop offset="1" stop-color="#100d18"/></linearGradient>
+ <linearGradient id="ruby" x1="0" y1="0" x2=".7" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fed7c4"/><stop offset=".28" stop-color="#f07677"/><stop offset=".53" stop-color="#bd3449"/><stop offset="1" stop-color="#390e31"/></linearGradient>
+ <g id="wing" stroke="url(#gold)" stroke-linejoin="round">
+  <path fill="url(#obsidian)" stroke-width="1.6" d="M47 108C20 101 5 88 3 68c7 7 13 9 19 11C9 66 5 55 8 36c4 10 12 18 17 22C14 45 13 31 16 17c5 17 20 27 25 40-10 22-7 40 6 51Z"/>
+  <path d="M18 26c5 16 11 23 18 35M10 44c4 12 12 21 24 27M6 74c6 8 17 14 29 15M17 93c6 3 14 6 20 5" opacity=".86" stroke-width="1.4"/>
+  <path d="M22 39c5 12 8 17 12 21m-17-4c5 7 10 12 16 15M14 79c7 5 13 8 18 9" opacity=".56" stroke-width=".8"/>
+ </g>
+</defs>
+<use href="#wing"/><use href="#wing" transform="translate(140 0) scale(-1 1)"/>
+<circle cx="70" cy="70" r="46.5" stroke="#190e17" stroke-width="7"/>
+<circle cx="70" cy="70" r="46" stroke="url(#gold)" stroke-width="5.5"/>
+<circle cx="70" cy="70" r="43.1" stroke="#ffe7a3" stroke-width=".8" opacity=".84"/>
+<circle cx="70" cy="70" r="48.7" stroke="#ffe4a0" stroke-width=".8" stroke-dasharray="1 3" opacity=".68"/>
+<path d="M47 23c7-4 15-2 23-10 8 8 16 6 23 10l-9 9-14-5-14 5z" fill="#2a1a24" stroke="url(#gold)" stroke-width="1.55"/>
+<path d="M60 20l-3-9 8 4 5-10 5 10 8-4-3 9z" fill="url(#gold)" stroke="#fff0b0" stroke-width=".75"/>
+<path d="m70 14 4 5-4 5-4-5zM31 61l4 6-4 6-4-6zm78 0 4 6-4 6-4-6z" fill="url(#ruby)" stroke="#f9cc8c" stroke-width="1"/>
+<path d="M41 103c9 9 13 10 20 11l9 19 9-19c7-1 11-2 20-11-1 12-11 20-20 21l-9 12-9-12c-9-1-19-9-20-21z" fill="url(#gold)" stroke="#4c2a25" stroke-width="1"/>
+<path d="M60 112l4-5 6 2 6-2 4 5-3 10-7 7-7-7z" fill="#302033" stroke="#ffe6a2" stroke-width="1.15"/>
+<path d="M65 114l-2-4 4 1 3 3 3-3 4-1-2 4 1 4-3 4-3 2-3-2-3-4z" fill="url(#gold)"/>
+<path d="M66 116l2 1m6-1-2 1m-4 3 2 1 2-1" stroke="#38221b" stroke-linecap="round"/>
+</svg>
