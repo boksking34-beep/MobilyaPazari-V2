@@ -25,15 +25,18 @@
   let schedule, clockOffset = 0, poll, inflight = false, keyed, player, ready = false;
   let loadingPlayer = false, playerFailed = false, iframeScript, apiTimeout, positionOnCue = 0;
   let loaded, loadedKey, failedIds = new Set();
-  let mayContinue = false, startedBefore = false, hasEnded = false, mountVisible = true;
+  let mayContinue = false, startedBefore = false, hasEnded = false;
   let waitingForProvider = false;
   const now = () => Date.now() + clockOffset;
   const key = () => schedule && schedule.startsAt + ':' + schedule.track.id;
   const visible = () => {
-    if (document.hidden || !mountVisible) return false;
+    if (document.hidden) return false;
     const rect = shell.getBoundingClientRect();
-    const area = Math.max(0, Math.min(innerWidth, rect.right) - Math.max(0, rect.left)) *
-      Math.max(0, Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top));
+    const viewport=window.visualViewport;
+    const left=viewport?.offsetLeft||0, top=viewport?.offsetTop||0;
+    const right=left+(viewport?.width||innerWidth), bottom=top+(viewport?.height||innerHeight);
+    const area = Math.max(0, Math.min(right, rect.right) - Math.max(left, rect.left)) *
+      Math.max(0, Math.min(bottom, rect.bottom) - Math.max(top, rect.top));
     return rect.width >= 200 && rect.height >= 200 && area > rect.width * rect.height * .5;
   };
   const setButton = () => {
@@ -254,19 +257,21 @@
   });
   window.addEventListener('pagehide', stopForVisibility);
   window.addEventListener('pageshow', refresh);
-  if (typeof IntersectionObserver === 'function') {
-    new IntersectionObserver(([entry]) => {
-      mountVisible = entry.isIntersecting && entry.intersectionRatio > .5;
-      if (!mountVisible) stopForVisibility();
-      setButton();
-    }, { threshold: [.5, .51] }).observe(shell);
-  } else {
-    const update = () => {
-      if (!visible()) stopForVisibility();
-      setButton();
-    };
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+  let recheck;
+  function viewportChanged(){
+    setButton();
+    clearTimeout(recheck);
+    if(!visible()){
+      // The keyboard can temporarily report pre-layout geometry during its animation.
+      // Real backgrounding is handled immediately by visibilitychange/pagehide above.
+      recheck=setTimeout(()=>{if(!visible())stopForVisibility();},160);
+    }
   }
+  if(typeof IntersectionObserver==='function')
+    new IntersectionObserver(viewportChanged,{threshold:[0,.5,.51,1]}).observe(shell);
+  window.addEventListener('resize',viewportChanged);
+  window.addEventListener('scroll',viewportChanged,{passive:true});
+  window.visualViewport?.addEventListener('resize',viewportChanged);
+  window.visualViewport?.addEventListener('scroll',viewportChanged,{passive:true});
   refresh();
 })();

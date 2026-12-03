@@ -95,7 +95,7 @@ body{min-height:0}
 .music-record i{width:9px}
 .music-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:5px;align-items:stretch;min-height:0}
 .music-stage{display:grid;gap:3px;padding:5px;min-width:0;border-radius:12px}
-.music-player-shell{min-width:200px;min-height:200px;height:clamp(200px,36dvh,410px);aspect-ratio:auto}
+.music-player-shell{min-width:202px;min-height:202px;height:clamp(202px,36dvh,410px);aspect-ratio:auto}
 .music-actions{gap:4px 8px;padding:0;flex-wrap:nowrap}
 .music-actions button{min-height:33px;padding:3px 9px;font-size:.72rem}
 .music-actions .music-help{flex:none;margin-left:auto;min-width:36px;background:#302142;border-color:#ad8ad54b;color:#f3d5ff;font-size:1rem}
@@ -135,16 +135,22 @@ body{min-height:0}
 .music-modal p{margin:4px 0;font-size:.85rem;color:var(--muted)}
 .music-modal a{text-decoration:underline;text-underline-offset:.18em;color:#f0ccff}
 .music-modal-close{position:absolute;right:8px;top:8px;width:34px;height:34px;border:1px solid #c694fd59;border-radius:50%;background:#322348;color:var(--ink);font-size:1.15rem;cursor:pointer}
-.music-person{text-align:center}
-.music-person h2{margin:7px 0 3px;overflow-wrap:anywhere}
-.music-person .music-listener-avatar{width:66px;height:66px;margin:auto;font-size:1.45rem}
-.music-person a{display:inline-block;padding:6px 9px}
+/* The inline profile only replaces the chat panel; it never covers the player. */
+.music-chat{position:relative;isolation:isolate}
+.music-person{position:absolute;inset:0;z-index:2;min-width:0;display:flex;align-items:center;gap:8px;
+  padding:6px 8px;overflow:auto;background:#231834;border:1px solid #c694fd71;border-radius:11px}
+.music-person h2{margin:0;overflow-wrap:anywhere}
+.music-person p{margin:2px 0 0;color:var(--muted);font-size:.7rem}
+.music-person-copy{flex:1;min-width:0}
+.music-person .music-listener-avatar{width:36px;height:36px;font-size:1rem}
+.music-person a{flex:none;padding:5px 4px;font-size:.72rem;color:#f0ccff;text-decoration:underline;text-underline-offset:.18em}
+.music-person-close{flex:none;width:30px;height:30px;border:1px solid #c694fd59;border-radius:50%;background:#322348;color:var(--ink);font-size:1rem;cursor:pointer}
 .music-person[data-staff="management"]{border-color:#ffce71;background:#36291a}
 .music-person[data-staff="moderator"]{border-color:#66ffc6;background:#1b2535}
 @media(min-width:730px), (orientation:landscape) and (min-width:515px){
   .music-layout{grid-template-columns:minmax(210px,1.5fr) minmax(230px,1fr);grid-template-rows:minmax(0,1fr);gap:8px}
   .music-stage{align-self:start}
-  .music-player-shell{height:min(58dvh,430px);min-height:200px}
+  .music-player-shell{height:min(58dvh,430px);min-height:202px}
   .music-chat-form button,.music-chat-form input{min-height:38px}
 }
 @media(max-height:510px){
@@ -152,9 +158,27 @@ body{min-height:0}
  .music-hero-copy>p:last-child{display:none}
  .music-actions button,.music-link{min-height:28px}
 }
-@media(max-width:730px){
- html.music-keyboard .music-stage{display:none}
- html.music-keyboard .music-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+/* Use compact chrome, not a hidden YouTube player, while typing. */
+html.music-keyboard .music-shell{grid-template-rows:minmax(0,1fr)}
+html.music-keyboard .music-shell main{grid-template-rows:minmax(0,1fr)}
+html.music-keyboard .music-top,html.music-keyboard .music-hero,
+html.music-keyboard .music-actions,html.music-keyboard .music-status,html.music-keyboard .music-program{display:none}
+html.music-keyboard .music-stage{padding:2px}
+html.music-keyboard .music-player-shell{height:202px;min-height:202px}
+html.music-keyboard-tight .music-layout,html.music-keyboard-tight .music-community{gap:3px}
+html.music-keyboard-tight .music-listeners{padding-block:0}
+html.music-keyboard-tight .music-chat header{display:none}
+html.music-keyboard-tight .music-chat{grid-template-rows:minmax(0,1fr) auto}
+@media(max-width:519px){
+  html.music-keyboard-tight .music-listeners{display:none}
+  html.music-keyboard-tight .music-community{grid-template-rows:minmax(0,1fr)}
+  html.music-keyboard-very-tight .music-shell{padding-bottom:0}
+  html.music-keyboard-very-tight .music-stage,html.music-keyboard-very-tight .music-chat{padding-block:0}
+}
+@media(min-width:520px){
+  html.music-keyboard .music-layout{grid-template-columns:minmax(208px,1.25fr) minmax(205px,1fr);grid-template-rows:minmax(0,1fr)}
+  html.music-keyboard .music-stage{align-self:start}
+  html.music-keyboard .music-player-shell{height:clamp(202px,calc(var(--music-viewport,100dvh) - 12px),410px)}
 }
 @media(max-width:729px) and (orientation:portrait){
  .music-top{height:31px}.music-back{min-height:31px}

@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#120f26">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Uyku Odası · PartyGo</title>
-<link rel="stylesheet" href="/music-room.css?v=3">
-<script src="/music-room-client.js?v=3" defer></script>
-<script src="/music-room-social-client.js?v=2" defer></script>
+<link rel="stylesheet" href="/music-room.css?v=4">
+<script src="/music-room-client.js?v=4" defer></script>
+<script src="/music-room-social-client.js?v=3" defer></script>
 </head>
 <body>
 <div class="music-shell">
@@ -63,6 +63,12 @@
             <input id="musicChatInput" type="text" aria-label="Oda mesajı" placeholder="Bir mesaj yaz…" maxlength="280" autocomplete="off" required disabled>
             <button id="musicChatSend" type="submit" disabled>Gönder</button>
           </form>
+          <section class="music-person" id="musicPerson" role="dialog" aria-labelledby="musicPersonName" hidden>
+            <div id="musicPersonAvatar"></div>
+            <div class="music-person-copy"><h2 id="musicPersonName"></h2><p id="musicPersonLabel"></p></div>
+            <a id="musicPersonProfile" target="_blank" rel="noopener" hidden>Profili aç</a>
+            <button id="musicPersonClose" class="music-person-close" type="button" aria-label="Kişi kartını kapat">×</button>
+          </section>
         </section>
       </div>
     </div>
@@ -74,12 +80,6 @@
   <h2 id="musicInfoTitle">Oynatma hakkında</h2>
   <p>Oynatıcı açıldığında YouTube’a bağlanılır. <a href="https://policies.google.com/privacy?hl=tr" target="_blank" rel="noopener">Google Gizlilik Politikası</a>. Bu odada mikrofon ve kamera açılmaz. Ekran kapanınca veya oynatıcı görünmez olunca video duraklar. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube koşulları</a>.</p>
 </dialog>
-<dialog class="music-modal music-person" id="musicPerson" aria-labelledby="musicPersonName">
-  <form method="dialog"><button class="music-modal-close" type="submit" aria-label="Kişi kartını kapat">×</button></form>
-  <div id="musicPersonAvatar"></div>
-  <h2 id="musicPersonName"></h2>
-  <p id="musicPersonLabel"></p>
-  <a id="musicPersonProfile" target="_blank" rel="noopener" hidden>Profili aç</a>
-</dialog>
+
 </body>
 </html>

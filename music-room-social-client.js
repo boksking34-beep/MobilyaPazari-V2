@@ -16,7 +16,14 @@
     return node;
   };
   const label = member => (typeof member.name === 'string' && member.name) || 'Üye';
-  const dialog = el('musicPerson'), profile = el('musicPersonProfile');
+  const dialog=el('musicPerson'), profile=el('musicPersonProfile'), cardClose=el('musicPersonClose');
+  let cardTrigger;
+  function closeCard(restoreFocus=false){
+    if(dialog.hidden)return;
+    dialog.hidden=true;
+    if(restoreFocus&&cardTrigger?.isConnected)cardTrigger.focus({preventScroll:true});
+    cardTrigger=null;
+  }
   function avatarFor(member, enlarged=false) {
     const name=label(member);
     const initial=Array.from(name.trim())[0] || '•';
@@ -35,7 +42,7 @@
     }
     return avatar;
   }
-  function openCard(member){
+  function openCard(member,trigger){
     text(el('musicPersonName'),label(member));
     const bot=member.kind==='system';
     const staff=member.staff==='management'?'Yönetim':member.staff==='moderator'?'ADMİN':'';
@@ -46,26 +53,39 @@
     profile.hidden=bot||!uuid.test(member.id);
     if (!profile.hidden) profile.href='/#profil/'+encodeURIComponent(member.id);
     else profile.removeAttribute('href');
-    if (!dialog.open) dialog.showModal();
+    cardTrigger=trigger;
+    dialog.hidden=false;
+    cardClose.focus({preventScroll:true});
   }
   el('musicInfoOpen').addEventListener('click',()=>el('musicInfo').showModal());
-  for(const modal of [dialog,el('musicInfo')])modal.addEventListener('click',event=>{
-    if(event.target!==modal)return;
-    const r=modal.getBoundingClientRect();
-    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)modal.close();
+  const info=el('musicInfo');
+  info.addEventListener('click',event=>{
+    if(event.target!==info)return;
+    const r=info.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)info.close();
   });
-  let widest=0,tallest=0;
+  cardClose.addEventListener('click',()=>closeCard(true));
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!dialog.hidden&&!info.open){event.preventDefault();closeCard(true);}
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!dialog.hidden&&!dialog.contains(event.target)&&!roster.contains(event.target))closeCard();
+  });
+  let lastWidth=0,fullHeight=0,keyboard=false;
   function fitViewport() {
     const viewport=window.visualViewport;
     const width=Math.round(viewport?.width||innerWidth);
     const height=Math.round(viewport?.height||innerHeight);
     if (viewport && Math.abs(viewport.scale-1)>.01)return;
-    if (Math.abs(widest-width)>35) {widest=width;tallest=height;}
+    if (Math.abs(lastWidth-width)>35){lastWidth=width;fullHeight=height;keyboard=false;}
     const focused=document.activeElement===input;
-    if (!focused || !tallest)tallest=height;
+    keyboard=(focused||keyboard)&&fullHeight-height>95;
+    if(!focused&&!keyboard)fullHeight=height;
     const root=document.documentElement;
     root.style.setProperty('--music-viewport',height+'px');
-    root.classList.toggle('music-keyboard',focused&&width<=730&&tallest-height>110);
+    root.classList.toggle('music-keyboard',keyboard);
+    root.classList.toggle('music-keyboard-tight',keyboard&&height<320);
+    root.classList.toggle('music-keyboard-very-tight',keyboard&&height<260);
   }
   window.visualViewport?.addEventListener('resize',fitViewport);
   window.addEventListener('resize',fitViewport);
@@ -78,7 +98,7 @@
     const signature = JSON.stringify(data.listeners);
     if (signature !== listenerSignature) {
       listenerSignature = signature;
-      if(dialog.open&&!data.listeners.some(member=>member.id===dialog.dataset.member))dialog.close();
+      if(!dialog.hidden&&!data.listeners.some(member=>member.id===dialog.dataset.member))closeCard();
       count.hidden = false;
       const systems = data.listeners.filter(member => member.kind === 'system').length;
       text(count, String(data.listeners.length - systems) + ' üye' + (systems ? ' + ' + systems + ' bot' : ''));
@@ -96,7 +116,9 @@
         button.dataset.staff=member.staff||'';
         button.setAttribute('aria-label',label(member)+(bot?' · Bot':'')+' · Kişi kartı');
         button.append(avatarFor(member));
-        button.addEventListener('click',()=>openCard(member));
+        button.setAttribute('aria-haspopup','dialog');
+        button.addEventListener('click',()=>openCard(member,button));
+        if(!dialog.hidden&&member.id===dialog.dataset.member)cardTrigger=button;
         if(member.id===focused)restoreFocus=button;
         if(bot)li.classList.add('is-system');
         if(member.id===data.self)li.classList.add('is-me');
