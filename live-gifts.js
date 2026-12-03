@@ -44,7 +44,7 @@ function paymentDetails() {
   return { iban, recipient, bank };
 }
 
-function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
+function createLiveGifts({ db, account, body, service = liveKitRoomService, roomRocket }) {
   let initialized;
   const sending = new Set();
   const cooldowns = new Map();
@@ -263,6 +263,11 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           ribbonFields.recipient=ribbonTargets[0].name;
           if(ribbonTargets[0].id)ribbonFields.recipientId=ribbonTargets[0].id;
         }
+        const rocketContext=voiceRoom&&charge>0&&roomRocket
+          ? await roomRocket.context(client,b.room,sender).catch(error=>{
+            if(!error.status)console.error('Room rocket context:',error.code||error.name);
+            return null;
+          }) : null;
         let event;
         const result = await spend(db, user, b.gift, async ({id,xp,cost},transaction,index)=>{
           const recipient=recipients[index];
@@ -281,6 +286,15 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           }
           else await transaction.query('INSERT INTO live_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,liveRecipientId]);
           if(index!==recipients.length-1)return;
+          if(rocketContext){
+            await transaction.query('SAVEPOINT room_rocket_gift');
+            try{await roomRocket.count(transaction,rocketContext,charge*recipients.length)}
+            catch(error){
+              await transaction.query('ROLLBACK TO SAVEPOINT room_rocket_gift');
+              console.error('Room rocket gift:',error.code||error.name);
+            }
+            await transaction.query('RELEASE SAVEPOINT room_rocket_gift');
+          }
           const progress=await readLevel(transaction,user.id,{admin});
           event={progress,id,xp:xp*recipients.length,type:'gift',gift:b.gift,...ribbonFields};
         },{quantity:recipients.length});

@@ -55,6 +55,17 @@ CREATE TABLE IF NOT EXISTS gift_ledger (
  topup_id uuid UNIQUE REFERENCES gift_topups(id),
  created_at timestamptz NOT NULL DEFAULT now()
 );
+DO $rocket_ledger$
+BEGIN
+  PERFORM pg_advisory_xact_lock(57379804);
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='gift_ledger'::regclass
+               AND conname='gift_ledger_reasons_v2_check') THEN
+    ALTER TABLE gift_ledger DROP CONSTRAINT IF EXISTS gift_ledger_reason_check;
+    ALTER TABLE gift_ledger ADD CONSTRAINT gift_ledger_reasons_v2_check
+      CHECK (reason IN ('topup','gift','admin_adjustment','admin_gift','room_rocket'));
+  END IF;
+END
+$rocket_ledger$;
 CREATE INDEX IF NOT EXISTS gift_ledger_member_history ON gift_ledger(user_id, created_at) WHERE reason = 'gift';
 CREATE TABLE IF NOT EXISTS gift_badges (
  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

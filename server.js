@@ -156,7 +156,10 @@ async function liveSignal(req,url,reply){const u=await account(req);if(u?.role!=
 const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { configureLiveRoom, listLiveBroadcasts, liveRoomOccupants, liveRoomPattern } = require('./live-room-lifecycle');
 const { createLiveGifts, paymentDetails } = require('./live-gifts');
-const liveGifts = createLiveGifts({db, account, body});
+const {createRoomRocket}=require('./room-rocket');
+const roomRocket=createRoomRocket({db,account,body,service:liveKitRoomService,origin:publicOrigin,
+  ensureSettings:()=>voiceRooms.ensureSettings(),initializeWallet:()=>liveGifts.initialize()});
+const liveGifts = createLiveGifts({db, account, body,roomRocket});
 const {createManagementCoins}=require('./management-coins');
 const managementCoins=createManagementCoins({db,initializeWallet:liveGifts.initialize});
 async function coinManagement(req,url,reply){
@@ -182,8 +185,15 @@ async function coinManagement(req,url,reply){
 }
 const {createCosmeticStore}=require('./cosmetic-store');
 const cosmeticStore=createCosmeticStore({db,account,body,initializeWallet:liveGifts.initialize,staffRoles:moderation.getRoles,
+  temporaryVoice:ids=>roomRocket.equipment(ids,'voice'),prepareTemporary:roomRocket.init,clearTemporaryVoice:roomRocket.clearVoice,
   origin:process.env.PARTYGO_ORIGIN||'https://mobilya-pazari-v2.onrender.com'});
 const cosmeticStatic=new Map([
+  ['/cantam',['member-bag.html','text/html; charset=utf-8']],
+  ['/member-bag.js',['member-bag.js','text/javascript; charset=utf-8']],
+  ['/member-bag.css',['member-bag.css','text/css; charset=utf-8']],
+  ['/room-rocket-client.js',['room-rocket-client.js','text/javascript; charset=utf-8']],
+  ['/room-rocket-cinema.js',['room-rocket-cinema.js','text/javascript; charset=utf-8']],
+  ['/room-rocket.css',['room-rocket.css','text/css; charset=utf-8']],
   ['/magaza',['cosmetic-shop.html','text/html; charset=utf-8']],
   ['/personel-paneli',['staff-panel.html','text/html; charset=utf-8']],
   ['/staff-panel.js',['staff-panel.js','text/javascript; charset=utf-8']],
@@ -198,7 +208,13 @@ const cosmeticStatic=new Map([
 const {roomEntryGrants}=require('./room-entry-grants');
 const {createRoomEntryAccess,entryAccessMetadata}=require('./room-entry-access');
 const entryGrants=roomEntryGrants(db);
-const entryAccess=createRoomEntryAccess({grants:entryGrants.getActive,paid:liveGifts.paidEntryAccess});
+const legacyEntryAccess=createRoomEntryAccess({grants:entryGrants.getActive,paid:liveGifts.paidEntryAccess});
+const {createMemberBag}=require('./member-bag-service');
+const memberBag=createMemberBag({db,account,body,rocket:roomRocket,grants:entryGrants.getActive,
+  paid:liveGifts.paidEntryAccess,roles:moderation.getRole,initializeWallet:liveGifts.initialize,
+  prepareShop:cosmeticStore.prepare,origin:publicOrigin});
+const entryAccess=(id,options)=>options?.admin||!id?legacyEntryAccess(id,options)
+  :memberBag.entryForUser(id).catch(()=>legacyEntryAccess(id,options));
 const giftCatalog = require('./gift-catalog');
 const liveGiftScripts = Object.fromEntries(['gift-catalog.js','gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','agency-ranking-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js','coin-topup-page.js','room-entry-effects.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
@@ -349,6 +365,12 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     console.error('PartyGo staff:',error.code||error.name);
     return reply(503,{error:'Yetki paneli şu anda kullanılamıyor.'});
   }
+}if(url.startsWith('/api/room-rocket/')||url==='/api/member-bag'){
+  try{return url==='/api/member-bag'?await memberBag.handle(req,reply):await roomRocket.handle(req,url,reply)}
+  catch(error){
+    console.error('PartyGo rocket/bag:',error.code||error.name);
+    return reply(503,{error:'Bu işlem şu anda kullanılamıyor.'});
+  }
 }if(url.startsWith('/api/cosmetics/')){
   try{return await cosmeticStore.handle(req,url,reply)}
   catch(error){
@@ -474,7 +496,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     res.setHeader('X-Robots-Tag','noindex');
     if((url==='/giris'&&user)||(url==='/hos-geldin'&&!user)){
       const next=new URL(req.url,'http://localhost').searchParams.get('next');
-      res.writeHead(303,{Location:user?(next==='/magaza'?'/magaza':'/'):'/giris'});
+      res.writeHead(303,{Location:user?(['/magaza','/cantam'].includes(next)?next:'/'):'/giris'});
       return res.end();
     }
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");

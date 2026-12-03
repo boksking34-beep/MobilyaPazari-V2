@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b20">
+  <meta name="robots" content="noindex">
+  <title>Çantam · PartyGo</title>
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/cosmetic-effects.css">
+  <link rel="stylesheet" href="/member-bag.css">
+  <script src="/member-bag.js" defer></script>
+</head>
+<body>
+  <header class="bag-bar">
+    <a id="bag-back" href="/" aria-label="PartyGo ana sayfa">‹ PartyGo</a>
+    <a class="bag-store-link" href="/magaza">Efekt Mağazası</a>
+  </header>
+  <main>
+    <section class="bag-hero" aria-labelledby="bag-title">
+      <div class="bag-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="64" height="64" fill="none">
+          <path d="M13 25a5 5 0 0 1 5-5h28a5 5 0 0 1 5 5l4 24a5 5 0 0 1-5 6H14a5 5 0 0 1-5-6l4-24Z" fill="#4a2c61" stroke="#eacbff" stroke-width="2"/>
+          <path d="M22 23v-5a10 10 0 1 1 20 0v5" stroke="#f5ddb0" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M33 30c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z" fill="#ffe3ae"/>
+        </svg>
+      </div>
+      <div>
+        <p class="bag-kicker">PARTYGO · KOLEKSİYON</p>
+        <h1 id="bag-title">Çantam</h1>
+        <p>Ödüllerin ve efektlerin burada. Kullanacaklarını seç, sürelerini takip et.</p>
+      </div>
+    </section>
+    <div id="bag-access" class="bag-access" hidden>
+      <button type="button" id="bag-retry" hidden>Tekrar dene</button>
+      <a href="/giris?next=%2Fcantam" id="bag-login" hidden>Giriş yap</a>
+    </div>
+    <nav id="bag-tabs" class="bag-tabs" aria-label="Çanta kategorileri" hidden>
+      <button type="button" data-category="all" aria-pressed="true">Tümü</button>
+      <button type="button" data-category="entry" aria-pressed="false">Giriş efektleri</button>
+      <button type="button" data-category="frame" aria-pressed="false">Çerçeveler</button>
+      <button type="button" data-category="voice" aria-pressed="false">Ses efektleri</button>
+      <button type="button" data-category="name" aria-pressed="false">İsim efektleri</button>
+    </nav>
+    <div class="bag-section" id="bag-section" hidden>
+      <h2 id="bag-section-title">Çantandaki efektler</h2>
+      <span id="bag-count"></span>
+    </div>
+    <p id="bag-status" class="bag-status" role="status" aria-atomic="true">Çantan yükleniyor…</p>
+    <section id="bag-items" class="bag-items" aria-labelledby="bag-section-title" hidden></section>
+    <p class="bag-balance-note">Jeton ödülleri doğrudan bakiyene eklenir.</p>
+  </main>
+  <dialog id="bag-preview" aria-labelledby="bag-preview-title">
+    <form method="dialog">
+      <div class="bag-preview-head"><h2 id="bag-preview-title">Giriş efekti</h2><button type="submit" aria-label="Ön izlemeyi kapat" autofocus>✕</button></div>
+      <video id="bag-video" controls playsinline preload="none" aria-label="Odaya giriş videosu"></video>
+      <p>Videoyu oynatmak çantandaki seçimi değiştirmez.</p>
+    </form>
+  </dialog>
+</body>
+</html>

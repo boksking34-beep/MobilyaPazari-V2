@@ -429,10 +429,13 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <script defer src="/member-presence-client.js"></script>
 <script defer src="/pull-refresh.js"></script>
 <script defer src="/voice-room.js?v=oda-gift-ribbon-v1"></script>
+<script defer src="/room-rocket-cinema.js?v=1"></script>
+<script defer src="/room-rocket-client.js?v=1"></script>
 <script defer src="/room-games-client.js"></script>
 <script defer src="/agency-ranking-client.js"></script>
 <link rel="stylesheet" href="/voice-seat-fit.css">
 <link rel="stylesheet" href="/voice-gift-scores.css">
+<link rel="stylesheet" href="/room-rocket.css?v=1">
 </head>
 <body><main><button type="button" data-room-inbox hidden>Oda davetleri</button>
 <a href="/">← PartyGo ana sayfa</a>
@@ -579,9 +582,14 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <div id="roomGameActions" class="actions"></div>
 </section>
 <div id="roomChatContent">
-<h3>Oda sohbeti</h3>
+<div class="pgRoomRocketLane"><div class="pgRoomRocketChat"><h3>Oda sohbeti</h3>
 <div id="roomNotices" data-active-class="in-room" role="status" hidden></div><ul id="chatLog" role="log" aria-label="Oda mesajları"></ul>
-<p id="giftNotice" role="status" hidden></p>
+<p id="giftNotice" role="status" hidden></p></div>
+<aside id="roomRocketWidget" aria-label="Oda Roketi" hidden>
+<button id="roomRocketOpen" type="button" aria-haspopup="dialog" aria-controls="roomRocketDialog">
+<span class="pgRoomRocketMark" aria-hidden="true"></span><span class="pgRoomRocketLabel">Oda Roketi</span><strong id="roomRocketPercent">%0</strong>
+<progress id="roomRocketProgress" aria-label="Oda Roketi ilerlemesi" max="100" value="0"></progress><span id="roomRocketStatus">1. patlamaya</span></button>
+</aside></div>
 <form id="chatForm">
 <input id="chatInput" type="text" placeholder="Mesaj yaz…" aria-label="Oda mesajı" maxlength="300" autocomplete="off" required>
 <button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button><button id="emojiButton" type="button" aria-label="Emoji gönder" aria-expanded="false" aria-controls="emojiTray">😊</button>
@@ -596,6 +604,19 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 </section>
 <div id="tracks" hidden></div>
 <div id="giftAnnouncement" class="pgGiftRibbon" role="status" aria-live="polite" hidden></div>
+<div id="roomRocketRibbon" class="pgRocketRibbon" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+<dialog id="roomRocketDialog" aria-labelledby="roomRocketTitle">
+<header><h2 id="roomRocketTitle">Oda Roketi</h2><form method="dialog"><button type="submit" aria-label="Roket bilgilerini kapat">✕</button></form></header>
+<p id="roomRocketPointText">Roket puanı yükleniyor…</p>
+<p class="pgRocketHelp">Sadece ücretli hediyeler puan kazandırır. Yönetim’in ücretsiz hediyeleri sayılmaz. Puanlar bu açık oda oturumu içindir.</p>
+<ol class="pgRocketStageList" aria-label="Roket ödülleri">
+<li><strong>1.000.000 puan</strong> · İlk 20 kişiye 500 jeton.</li>
+<li><strong>3.000.000 puan</strong> · İlk 3 kişiye 1 saatlik oda giriş efekti.</li>
+<li><strong>5.000.000 puan</strong> · Patlama anında odada bulunan herkese rastgele 1 saatlik ses halkası <a href="/cantam">Çantam’a</a> otomatik eklenir. Halkayı oradan takabilirsin.</li>
+</ol>
+<ol id="roomRocketClaims" aria-label="Bu odadaki patlamalar"></ol>
+<p id="roomRocketFeedback" role="status" tabindex="-1"></p>
+</dialog>
 <div id="voiceCosmeticArrivals" class="pg-cosmetic-arrivals" aria-live="polite" aria-relevant="additions"></div>
 <dialog id="leaveRoomDialog" aria-labelledby="leaveRoomTitle" aria-describedby="leaveRoomHelp">
 <div class="roomMenuHeader"><h2 id="leaveRoomTitle">Sesli oda</h2><form method="dialog"><button type="submit" aria-label="Çıkış seçeneklerini kapat"><svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form></div>

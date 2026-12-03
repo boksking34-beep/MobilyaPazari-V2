@@ -1,0 +1,84 @@
+/* The dock sits to the right of the chat log, never inside its composer. */
+.pgRoomRocketLane{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end;min-width:0}
+.pgRoomRocketChat{min-width:0}
+#roomRocketWidget[hidden],.pgRocketRibbon[hidden],body:has(#minimizedRoom:not([hidden])) .pgRocketRibbon{display:none!important}
+#roomRocketWidget{
+  --rocket-sheen:#f6bf9a;--rocket-ink:#ffead5;--rocket-edge:#d99c785c;--rocket-fill:#58374a44;
+  width:clamp(81px,22vw,105px);margin:0 0 2px;flex:none;min-width:0;
+}
+#roomRocketWidget[data-tier="2"],.pgRocketRibbon[data-tier="2"],.pgRocketClaim[data-tier="2"]{
+  --rocket-sheen:#b8e5ff;--rocket-ink:#e6f7ff;--rocket-edge:#8ad3ffa6;--rocket-fill:#36658ba3;
+}
+#roomRocketWidget[data-tier="3"],.pgRocketRibbon[data-tier="3"],.pgRocketClaim[data-tier="3"]{
+  --rocket-sheen:#ffda88;--rocket-ink:#fff4cd;--rocket-edge:#ffca65ad;--rocket-fill:#805425a7;
+}
+#roomRocketOpen{
+  display:grid;grid-template-columns:21px minmax(0,1fr);grid-template-rows:11px 11px 3px 9px;
+  align-items:center;gap:2px 3px;width:100%;min-height:45px;padding:3px 4px;box-sizing:border-box;
+  color:var(--rocket-ink);background:linear-gradient(155deg,var(--rocket-fill),#18152a58);
+  border:1px solid var(--rocket-edge);border-radius:10px;font:740 9px/1 system-ui,sans-serif;letter-spacing:0;
+}
+#roomRocketOpen:hover,#roomRocketOpen.hasClaim{border-color:var(--rocket-sheen);box-shadow:0 0 9px color-mix(in srgb,var(--rocket-sheen) 40%,transparent)}
+.pgRoomRocketMark{grid-column:1;grid-row:1/3;width:21px;height:21px;display:grid;place-items:center;color:var(--rocket-sheen)}
+.pgRoomRocketMark svg{width:21px;height:21px}
+.pgRoomRocketLabel{grid-column:2;grid-row:1;font-size:8px;font-weight:840;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roomRocketPercent{grid-column:2;grid-row:2;font-size:10px;font-variant-numeric:tabular-nums}
+#roomRocketProgress{grid-column:1/-1;grid-row:3;width:100%;height:3px;appearance:none;accent-color:var(--rocket-sheen);border:0;
+  border-radius:99px;background:#fff3;overflow:hidden}
+#roomRocketProgress::-webkit-progress-bar{background:#fff3}
+#roomRocketProgress::-webkit-progress-value{background:var(--rocket-sheen)}
+#roomRocketProgress::-moz-progress-bar{background:var(--rocket-sheen)}
+#roomRocketStatus{grid-column:1/-1;grid-row:4;font-size:8px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roomRocketDialog{
+  width:min(430px,calc(100% - 22px));max-width:none;max-height:calc(100dvh - 36px - env(safe-area-inset-bottom));
+  padding:11px 13px;color:#f8f1ff;overflow:auto;overscroll-behavior:contain;border:1px solid #b9cef060;border-radius:20px;
+  background:linear-gradient(155deg,#252439f4,#141b2cf8 70%);box-shadow:0 18px 45px #01040bb5;
+}
+#roomRocketDialog::backdrop{background:#060815a3}
+#roomRocketDialog header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#roomRocketDialog header h2{font-size:17px}
+#roomRocketDialog header button{min-width:41px;min-height:41px;padding:4px}
+#roomRocketDialog :is(p,li){margin:.4em 0;font-size:12px}
+#roomRocketPointText{font-weight:800;color:#fbe0b6}
+.pgRocketHelp{color:#d6dcef}
+.pgRocketStageList{list-style:none;padding:0;display:grid;gap:2px}
+.pgRocketStageList li,.pgRocketClaim,.pgRocketClaimEmpty{margin:0;padding:6px 7px;border-radius:8px;border:1px solid #d4dfff24;background:#848bc71a}
+.pgRocketStageList strong{color:#f7d89c}
+.pgRocketClaim{--rocket-sheen:#f3bd9f;--rocket-ink:#ffe9d7;--rocket-edge:#d58f6f85;--rocket-fill:#66403d70;display:grid;gap:3px;
+  border-color:var(--rocket-edge);background:var(--rocket-fill);color:var(--rocket-ink)}
+.pgRocketClaim strong{color:var(--rocket-sheen)}
+.pgRocketClaim button{justify-self:start;min-height:40px;background:#18253c;color:#fff;border-color:var(--rocket-edge);padding:5px 10px}
+.pgRocketClaimEmpty{color:#dadef1}
+#roomRocketFeedback{color:#fff0c4;outline:none}
+#roomRocketFeedback:empty{display:none}
+
+.pgRocketRibbon{
+  --rocket-sheen:#f3bb96;--rocket-ink:#ffeade;--rocket-edge:#de9f856d;--rocket-fill:#594141a6;
+  position:fixed;z-index:10008;top:max(64px,calc(env(safe-area-inset-top) + 56px));left:50%;
+  transform:translateX(-50%);width:min(435px,calc(100vw - 20px));box-sizing:border-box;pointer-events:none;
+}
+body:has(#giftAnnouncement:not([hidden])) .pgRocketRibbon{top:max(130px,calc(env(safe-area-inset-top) + 120px))}
+.pgRocketRibbonLink{
+  display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:52px;padding:3px 7px;
+  border:1px solid var(--rocket-edge);border-radius:14px;box-sizing:border-box;pointer-events:auto;text-decoration:none;
+  background:linear-gradient(108deg,#2e2239f2,var(--rocket-fill) 54%,#15253cf3),#192338b7;
+  box-shadow:0 6px 22px #0008;color:var(--rocket-ink);font:720 12px/1.16 system-ui,sans-serif;
+  animation:pgRocketRibbonIn .25s ease-out both;
+}
+@supports(backdrop-filter:blur(1px)){
+  .pgRocketRibbonLink{background:linear-gradient(108deg,#2e2239d1,var(--rocket-fill) 54%,#15253cdb);backdrop-filter:blur(11px)}
+}
+.pgRocketRibbonLink:focus-visible{outline:2px solid var(--rocket-sheen);outline-offset:2px}
+.pgRocketRibbonArt{width:41px;height:41px;border-radius:12px;display:grid;place-items:center;color:var(--rocket-sheen);
+  background:radial-gradient(ellipse,var(--rocket-fill),#26233b4f);border:1px solid var(--rocket-edge)}
+.pgRocketRibbonArt svg{width:34px;height:34px;filter:drop-shadow(0 0 5px var(--rocket-edge))}
+.pgRocketRibbonCopy{display:grid;min-width:0;gap:4px}
+.pgRocketRibbonCopy :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgRocketRibbonCopy strong{color:var(--rocket-ink);font-size:12px;font-weight:860}
+.pgRocketRibbonCopy small{color:#f1e7ff;font-weight:650;font-size:10px}
+.pgRocketRibbonAction{border:1px solid var(--rocket-edge);border-radius:9px;padding:6px 5px;white-space:nowrap;font-size:9px}
+@keyframes pgRocketRibbonIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.pgRocketRibbonLink{animation:none}}
+@media(forced-colors:active){
+  #roomRocketOpen,.pgRocketRibbonLink,#roomRocketDialog,.pgRocketClaim{background:Canvas;color:CanvasText;border-color:ButtonText}
+}

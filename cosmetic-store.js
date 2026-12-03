@@ -47,7 +47,7 @@ const schema = `
   );
 `;
 
-function createCosmeticStore({db, account, body, initializeWallet, origin, staffRoles = async()=>({})}) {
+function createCosmeticStore({db, account, body, initializeWallet, origin, staffRoles = async()=>({}), temporaryVoice=async()=>({}), prepareTemporary=async()=>{}, clearTemporaryVoice=async()=>{}}) {
   let ready;
   function prepare(){
     return ready ||= db.query(schema).catch(error=>{ready=null;throw error;});
@@ -89,12 +89,12 @@ function createCosmeticStore({db, account, body, initializeWallet, origin, staff
   async function active(ids){
     if(!ids.length) return {};
     await prepare();
-    const roles=await staffRoles(ids);
+    const [roles,temporary]=await Promise.all([staffRoles(ids),temporaryVoice(ids).catch(()=>({}))]);
     const {rows}=await db.query(`
       SELECT u.id AS user_id,u.role,e.category,e.item_id FROM users u
       LEFT JOIN cosmetic_equipment e ON e.user_id=u.id
-      WHERE NOT u.blocked AND u.id=ANY($1::uuid[]) AND (e.item_id IS NOT NULL OR u.role='admin' OR u.id=ANY($2::uuid[]))
-    `,[ids,Object.keys(roles)]);
+      WHERE NOT u.blocked AND u.id=ANY($1::uuid[]) AND (e.item_id IS NOT NULL OR u.role='admin' OR u.id=ANY($2::uuid[]) OR u.id=ANY($3::uuid[]))
+    `,[ids,Object.keys(roles),Object.keys(temporary)]);
     const result={};
     for(const row of rows){
       const item = itemById.get(row.item_id);
@@ -102,8 +102,10 @@ function createCosmeticStore({db, account, body, initializeWallet, origin, staff
         const reserved=row.role==='admin'?managementAppearance:moderatorAppearance;
         const equipped = result[row.user_id] ||= {...empty(),...reserved};
         if (item?.category==='name' && row.category==='name') equipped.name=row.item_id;
-      } else if (item && item.category===row.category) {
-        (result[row.user_id] ||= empty())[row.category]=row.item_id;
+      } else {
+        if (item && item.category===row.category) (result[row.user_id] ||= empty())[row.category]=row.item_id;
+        const voice=temporary[row.user_id];
+        if(voice?.expiresAt&&itemById.get(voice.id)?.category==='voice') (result[row.user_id] ||= empty()).voice=voice.id;
       }
     }
     return result;
@@ -144,9 +146,11 @@ function createCosmeticStore({db, account, body, initializeWallet, origin, staff
     });
   }
 
-  function equip(id,category,item){
+  async function equip(id,category,item){
+    if(category==='voice')await prepareTemporary();
     return tx(async c=>{
       await lockMember(c,id);
+      if(category==='voice')await clearTemporaryVoice(c,id);
       if(item){
         const {rowCount}=await c.query(`
           INSERT INTO cosmetic_equipment(user_id,category,item_id)
@@ -198,6 +202,6 @@ function createCosmeticStore({db, account, body, initializeWallet, origin, staff
     }
   }
 
-  return {handle};
+  return {handle,prepare};
 }
-module.exports={createCosmeticStore};
+module.exports={createCosmeticStore,cosmeticItems:items,managementAppearance,moderatorAppearance};
