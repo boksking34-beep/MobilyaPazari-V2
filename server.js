@@ -201,6 +201,7 @@ const cosmeticStatic=new Map([
   ['/cosmetic-shop.js',['cosmetic-shop.js','text/javascript; charset=utf-8']],
   ['/cosmetic-shop.css',['cosmetic-shop.css','text/css; charset=utf-8']],
   ['/voice-seat-fit.css',['voice-seat-fit.css','text/css; charset=utf-8']],
+  ['/voice-custom-background-client.js',['voice-custom-background-client.js','text/javascript; charset=utf-8']],
   ['/voice-reaction-video.css',['voice-reaction-video.css','text/css; charset=utf-8']],
   ['/voice-reaction-catalog.js',['voice-reaction-catalog.js','text/javascript; charset=utf-8']],
   ['/voice-gift-scores.css',['voice-gift-scores.css','text/css; charset=utf-8']],
@@ -274,7 +275,11 @@ const rolesFor=async id=>{
 };
 const {createRoomEvents}=require('./room-events');
 const roomEvents=createRoomEvents(db,'https://mobilya-pazari-v2.onrender.com');
-const voiceRooms=createVoiceRooms({account,body,db,roomEvents,moderation,onAccountBanned,sessionHash:req=>{
+const {createVoiceRoomBackgrounds}=require('./voice-room-backgrounds');
+const personalRoomBackgrounds=createVoiceRoomBackgrounds({db,account,body,service:liveKitRoomService,origin:publicOrigin,
+  ensureSettings:()=>voiceRooms.ensureSettings()});
+const voiceRooms=createVoiceRooms({account,body,db,roomEvents,moderation,onAccountBanned,
+  customBackgroundVersion:ownerId=>personalRoomBackgrounds.version(ownerId),sessionHash:req=>{
   const match=(req.headers.cookie||'').match(/(?:^|;\s*)mp_session=([a-f0-9]{64})(?:;|$)/);
   return match && hash(match[1]);
 },service:liveKitRoomService,level:liveGifts.level,voiceSessionScores:liveGifts.voiceSessionScores,entryAccess,vipFor:memberSocial.vipFor,displayName:broadcasterDisplayName,rolesFor});
@@ -416,7 +421,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   }
 }if(req.method==='GET'&&url==='/sesli-odalar'){
   res.setHeader('Permissions-Policy','camera=(), microphone=(self), autoplay=(self "https://www.youtube.com"), geolocation=()');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.youtube.com https://s.ytimg.com; frame-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.youtube.com https://s.ytimg.com; frame-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; img-src 'self' data: blob:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   return res.end(voiceRoomPage);
 }if((req.method==='GET'||req.method==='HEAD')&&giftArtFiles.has(url)){
@@ -448,6 +453,17 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
 }if(req.method==='GET'&&url==='/voice-room.js'){
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});
   return res.end(voiceRoomScript);
+}if(url==='/voice/background'||url==='/voice/background/image'){
+  try{return await personalRoomBackgrounds.handle(req,url,reply,photo=>{
+    res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':photo.length,'Cache-Control':'private, no-store',
+      'Content-Security-Policy':"default-src 'none'; sandbox",
+      'Cross-Origin-Resource-Policy':'same-origin'});
+    return res.end(req.method==='HEAD'?undefined:photo);
+  });}
+  catch(error){
+    console.error('Oda arka planı:',error.code||error.name);
+    return reply(503,{error:'Oda arka planı işlemi şu anda tamamlanamadı.'});
+  }
 }if(url==='/voice/rooms'||url==='/voice/control'||url==='/voice/art'){
   try{return await voiceRooms.handle(req,url,reply,photo=>{
     res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=300'});
