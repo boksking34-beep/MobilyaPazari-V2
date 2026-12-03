@@ -313,6 +313,9 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 #rooms{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px auto 0;padding:0;max-width:560px}
 #rooms li{min-width:0}
 #rooms .directoryEmpty{grid-column:1/-1}
+#rooms .sleepRoomLink{text-decoration:none;color:#faf2ff}
+#partygoSleepRoom .directoryRoomCount{color:#efe6ff;background:#211644c9;border-color:#dbc4ff69;font-size:11px}
+#partygoSleepRoom .directorySupportLabel{color:#eee0ff;border-color:#c9aaf079;background:#201740ce}
 #rooms .directoryRoomLink{display:block;width:100%;min-width:0;padding:0;text-align:left;background:none;border:0;border-radius:12px;box-shadow:none;color:inherit}
 #rooms .directoryRoomLink:focus-visible{outline:2px solid #f2cd85;outline-offset:3px}
 .directoryRoomCover{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#221731;box-shadow:inset 0 0 0 1px var(--border)}
@@ -472,12 +475,12 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 #seats .voiceIdentity:has(>.pg-admin-badge)>.voiceLevel{grid-row:2;grid-column:1/-1;justify-self:center}
 #seats .pg-staff-admin-avatar>.seat-mic{z-index:3}
 #chatLog .pg-admin-badge{vertical-align:middle}
-</style><link rel="stylesheet" href="/level-tiers.css"><link rel="stylesheet" href="/cosmetic-effects.css"><link rel="stylesheet" href="/gift-ribbon.css">
+</style><link rel="stylesheet" href="/room-effect-settings.css?v=1"><link rel="stylesheet" href="/level-tiers.css"><link rel="stylesheet" href="/cosmetic-effects.css"><link rel="stylesheet" href="/gift-ribbon.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-catalog.js"></script>
 <script defer src="/live-gift-announcements.js?v=gift-ribbon-v1"></script>
 <script defer src="/gift-profile-client.js?v=kosmetik-1"></script>
-<script defer src="/room-entry-effects.js?v=room-audio-v2"></script>
+<script defer src="/room-entry-effects.js?v=local-entry-effects-v3"></script>
 <script defer src="/gift-effects.js"></script>
 <script defer src="/gift-topup-client.js"></script>
 <script defer src="/role-badges-client.js"></script>
@@ -485,7 +488,7 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <script defer src="/pull-refresh.js"></script>
 <script defer src="/voice-reaction-catalog.js"></script>
 <script defer src="/voice-custom-background-client.js"></script>
-<script defer src="/voice-room.js?v=room-heading-v1"></script>
+<link rel="stylesheet" href="/room-person-actions.css"><script defer src="/room-person-actions.js"></script><script defer src="/voice-room.js?v=person-actions-v1"></script>
 <script defer src="/room-rocket-cinema.js?v=1"></script>
 <script defer src="/room-rocket-client.js?v=1"></script>
 <script defer src="/room-games-client.js"></script>
@@ -606,7 +609,7 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 </form></div><div id="roomWatchDetails" class="roomMenuDetail" data-panel-title="Birlikte izle" hidden><a id="roomYoutubeLink" href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube’u aç</a>
 <p>Videoyu seç ve YouTube’da <strong>Paylaş → PartyGo</strong> seçeneğine dokun.</p>
 <button id="roomYoutubeStop" type="button" disabled>Videoyu durdur</button>
-</div><div id="listenerMenu" class="roomMenuDetail" data-panel-title="Dinleyiciler" hidden><p id="listenerCount" class="roomPanelCount">Dinleyiciler</p><ul id="listeners"></ul></div><div id="roomSoundDetails" class="roomMenuDetail" data-panel-title="Giriş sesi" hidden><button type="button" data-entry-sound aria-pressed="false">🔇 Giriş sesi</button> <a href="/giris-efekti-kaynaklari" target="_blank" rel="noopener">Giriş videolarının kaynakları</a></div></dialog>
+</div><div id="listenerMenu" class="roomMenuDetail" data-panel-title="Dinleyiciler" hidden><p id="listenerCount" class="roomPanelCount">Dinleyiciler</p><ul id="listeners"></ul></div><div id="roomSoundDetails" class="roomMenuDetail" data-panel-title="Giriş sesi" hidden><button type="button" data-entry-sound aria-pressed="false" aria-label="Giriş sesi">🔇 Giriş sesi</button> <a href="/giris-efekti-kaynaklari" target="_blank" rel="noopener">Giriş videolarının kaynakları</a></div></dialog>
 <div class="actions controls roomQuickControls" aria-label="Oda kontrolleri">
 <button id="adminClose" class="roomIcon exitIcon" type="button" aria-label="Yönetim · Odayı kapat" title="Yönetim · Odayı kapat" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 <button id="mic" class="roomIcon" type="button" aria-label="Mikrofonu aç" aria-pressed="false" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 18.5V22m-3 0h6"/><path class="iconSlash" d="M3 3l18 18"/></svg></button>
@@ -667,7 +670,7 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 </aside></div>
 <form id="chatForm">
 <input id="chatInput" type="text" placeholder="Mesaj yaz…" aria-label="Oda mesajı" maxlength="300" autocomplete="off" required>
-<button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button><button id="emojiButton" type="button" aria-label="Tepkiler" aria-expanded="false" aria-controls="emojiTray">😊</button>
+<button type="submit">Gönder</button><button id="giftButton" class="pgRoomIconButton" type="button" aria-label="Hediye gönder" title="Hediye gönder"><span aria-hidden="true">🎁</span></button><button type="button" class="pgRoomIconButton" data-entry-settings aria-label="Efekt ayarları" title="Efekt ayarları" aria-haspopup="dialog" aria-controls="pgEntrySettings" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button><button id="emojiButton" type="button" aria-label="Tepkiler" aria-expanded="false" aria-controls="emojiTray">😊</button>
 </form>
 <div id="emojiTray" hidden aria-label="Oda tepkileri" data-mode="emoji">
 <div id="voiceReactionTabs" role="tablist" aria-label="Tepki türü">
@@ -723,11 +726,12 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <header><strong id="personCardTitle">Üye kartı</strong><div id="personCardTools"><button id="personGift" type="button" hidden>🎁 Hediye gönder</button><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></div></header>
 <a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
 <div id="personCurrentRoom"></div>
-<div class="actions personActions"><button id="personFriend" type="button" hidden>Arkadaş ekle</button><button id="personMessage" type="button">Mesaj gönder</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Kalıcı hesap yasağı</button><button id="personDelegate" type="button" hidden>Oda yetkisi ver</button><button id="personKick" type="button" hidden>Odadan çıkar</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<div class="pg-person-shortcuts" id="personShortcuts" role="group" aria-label="Üye kısayolları" hidden><button id="personMention" data-person-action="mention" type="button" aria-label="Odada etiketle" title="Odada etiketle" disabled>@</button><button id="personFriend" data-person-action="friend" type="button" aria-label="Arkadaş ekle" title="Arkadaş ekle" disabled></button><a id="personMessage" data-person-action="message" target="_blank" rel="noopener" aria-label="Mesaj gönder" title="Mesaj gönder" aria-disabled="true"></a></div>
+<div class="actions personActions"><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Kalıcı hesap yasağı</button><button id="personDelegate" type="button" hidden>Oda yetkisi ver</button><button id="personKick" type="button" hidden>Odadan çıkar</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
 <fieldset id="personRoomBan" class="staffRoomBan" hidden><legend>Geçici hesap yasağı</legend><div class="actions"><button type="button" data-hours="2">2 saat uzaklaştır</button><button type="button" data-hours="24">24 saat uzaklaştır</button></div></fieldset>
-<form id="personMessageForm" hidden><input id="personMessageText" placeholder="Özel mesaj yaz…" aria-label="Özel mesaj" maxlength="2000" required><button type="submit">Gönder</button></form>
 <p id="personFeedback" role="status"></p>
 </dialog>
+<dialog id="pgEntrySettings" aria-labelledby="pgEntrySettingsTitle" aria-describedby="pgEntrySettingsHint"><div class="pgEntrySettingsHeading"><h2 id="pgEntrySettingsTitle">Efekt ayarları</h2><button type="button" data-entry-settings-close aria-label="Efekt ayarlarını kapat">✕</button></div><p id="pgEntrySettingsHint">Bu ayarlar yalnızca bu cihazda geçerli. Hediyeler ve Oda Roketi etkilenmez.</p><div class="pgEntrySettingsControls"><button type="button" data-entry-visual aria-pressed="true" aria-label="Giriş efektleri">Giriş efektleri: Açık</button><button type="button" data-entry-sound aria-pressed="false" aria-label="Giriş sesi">🔇 Giriş sesi</button></div></dialog>
 <dialog id="giftDialog">
 <header><h2>Hediye gönder</h2><form method="dialog"><button aria-label="Hediye menüsünü kapat">✕</button></form></header>
 <div class="actions"><strong>Alıcılar</strong><button id="giftPickAll" type="button">Tüm mikrofonlara gönder</button><button id="giftChangeRecipient" type="button" hidden>Alıcı değiştir</button></div>

@@ -1,0 +1,37 @@
+#chatForm #giftButton.pgRoomIconButton,
+#chatForm .pgRoomIconButton[data-entry-settings],
+#social #openGifts.pgRoomIconButton,
+#social .pgRoomIconButton[data-entry-settings]{
+  display:inline-grid;place-items:center;min-width:40px;min-height:40px;flex:0 0 40px;
+  width:40px;height:40px;padding:0;border:1px solid #cfb8ff36;border-radius:12px;
+  background:#c7adff13;color:#fff;font:700 18px/1 system-ui;vertical-align:middle;
+}
+#chatForm #giftButton.pgRoomIconButton:hover,#social #openGifts.pgRoomIconButton:hover,
+#chatForm .pgRoomIconButton[data-entry-settings]:hover,#social .pgRoomIconButton[data-entry-settings]:hover{
+  background:#c7adff2b;border-color:#e7d6ff66;
+}
+.pgRoomIconButton[data-entry-settings] svg{width:19px;height:19px;stroke:currentColor}
+.pgRoomIconButton[data-entry-settings][data-entry-off="true"] svg{color:#d2bce6}
+.pgRoomIconButton:focus-visible,#pgEntrySettings button:focus-visible{outline:2px solid #efc3ff;outline-offset:2px}
+#pgEntrySettings{
+  position:fixed;inset:auto 0 max(14px,env(safe-area-inset-bottom));margin:0 auto;padding:15px;
+  width:min(370px,calc(100% - 26px));max-height:calc(100dvh - 24px);overflow:auto;
+  color:#fff;background:#211633ed;border:1px solid #d5b5ff51;border-radius:20px;
+  box-shadow:0 16px 54px #06030dbb;font:14px/1.4 system-ui;
+}
+#pgEntrySettings::backdrop{background:#0905118c}
+#pgEntrySettings .pgEntrySettingsHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#pgEntrySettings h2{margin:0;font:800 16px/1.25 system-ui;color:#fff}
+#pgEntrySettings p{margin:5px 0 10px;color:#e4d5ef;font-size:13px}
+#pgEntrySettings button{
+  background:#d8b8ff1c;color:#fff;border:1px solid #d8b8ff43;border-radius:11px;
+  font:700 13px/1.25 system-ui;cursor:pointer;min-height:40px;margin:0;padding:8px 12px;
+}
+#pgEntrySettings button[data-entry-settings-close]{min-width:40px;padding:0}
+#pgEntrySettings .pgEntrySettingsControls{display:grid;grid-template-columns:1fr;gap:7px;text-align:left}
+#pgEntrySettings .pgEntrySettingsControls button[aria-pressed="true"]{background:#bb83fb39;border-color:#d8b8ff78}
+@media(max-width:370px){
+  #chatForm #giftButton.pgRoomIconButton,#chatForm .pgRoomIconButton[data-entry-settings],#social #openGifts.pgRoomIconButton,#social .pgRoomIconButton[data-entry-settings]{
+    width:36px;min-width:36px;flex-basis:36px;
+  }
+}

@@ -42,17 +42,19 @@
   let current=null,timer=null;
   let queue=[];
   const recent=new Map();
-  let effectsSoundOn=true,roomSoundOn=false,audioCtx=null;
+  let entranceEnabled=true,effectsSoundOn=true,roomSoundOn=false,audioCtx=null;
+  const visualKey='partygo.roomEntranceEffects';
+  const isEnabled=()=>entranceEnabled;
   const sounds=new Map();
   const soundButtons=()=>document.querySelectorAll('[data-entry-sound]');
   // Previous versions only wrote 'off' when the listener explicitly chose it.
-  try{effectsSoundOn=localStorage.getItem('partygo.entrySound')!=='off';}catch{}
-  const soundAllowed=()=>effectsSoundOn&&roomSoundOn;
+  try{effectsSoundOn=localStorage.getItem('partygo.entrySound')!=='off';entranceEnabled=localStorage.getItem(visualKey)!=='off';}catch{}
+  const soundAllowed=()=>entranceEnabled&&effectsSoundOn&&roomSoundOn;
   function paintSound(){
     for(const button of soundButtons()){
       button.setAttribute('aria-pressed',String(effectsSoundOn));
       button.textContent=(soundAllowed()?'🔊':'🔇')+' Giriş sesi';
-      button.title=effectsSoundOn?(roomSoundOn?'Giriş sesini kapat':'Oda sesi açılınca giriş sesi çalar'):'Giriş sesini aç';
+      button.title=!entranceEnabled?'Giriş efektleri kapalı':effectsSoundOn?(roomSoundOn?'Giriş sesini kapat':'Oda sesi açılınca giriş sesi çalar'):'Giriş sesini aç';
     }
   }
   function syncPlayingSound(){
@@ -61,7 +63,7 @@
   }
   function primeAudio(){
     const Audio=window.AudioContext||window.webkitAudioContext;
-    if(!Audio||!effectsSoundOn||navigator.userActivation?.hasBeenActive===false)return;
+    if(!Audio||!entranceEnabled||!effectsSoundOn||navigator.userActivation?.hasBeenActive===false)return;
     try{
       if(!audioCtx){
         audioCtx=new Audio();
@@ -113,6 +115,73 @@
       source.onended=()=>{if(current?.sound===source)current.sound=null;source.disconnect();};
     }catch{}
   }
+  function clearOtherEntrances(){
+    const legacyVoice=document.getElementById('adminEntry');
+    if(legacyVoice)legacyVoice.hidden=true;
+    document.getElementById('giftLevelEntry')?.remove();
+    for(const id of ['voiceCosmeticArrivals','liveCosmeticArrivals']){
+      const node=document.getElementById(id);
+      if(node)window.partygoCosmetics?.clearArrivals(node);
+    }
+  }
+  function paintVisual(){
+    for(const button of document.querySelectorAll('[data-entry-visual]')){
+      button.setAttribute('aria-pressed',String(entranceEnabled));
+      button.textContent='Giriş efektleri: '+(entranceEnabled?'Açık':'Kapalı');
+    }
+    for(const button of document.querySelectorAll('[data-entry-settings]')){
+      button.dataset.entryOff=String(!entranceEnabled);
+      button.title=entranceEnabled?'Efekt ayarları':'Efekt ayarları · Giriş efektleri kapalı';
+    }
+  }
+  function setEntranceEnabled(enabled){
+    entranceEnabled=Boolean(enabled);
+    if(!entranceEnabled){clear();clearOtherEntrances();}
+    paintVisual();
+    paintSound();
+  }
+  function bindVisual(){
+    const modal=document.getElementById('pgEntrySettings');
+    if(!modal)return;
+    paintVisual();
+    let opener=null;
+    for(const button of document.querySelectorAll('[data-entry-settings]')){
+      if(typeof modal.showModal!=='function'){
+        button.removeAttribute('aria-haspopup');
+        button.removeAttribute('aria-controls');
+        button.removeAttribute('aria-expanded');
+        button.addEventListener('click',toggleVisual);
+        continue;
+      }
+      button.addEventListener('click',()=>{
+        if(modal.open)return;
+        modal.showModal();
+        opener=button;
+        button.setAttribute('aria-expanded','true');
+      });
+    }
+    modal.querySelector('[data-entry-settings-close]')?.addEventListener('click',()=>modal.close());
+    modal.addEventListener('close',()=>{
+      if(!opener)return;
+      opener.setAttribute('aria-expanded','false');
+      if(opener.isConnected)opener.focus();
+      opener=null;
+    });
+    modal.querySelector('[data-entry-visual]')?.addEventListener('click',toggleVisual);
+  }
+  function toggleVisual(){
+    setEntranceEnabled(!entranceEnabled);
+    try{localStorage.setItem(visualKey,entranceEnabled?'on':'off');}catch{}
+    if(soundAllowed())primeAudio();
+  }
+  window.addEventListener('storage',event=>{
+    if(event.key===visualKey||event.key===null){
+      try{setEntranceEnabled(localStorage.getItem(visualKey)!=='off');}catch{}
+    }
+    if(event.key==='partygo.entrySound'||event.key===null){
+      try{effectsSoundOn=localStorage.getItem('partygo.entrySound')!=='off';setRoomAudio(roomSoundOn);}catch{}
+    }
+  });
   function bindSound(){
     paintSound();
     for(const button of soundButtons())button.addEventListener('click',()=>{
@@ -122,8 +191,9 @@
       if(soundAllowed())primeAudio();
     });
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindSound,{once:true});
-  else bindSound();
+  const bindSettings=()=>{bindSound();bindVisual();};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindSettings,{once:true});
+  else bindSettings();
   // A shared room link can connect without a tap. Resume from the current video
   // position on the first real gesture (a click also covers keyboard activation).
   function unlockOnGesture(event){
@@ -150,7 +220,7 @@
   function next(){
     dismiss();
     while(queue.length && Date.now()-queue[0].at>11000)queue.shift();
-    if(document.hidden)return;
+    if(document.hidden||!entranceEnabled)return;
     let event;
     while((event=queue.shift())&&event.validUntil<=Date.now()){}
     if(!event)return;
@@ -237,6 +307,7 @@
     card.animate?.([{opacity:0},{opacity:1}],280);
   }
   function show(participant){
+    if(!entranceEnabled)return true; // consume only room-entry visuals, not gifts or rocket
     if(!participant||document.hidden)return false;
     let metadata;
     try{metadata=JSON.parse(participant.metadata||'{}');}catch{return false;}
@@ -268,5 +339,5 @@
     return true;
   }
   function clear(){queue=[];recent.clear();dismiss();}
-  window.partygoEntryFx={show,clear,setRoomAudio,primeAudio};
+  window.partygoEntryFx={show,clear,setRoomAudio,primeAudio,isEnabled};
 })();

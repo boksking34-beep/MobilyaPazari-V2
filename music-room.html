@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120f26">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Uyku Odası · PartyGo</title>
+<link rel="stylesheet" href="/music-room.css?v=1">
+<script src="/music-room-client.js?v=1" defer></script>
+</head>
+<body>
+<div class="music-shell">
+  <nav class="music-top" aria-label="Gezinme">
+    <a class="music-back" href="/sesli-odalar"><span aria-hidden="true">‹</span> Odalar</a>
+    <a href="/" class="music-brand">Party<span>Go</span></a>
+  </nav>
+  <main>
+    <header class="music-hero">
+      <div class="music-hero-copy">
+        <p class="music-eyebrow"><span></span> PARTYGO STÜDYO</p>
+        <h1>Uyku Odası</h1>
+        <p>7/24 açık · Sakin Türkçe klipler</p>
+      </div>
+      <div class="music-dj" aria-label="PartyGo DJ, aktif sistem koltuğu">
+        <span class="music-record" aria-hidden="true"><i></i></span>
+        <div><strong>PartyGo DJ</strong><small>Aktif sistem koltuğu</small></div>
+      </div>
+    </header>
+    <div class="music-layout">
+      <section class="music-stage" aria-label="YouTube video oynatıcısı">
+        <div class="music-player-shell" id="musicPlayerShell">
+          <div id="musicPlayerMount"></div>
+          <p id="musicPlaceholder">YouTube oynatıcısı henüz açılmadı</p>
+        </div>
+        <div class="music-actions">
+          <button id="musicPlay" type="button" disabled><span aria-hidden="true">▶</span> Oynatıcıyı aç</button>
+          <a class="music-link" id="musicYoutube" target="_blank" rel="noopener" hidden>YouTube’da aç</a>
+        </div>
+        <p class="music-status" id="musicStatus" role="status">Yayın akışı yükleniyor…</p>
+        <p class="music-note">Oynatıcı açıldığında YouTube’a bağlanılır. <a href="https://policies.google.com/privacy?hl=tr" target="_blank" rel="noopener">Google Gizlilik Politikası</a>. Bu odada yalnızca dinleyicisin; mikrofon veya kamera açılmaz. Ekran kapanınca veya oynatıcı görünmez olunca video duraklar. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube koşulları</a>.</p>
+      </section>
+      <section class="music-program" aria-label="Yayın akışı">
+        <header><h2>Yayın akışı</h2><span>DJ PROGRAMI</span></header>
+        <div class="music-track"><span class="music-track-no" aria-hidden="true">01</span><div><p class="music-track-tag now">ŞİMDİ</p><h3 id="musicNow">Parça bilgisi yükleniyor…</h3><p id="musicNowArtist" class="music-artist"></p></div></div>
+        <div class="music-track"><span class="music-track-no" aria-hidden="true">02</span><div><p class="music-track-tag">SIRADA</p><h3 id="musicNext">Program yükleniyor…</h3><p id="musicNextArtist" class="music-artist"></p></div></div>
+      </section>
+    </div>
+    <noscript>Yayın akışını ve video oynatıcısını açmak için JavaScript gereklidir.</noscript>
+  </main>
+</div>
+</body>
+</html>

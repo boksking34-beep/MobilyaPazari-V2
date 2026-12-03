@@ -66,10 +66,61 @@ function renderGift(event) {
   }
   selectRecipient.addEventListener('change',()=>{message.textContent='';});
 
+  let profileSession=0;
+  function personShortcuts(id,participant,connected,revision){
+    const shortcuts=window.partygoRoomPersonActions;
+    const wrap=el('livePersonShortcuts'),mention=el('livePersonMention'),friend=el('livePersonFriend'),
+      message=el('livePersonMessage'),notice=el('livePersonFeedback');
+    const allowed=()=>Boolean(shortcuts?.available({id,viewer:member?.id,participant:recipients().get(id),
+      actorHidden:liveInvisible===true}));
+    const current=()=>room===connected&&personCard.open&&profileSession===revision&&profileId===id&&allowed();
+    const tag=shortcuts?.mentionFor(participant,participant.name);
+    wrap.hidden=!allowed();
+    mention.onclick=friend.onclick=message.onclick=null;
+    shortcuts?.icon(mention,'mention','Odada etiketle');
+    shortcuts?.icon(friend,'friend','Arkadaş ekle');
+    let state=null,loading=true;
+    function paint(){
+      const permitted=current()&&!loading&&state&&state!=='unavailable';
+      mention.disabled=!permitted||!tag;
+      friend.disabled=!permitted||!['none','incoming'].includes(state);
+      shortcuts?.icon(friend,'friend',shortcuts.friendshipLabels[state]||'Arkadaş ekle');
+      shortcuts?.messageLink(message,id,Boolean(permitted&&state==='friends'));
+    }
+    paint();
+    if(wrap.hidden)return;
+    mention.onclick=()=>{
+      if(mention.disabled||!current())return;
+      if(!shortcuts.insertMention(el('chatText'),tag,personCard))notice.textContent='Etiket için mesajında yeterli yer yok.';
+    };
+    message.onclick=event=>{
+      if(!current()||loading||state!=='friends'||message.getAttribute('aria-disabled')==='true'){
+        event.preventDefault();return;
+      }
+      personCard.close();
+    };
+    async function update(action){
+      loading=true;paint();
+      try{
+        const next=await shortcuts.friendship(id,action);
+        if(!current())return;
+        state=next;
+        notice.textContent=action==='status'?(state==='none'?'Mesajlaşmak için önce arkadaşlık isteği gönder.':''):
+          (shortcuts.friendshipLabels[state]||'');
+      }catch(error){if(current())notice.textContent=error.message;}
+      finally{loading=false;if(current())paint();}
+    }
+    friend.onclick=()=>{
+      if(friend.disabled||!current())return;
+      return update(state==='incoming'?'accept':'request');
+    };
+    update('status');
+  }
   function openProfile(participant){
     const id=memberId(participant);
-    if(!id)return;
+    if(!id||participant?.permissions?.hidden===true||/^(?:voice-)?monitor-/i.test(participant.identity||''))return;
     profileId=id;
+    const revision=++profileSession;
     const current=recipients().get(id);
     el('livePersonName').textContent=(current||participant).name||'Üye';
     const portrait=el('livePersonAvatar');
@@ -80,9 +131,10 @@ function renderGift(event) {
     el('livePersonFeedback').textContent='';
     el('livePersonGift').hidden=!member||id===String(member.id)||!current;
     if(!personCard.open)personCard.showModal();
+    personShortcuts(id,current||participant,room,revision);
   }
   function attachProfileTrigger(label,participant){
-    if(!memberId(participant))return;
+    if(!memberId(participant)||participant?.permissions?.hidden===true||/^(?:voice-)?monitor-/i.test(participant.identity||''))return;
     const trigger=document.createElement('button');
     trigger.type='button';
     trigger.className='livePersonTrigger';

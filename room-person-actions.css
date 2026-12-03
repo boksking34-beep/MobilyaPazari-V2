@@ -1,0 +1,12 @@
+.pg-person-shortcuts[hidden]{display:none!important}
+.pg-person-shortcuts{display:flex;justify-content:flex-start;gap:7px;margin:8px 0;flex-wrap:wrap}
+.pg-person-shortcuts>[data-person-action]{
+  display:inline-flex;justify-content:center;align-items:center;box-sizing:border-box;
+  width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;
+  color:#fae5ff;background:transparent;border:1px solid #e6c2ff70;
+  border-radius:12px;font:700 21px system-ui;text-decoration:none;
+}
+.pg-person-shortcuts>[data-person-action]:focus-visible{outline:2px solid #f2c9ff;outline-offset:3px}
+.pg-person-shortcuts>[data-person-action]:not(:disabled):not([aria-disabled=true]):hover{background:#e6c2ff15}
+.pg-person-shortcuts>[data-person-action]:disabled,.pg-person-shortcuts>[data-person-action][aria-disabled=true]{opacity:.58;cursor:not-allowed}
+.pg-room-chat-mention{color:#f0c4ff;font-weight:760;text-decoration:underline;text-decoration-color:#f0c4ff90;text-underline-offset:2px}

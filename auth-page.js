@@ -152,7 +152,7 @@
   password.addEventListener('input',()=>password.setCustomValidity(''));
   avatar.addEventListener('change',pickPhoto);
   const requestedPage=new URLSearchParams(location.search).get('next');
-  const loginDestination=['/magaza','/cantam'].includes(requestedPage)?requestedPage:'/';
+  const loginDestination=['/magaza','/cantam','/uyku-odasi'].includes(requestedPage)?requestedPage:'/';
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(busy)return;

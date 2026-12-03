@@ -224,9 +224,10 @@ function adminEntry(participant) {
 }
 
 function memberRoomEntry(participant){
+  if(window.partygoEntryFx?.isEnabled?.()===false)return;
   if(!participant||participant.permissions?.hidden===true||/^(?:voice-)?monitor-/.test(participant.identity||''))return;
   const room=connection;
-  const stillPresent=()=>!el('room').hidden && connection===room && (participant===room?.localParticipant
+  const stillPresent=()=>!el('room').hidden && connection===room && window.partygoEntryFx?.isEnabled?.()!==false && (participant===room?.localParticipant
     ? !room.invisible : room?.remoteParticipants.has(participant.identity));
   if(stillPresent())window.partygoCosmetics?.arrival(el('voiceCosmeticArrivals'),participant,stillPresent,displayName(participant));
   if(window.partygoEntryFx?.show(participant))return;
@@ -675,19 +676,21 @@ async function openPerson(participant,canManage,hasSeat=false) {
   el('personCurrentRoom').replaceChildren(window.memberPresence.roomLink(id,()=>card.open));
   const feedback=el('personFeedback');
   feedback.textContent='';
-  el('personMessageForm').hidden=true;
-  el('personMessageForm').reset();
+  const shortcuts=window.partygoRoomPersonActions;
+  const mention=el('personMention'),friend=el('personFriend'),message=el('personMessage');
+  const shortcutAllowed=Boolean(shortcuts?.available({id,viewer:user?.id,participant,actorHidden:room.invisible===true}));
+  el('personShortcuts').hidden=!shortcutAllowed;
   const block=el('personBlock');
   const own=id===String(user.id);
   block.hidden=own;
   block.disabled=true;
   block.textContent='Engelle';
-  const friend=el('personFriend');
-  const message=el('personMessage');
-  friend.hidden=message.hidden=own;
-  friend.disabled=message.disabled=true;
-  friend.textContent='Arkadaş ekle';
-  block.onclick=friend.onclick=null;
+  mention.disabled=friend.disabled=true;
+  const tag=shortcuts?.mentionFor(participant,displayName(participant));
+  shortcuts?.icon(mention,'mention','Odada etiketle');
+  shortcuts?.icon(friend,'friend','Arkadaş ekle');
+  shortcuts?.messageLink(message,id,false);
+  block.onclick=friend.onclick=mention.onclick=message.onclick=null;
   const gift=el('personGift');
   const giftRoom=connection;
   gift.hidden=own || !giftRoom || giftRoom.invisible || !/^[a-f0-9-]{36}$/i.test(id);
@@ -772,19 +775,23 @@ async function openPerson(participant,canManage,hasSeat=false) {
     if(!panel.hidden&&panel.textContent.trim())panel.scrollIntoView({block:'nearest'});
   };
   if (!card.open) card.showModal();
-  if (own) return;
-  const isCurrent=()=>card.open && card.peer===peer;
+  if (own || !/^[a-f0-9-]{36}$/i.test(id)) return;
+  const isCurrent=()=>card.open && card.peer===peer && connection===room;
+  const canUseShortcuts=()=>shortcutAllowed&&isCurrent()&&room.remoteParticipants?.has(id)&&
+    shortcuts.available({id,viewer:user?.id,participant:room.remoteParticipants.get(id),actorHidden:room.invisible===true});
   const friendship=(operation)=>api('/member-social/friend',{target:id,action:operation});
-  const labels={none:'Arkadaş ekle',incoming:'İsteği kabul et',outgoing:'İstek gönderildi',friends:'Arkadaşsınız',unavailable:'Arkadaşlık kapalı'};
+  const labels=shortcuts?.friendshipLabels||{none:'Arkadaş ekle',friends:'Arkadaşsınız'};
   function paint() {
     block.textContent=peer.blocked?'Engeli kaldır':'Engelle';
-    friend.textContent=labels[peer.friendship] || labels.none;
-    friend.disabled=peer.blocked || !['none','incoming'].includes(peer.friendship);
-    message.disabled=peer.blocked || peer.friendship!=='friends';
-    if (message.disabled) el('personMessageForm').hidden=true;
+    const allowed=canUseShortcuts()&&!peer.blocked&&Boolean(peer.friendship)&&peer.friendship!=='unavailable';
+    shortcuts?.icon(friend,'friend',labels[peer.friendship]||labels.none);
+    friend.disabled=!allowed||!['none','incoming'].includes(peer.friendship);
+    mention.disabled=!allowed||!tag;
+    shortcuts?.messageLink(message,id,allowed&&peer.friendship==='friends');
   }
   async function update(operation) {
-    block.disabled=friend.disabled=message.disabled=true;
+    block.disabled=friend.disabled=mention.disabled=true;
+    shortcuts?.messageLink(message,id,false);
     try {
       const notice=await operation();
       if (isCurrent()) feedback.textContent=notice;
@@ -797,11 +804,24 @@ async function openPerson(participant,canManage,hasSeat=false) {
       }
     }
   }
-  friend.onclick=()=>update(async()=>{
-    const {state}=await friendship(peer.friendship==='incoming'?'accept':'request');
-    peer.friendship=state;
-    return labels[state] || '';
-  });
+  friend.onclick=()=>{
+    if(!canUseShortcuts()||friend.disabled)return;
+    return update(async()=>{
+      const {state}=await friendship(peer.friendship==='incoming'?'accept':'request');
+      peer.friendship=state;
+      return labels[state] || '';
+    });
+  };
+  mention.onclick=()=>{
+    if(!canUseShortcuts()||mention.disabled)return;
+    if(!shortcuts.insertMention(el('chatInput'),tag,card))feedback.textContent='Etiket için mesajında yeterli yer yok.';
+  };
+  message.onclick=event=>{
+    if(!canUseShortcuts()||peer.blocked||peer.friendship!=='friends'||message.getAttribute('aria-disabled')==='true'){
+      event.preventDefault();return;
+    }
+    card.close();
+  };
   block.onclick=()=>update(async()=>{
     const {active}=await api('/member-social/block',{target:id,active:!peer.blocked});
     peer.blocked=active;
@@ -820,28 +840,6 @@ async function openPerson(participant,canManage,hasSeat=false) {
   });
 }
 
-el('personMessage').onclick=()=>{
-  el('personMessageForm').hidden=false;
-  el('personMessageText').focus();
-};
-el('personMessageForm').onsubmit=async event=>{
-  event.preventDefault();
-  const peer=el('personCard').peer;
-  const input=el('personMessageText');
-  const message=input.value.trim();
-  const send=event.currentTarget.querySelector('button');
-  if(!peer||peer.blocked||peer.friendship!=='friends'||!message||send.disabled)return;
-  send.disabled=true;
-  try {
-    await api('/dm/send',{peer:peer.id,message});
-    if(el('personCard').peer===peer) {
-      input.value='';
-      el('personMessageForm').hidden=true;
-      el('personFeedback').textContent='Mesaj gönderildi.';
-    }
-  } catch(error) { if(el('personCard').peer===peer)el('personFeedback').textContent=error.message; }
-  finally { send.disabled=false; }
-};
 function clearChairTap() {
   if (chairTap) clearTimeout(chairTap.timer);
   chairTap = null;
@@ -1330,7 +1328,8 @@ function showChat(messages, forceScroll = false, serverNow = null) {
     if (event.admin) name.className = 'gold-name';
     const content = document.createElement('span');
     const message = document.createElement('span');
-    message.textContent = event.text;
+    if(window.partygoRoomPersonActions)window.partygoRoomPersonActions.addressMentions(message,event.text);
+    else message.textContent=event.text;
     if (event.admin) message.classList.add('adminChatText');
     if (event.reaction) {
       message.classList.add('chatReaction');
@@ -2156,6 +2155,34 @@ voiceRoomPanel.addEventListener('touchend', event => {
   if (up >= 72 && up > 1.5*Math.abs(start.x-touch.clientX)) nextVoiceRoom(start.room);
 }, {passive:true});
 
+function makeSleepRoomCard(){
+  const card=item('');
+  card.className='directoryRoom';
+  card.id='partygoSleepRoom';
+  const link=document.createElement('a');
+  link.href='/uyku-odasi';
+  link.className='directoryRoomLink sleepRoomLink';
+  link.setAttribute('aria-label','Uyku Odası · 7/24 açık · Türkçe klipler · Sadece dinleme');
+  const artwork=document.createElement('span');
+  artwork.className='directoryRoomArtwork';
+  const image=document.createElement('img');
+  image.className='directoryRoomCover';
+  image.width=160;image.height=160;image.alt='';image.loading='lazy';image.src='/music-room-cover.svg';
+  const name=document.createElement('strong');
+  name.className='directoryRoomTitle';
+  name.textContent='Uyku Odası';
+  const badge=document.createElement('span');
+  badge.className='directoryRoomCount';
+  badge.textContent='7/24';
+  badge.setAttribute('aria-hidden','true');
+  const note=document.createElement('span');
+  note.className='directorySupportLabel';
+  note.textContent='PartyGo DJ aktif';
+  artwork.append(image,name,badge,note);
+  link.append(artwork);card.append(link);
+  return card;
+}
+
 async function refresh() {
   if (!user || refreshing || joining || document.hidden || connection?.state==='reconnecting') return;
   refreshing = true;
@@ -2250,10 +2277,15 @@ async function refresh() {
         enter.append(wrap);
         card.append(enter);
         return card;
-      }) : [Object.assign(item('Şu anda açık oda yok.'),{className:'directoryEmpty'})]));
+      }) : []));
+      const position=rows.findIndex(row=>row.room===feedbackRoom);
+      list.insertBefore(makeSleepRoomCard(),position>=0?list.children[position+1]||null:list.firstChild);
     }
   } catch (error) {
-    if (room && connection !== room) return;
+    if(room&&connection!==room)return;
+    if(!room&&!joining&&!connection&&!el('directory').hidden&&error.status!==401&&!el('partygoSleepRoom')){
+      el('rooms').append(makeSleepRoomCard());
+    }
     if (room && error.status===409 && error.message==='Önce odaya bağlan.') {
       if (room.resume?.until > Date.now() && !room.leaving) {
         pendingRoomResume = {...room.resume, audio:roomAudioOn, mic:room.micWanted};
