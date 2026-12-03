@@ -428,7 +428,8 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <script defer src="/role-badges-client.js"></script>
 <script defer src="/member-presence-client.js"></script>
 <script defer src="/pull-refresh.js"></script>
-<script defer src="/voice-room.js?v=oda-gift-ribbon-v1"></script>
+<script defer src="/voice-reaction-catalog.js"></script>
+<script defer src="/voice-room.js?v=oda-video-tepkisi-v1"></script>
 <script defer src="/room-rocket-cinema.js?v=1"></script>
 <script defer src="/room-rocket-client.js?v=1"></script>
 <script defer src="/room-games-client.js"></script>
@@ -436,6 +437,7 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 <link rel="stylesheet" href="/voice-seat-fit.css">
 <link rel="stylesheet" href="/voice-gift-scores.css">
 <link rel="stylesheet" href="/room-rocket.css?v=1">
+<link rel="stylesheet" href="/voice-reaction-video.css">
 </head>
 <body><main><button type="button" data-room-inbox hidden>Oda davetleri</button>
 <a href="/">← PartyGo ana sayfa</a>
@@ -592,12 +594,22 @@ body:has(#leaveRoomDialog[open]){overflow:hidden}
 </aside></div>
 <form id="chatForm">
 <input id="chatInput" type="text" placeholder="Mesaj yaz…" aria-label="Oda mesajı" maxlength="300" autocomplete="off" required>
-<button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button><button id="emojiButton" type="button" aria-label="Emoji gönder" aria-expanded="false" aria-controls="emojiTray">😊</button>
+<button type="submit">Gönder</button><button id="giftButton" type="button">🎁 Hediye</button><button id="emojiButton" type="button" aria-label="Tepkiler" aria-expanded="false" aria-controls="emojiTray">😊</button>
 </form>
-<div id="emojiTray" hidden aria-label="Oda emojileri">
+<div id="emojiTray" hidden aria-label="Oda tepkileri" data-mode="emoji">
+<div id="voiceReactionTabs" role="tablist" aria-label="Tepki türü">
+<button id="voiceEmojiTab" role="tab" aria-selected="true" aria-controls="voiceEmojiPanel" type="button">Emojiler</button>
+<button id="voiceVideoTab" role="tab" aria-selected="false" aria-controls="voiceVideoPanel" tabindex="-1" type="button">Video tepkileri</button>
+</div>
+<div id="voiceEmojiPanel" role="tabpanel" aria-labelledby="voiceEmojiTab">
 <label id="reactionTargetField">Kime? <select id="reactionTarget"></select></label>
 <label id="reactionEffectField" hidden>Tepki efekti <select id="reactionEffect"></select></label>
 <div id="emojiChoices" class="actions"></div>
+</div>
+<div id="voiceVideoPanel" role="tabpanel" aria-labelledby="voiceVideoTab" hidden>
+<p id="voiceVideoReactionHint" role="status">Video tepkisi için mikrofon koltuğuna otur.</p>
+<div id="voiceVideoReactionChoices" aria-label="Gönderebileceğin video tepkileri"></div>
+</div>
 </div>
 </div>
 </div>

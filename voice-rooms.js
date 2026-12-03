@@ -6,7 +6,7 @@ const { randomUUID, randomBytes, scrypt, timingSafeEqual } = require('node:crypt
 const { promisify } = require('node:util');
 const derive = promisify(scrypt);
 const backgrounds = new Set(['lounge','ocean','forest','ember']);
-const { AccessToken, TrackSource, RoomConfiguration, ParticipantInfo_State } = require('livekit-server-sdk');
+const { AccessToken, TrackSource, RoomConfiguration, ParticipantInfo_State, DataPacket_Kind } = require('livekit-server-sdk');
 
 const memberPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const roomPattern = /^voice-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -28,6 +28,10 @@ const roomTokenSeconds = 45;
 const explicitLeaveGrace = 4_000;
 const explicitLeaveWindow = 20_000;
 const { voicePerks } = require('./gift-levels');
+const videoReactions = require('./voice-reaction-catalog');
+const videoReactionWindow = 4800;
+const videoReactionDelay = 2400;
+const videoReactionTopic = 'partygo.voice-video-reaction';
 const hasMic = participant => {
   const permission = participant.permission;
   return Boolean(permission?.canPublish && (!permission.canPublishSources?.length ||
@@ -226,7 +230,7 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     }
     const previous = rooms.get(room);
     if (!previous) {
-      rooms.set(room, { seatLimit:room===feedbackRoom ? 3 : configuredSeatLimit ?? defaultSeatLimit, requests: new Map(), removed: new Set(), chat: [], chatTimes: new Map(), seats: new Map(), locked: new Set(), pending: new Set(), hostSeat:1, invitations:new Map(), resumes:new Map() });
+      rooms.set(room, { seatLimit:room===feedbackRoom ? 3 : configuredSeatLimit ?? defaultSeatLimit, requests: new Map(), removed: new Set(), chat: [], chatTimes: new Map(), videoReactions: [], videoReactionTimes: new Map(), seats: new Map(), locked: new Set(), pending: new Set(), hostSeat:1, invitations:new Map(), resumes:new Map() });
     }
     const state = rooms.get(room);
     state.lastSeen = now;
@@ -236,6 +240,21 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     }
     for (const [id, invite] of state.invitations) if (invite.until <= now) state.invitations.delete(id);
     return state;
+  }
+
+  function videoSeatOccupied(state, participant, host) {
+    if(!isVisiblePerson(participant)||
+      participant.state!=null&&participant.state!==ParticipantInfo_State.ACTIVE||
+      typeof participant.sid!=='string'||!participant.sid||participant.sid.length>100)return false;
+    if(participant.identity===host?.identity)return Number.isInteger(state.hostSeat)&&state.hostSeat>=1&&state.hostSeat<=state.seatLimit;
+    const seat=state.seats.get(participant.identity);
+    return hasMic(participant)&&Number.isInteger(seat)&&seat>=2&&seat<=state.seatLimit&&seat!==state.hostSeat;
+  }
+
+  function recentVideoReactions(state,participants,host,now) {
+    state.videoReactions=state.videoReactions.filter(event=>now-event.at<videoReactionWindow);
+    return state.videoReactions.filter(event=>participants.some(p=>p.identity===event.member&&
+      p.sid===event.sid&&videoSeatOccupied(state,p,host)));
   }
 
   async function eligible(id, executor = db) {
@@ -330,7 +349,7 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     const canManage = isOwner || (!permanent && admin);
     const hidden=data.invisible===true;
     if(hidden&&!staffRole)return reply(403,{error:'Görünmez mod yalnızca Yönetim ve ADMİN hesaplarına açık.'});
-    if (action==='join' || action==='state') {
+    if (action==='join' || action==='state' || action==='video-reaction') {
       const expiresAt=await moderation?.isAccountBanned(user.id);
       if (expiresAt) return reply(403,{code:'account_temporarily_banned',error:'Hesabın geçici olarak uzaklaştırıldı.',expiresAt});
     }
@@ -395,7 +414,7 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
       const joinedState=roomState(room,config.seat_limit);
       joinedState.joinGeneration=(joinedState.joinGeneration??0)+1;
       joinedState.resumes.set(identity,{...resume,passwordHash:config.password_hash});
-      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator, staffRole, resume });
+      return reply(200, { room, url: process.env.LIVEKIT_URL.trim(), token: jwt, hostId, roomModerator:moderator, staffRole, resume, serverNow:Date.now() });
     }
 
     const visibleSelf=participants.find(p=>p.identity===String(user.id));
@@ -506,6 +525,26 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
     }
     if (action === 'game') return playRoomGame(state, self, isOwner, participants, data, reply);
     reconcileSeats(state, participants, host);
+    if(action==='video-reaction'){
+      const {reactionId}=data;
+      if(typeof reactionId!=='string'||!Object.hasOwn(videoReactions,reactionId))
+        return reply(400,{error:'Geçersiz video tepkisi.'});
+      if(!videoSeatOccupied(state,self,host))
+        return reply(409,{error:'Video tepkisi için görünür bir mikrofon koltuğunda oturmalısın.'});
+      const now=Date.now();
+      if(now-(state.videoReactionTimes.get(self.identity)||0)<videoReactionDelay)
+        return reply(429,{error:'Bir sonraki video tepkisi için biraz bekle.'});
+      for(const [id,at] of state.videoReactionTimes)if(now-at>=videoReactionDelay)state.videoReactionTimes.delete(id);
+      state.videoReactionTimes.set(self.identity,now);
+      const event={type:'video-reaction',id:randomUUID(),member:self.identity,sid:self.sid,reactionId,at:now};
+      state.videoReactions=recentVideoReactions(state,participants,host,now).slice(-31);
+      state.videoReactions.push(event);
+      // Return the authorized local echo promptly. The same ID can arrive
+      // over LiveKit and the room state fallback, where clients deduplicate.
+      void Promise.resolve().then(()=>client.sendData(room,Buffer.from(JSON.stringify(event)),
+        DataPacket_Kind.RELIABLE,{topic:videoReactionTopic})).catch(()=>{});
+      return reply(201,event);
+    }
     let memberLevel = admin ? 180 : 0;
     let badge;
     try {
@@ -546,6 +585,7 @@ function createVoiceRooms({ account, body, db, service, level, voiceSessionScore
         requested: state.requests.get(String(user.id))?.sid === self.sid,
         requests,
         chat: state.chat,
+        videoReactions:recentVideoReactions(state,participants,host,Date.now()),
         roomId:permanent ? feedbackRoomId : roomPublicId('voice',config.public_id),
         appearance:permanent ? feedbackAppearance : appearance(config),
         perks,

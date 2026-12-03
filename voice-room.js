@@ -550,6 +550,8 @@ function render(room) {
     chair.setAttribute('aria-label', chair.dataset.label + (mic.hidden ? ', mikrofon açık' : ', mikrofon kapalı') +
       (scoreLabel?', '+scoreLabel:''));
   }
+  retainSeatVideoReactions(room);
+  paintVideoReactionPicker(room);
 }
 
 function seatIcon(path) {
@@ -1139,6 +1141,155 @@ function floatReaction(emoji,effect,target) {
     setTimeout(()=>mark.remove(),1700);
   });
 }
+const videoReactionCatalog=window.partyGoVideoReactions || {};
+const videoReactionMember=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const videoReactionTopic='partygo.voice-video-reaction';
+const reduceVideoReaction=matchMedia('(prefers-reduced-motion: reduce)');
+const activeVideoReactions=new Map();
+let videoReactionSending=false;
+let videoReactionNotice='';
+function videoReactionAvatar(room,participant){
+  if(!participant||participant.permissions?.hidden===true||!videoReactionMember.test(participant.identity||''))return null;
+  return [...el('seats').querySelectorAll('.seat[data-member]')]
+    .find(node=>node.dataset.member===participant.identity)?.querySelector('.chair > .avatar')||null;
+}
+function stopVideoReaction(play){
+  if(!play)return;
+  if(activeVideoReactions.get(play.member)===play)activeVideoReactions.delete(play.member);
+  clearTimeout(play.timer);
+  if(play.video){
+    try{play.video.pause();play.video.removeAttribute('src');play.video.load();}catch{}
+  }
+  play.layer.remove();
+}
+function clearVideoReactions(room=connection){
+  for(const play of activeVideoReactions.values())stopVideoReaction(play);
+  if(room)room.videoReactionSince=Math.max(room.videoReactionSince||0,Date.now()+(room.videoReactionClock||0));
+}
+function videoReactionParticipant(room,member){
+  return room.localParticipant?.identity===member?room.localParticipant:room.remoteParticipants.get(member);
+}
+function retainSeatVideoReactions(room){
+  for(const play of activeVideoReactions.values()){
+    const participant=room===play.room?videoReactionParticipant(room,play.member):null;
+    const avatar=participant?.sid===play.sid?videoReactionAvatar(room,participant):null;
+    if(!avatar||document.hidden||el('room').hidden)stopVideoReaction(play);
+    else if(play.layer.parentElement!==avatar)avatar.append(play.layer);
+  }
+}
+function displayVideoReaction(room,event){
+  if(room!==connection||room.state!=='connected'||document.hidden||el('room').hidden||
+    event?.type!=='video-reaction'||!videoReactionMember.test(event.id||'')||!videoReactionMember.test(event.member||'')||
+    typeof event.reactionId!=='string'||!Object.hasOwn(videoReactionCatalog,event.reactionId)||
+    typeof event.sid!=='string'||!event.sid||event.sid.length>100||!Number.isFinite(event.at))return;
+  const now=Date.now()+(room.videoReactionClock||0);
+  if(event.at<(room.videoReactionSince||0)||event.at<now-4800||event.at>now+5000)return;
+  const seen=room.seenVideoReactions ||= new Set();
+  if(seen.has(event.id))return;
+  const participant=videoReactionParticipant(room,event.member);
+  const avatar=participant?.sid===event.sid?videoReactionAvatar(room,participant):null;
+  if(!avatar)return;
+  seen.add(event.id);
+  while(seen.size>120)seen.delete(seen.values().next().value);
+  const last=activeVideoReactions.get(event.member);
+  if(last&&last.at>event.at)return;
+  stopVideoReaction(last);
+  if(activeVideoReactions.size>=4)stopVideoReaction(activeVideoReactions.values().next().value);
+  const layer=document.createElement('span');
+  layer.className='pgSeatVideoReaction';
+  layer.dataset.reaction=event.reactionId;
+  layer.setAttribute('aria-hidden','true');
+  const poster=document.createElement('img');
+  poster.className='pgSeatVideoPoster';poster.alt='';poster.decoding='async';
+  poster.addEventListener('error',()=>poster.remove(),{once:true});
+  poster.src='/reaction-media/'+event.reactionId+'.webp';
+  layer.append(document.createTextNode('🎬'),poster);
+  const play={room,member:event.member,sid:event.sid,at:event.at,layer,video:null,timer:null};
+  activeVideoReactions.set(event.member,play);
+  avatar.append(layer);
+  play.timer=setTimeout(()=>stopVideoReaction(play),2330);
+  if(!reduceVideoReaction.matches){
+    const video=document.createElement('video');
+    play.video=video;video.className='pgSeatVideoPlayer';
+    video.muted=true;video.defaultMuted=true;video.playsInline=true;
+    video.disablePictureInPicture=true;video.disableRemotePlayback=true;
+    video.preload='auto';
+    video.addEventListener('playing',()=>layer.dataset.playing='true');
+    for(const type of ['waiting','stalled','error','pause'])video.addEventListener(type,()=>delete layer.dataset.playing);
+    video.addEventListener('ended',()=>stopVideoReaction(play),{once:true});
+    video.src='/reaction-media/'+event.reactionId+'.mp4';
+    layer.append(video);
+    video.play().catch(()=>{delete layer.dataset.playing;});
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearVideoReactions();});
+reduceVideoReaction.addEventListener?.('change',()=>clearVideoReactions());
+
+function paintVideoReactionPicker(room){
+  const ready=Boolean(room&&room===connection&&!room.invisible&&!el('room').hidden&&videoReactionAvatar(room,room.localParticipant));
+  for(const control of el('voiceVideoReactionChoices').querySelectorAll('button'))control.disabled=!ready||videoReactionSending;
+  const helper=el('voiceVideoReactionHint');
+  const next=videoReactionNotice||(ready?'Seçtiğin video kendi profil resminin içinde oynar.':'Video tepkisi için mikrofon koltuğuna otur.');
+  if(helper.textContent!==next)helper.textContent=next;
+}
+function chooseReactionTab(mode,focus=false){
+  const video=mode==='video';
+  const selected=el(video?'voiceVideoTab':'voiceEmojiTab');
+  const other=el(video?'voiceEmojiTab':'voiceVideoTab');
+  selected.setAttribute('aria-selected','true');selected.tabIndex=0;
+  other.setAttribute('aria-selected','false');other.tabIndex=-1;
+  el('voiceVideoPanel').hidden=!video;
+  el('voiceEmojiPanel').hidden=video;
+  el('emojiTray').dataset.mode=mode;
+  if(video)paintVideoReactionPicker(connection);
+  if(focus)selected.focus();
+}
+function initVoiceVideoReactions(){
+  const emojiTab=el('voiceEmojiTab'),videoTab=el('voiceVideoTab');
+  videoTab.hidden=!Object.keys(videoReactionCatalog).length;
+  emojiTab.onclick=()=>chooseReactionTab('emoji');
+  videoTab.onclick=()=>chooseReactionTab('video');
+  for(const control of [emojiTab,videoTab])control.addEventListener('keydown',event=>{
+    if(videoTab.hidden||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();
+    chooseReactionTab(event.key==='Home'?'emoji':event.key==='End'?'video':control===emojiTab?'video':'emoji',true);
+  });
+  for(const [id,item] of Object.entries(videoReactionCatalog)){
+    const choice=button('',async()=>{
+      const room=connection;
+      if(!room||room.invisible||videoReactionSending||!videoReactionAvatar(room,room.localParticipant))return;
+      videoReactionSending=true;videoReactionNotice='';
+      paintVideoReactionPicker(room);
+      try{
+        const event=await api('/voice/control',{action:'video-reaction',room:room.name,reactionId:id});
+        if(room!==connection)return;
+        el('emojiTray').hidden=true;
+        el('emojiButton').setAttribute('aria-expanded','false');
+        el('emojiButton').focus({preventScroll:true});
+        displayVideoReaction(room,event);
+      }catch(error){
+        if(room===connection)videoReactionNotice=error.message||'Video tepkisi gönderilemedi.';
+      }finally{
+        videoReactionSending=false;
+        paintVideoReactionPicker(connection);
+      }
+    });
+    choice.className='pgVideoReactionChoice';
+    choice.dataset.reaction=id;
+    choice.setAttribute('aria-label',item.title+' video tepkisi gönder');
+    choice.title=item.title;
+    const art=document.createElement('span');art.className='pgVideoReactionThumb';art.textContent='🎬';
+    const image=document.createElement('img');image.alt='';image.loading='lazy';image.decoding='async';
+    image.addEventListener('error',()=>image.remove(),{once:true});
+    image.src='/reaction-media/'+id+'.webp';
+    art.append(image);
+    const title=document.createElement('span');title.textContent=item.title;
+    choice.append(art,title);
+    el('voiceVideoReactionChoices').append(choice);
+  }
+  chooseReactionTab('emoji');
+}
+
 function showSupportReply(result) {
   if (!result.supportReply) { showChat([result],true); return; }
   showChat([result,result.supportReply],true,result.supportReply.at);
@@ -1544,6 +1695,7 @@ function minimizeRoom(minimized){
     window.partygoCosmetics?.clearArrivals(el('voiceCosmeticArrivals'));
     window.partygoGiftRibbon?.clearLocal();
     window.alsatGiftEffects?.dismiss(voiceGiftScene);
+    clearVideoReactions();
   }
   el('room').hidden=minimized;
   el('minimizedRoom').hidden=!minimized;
@@ -1734,6 +1886,9 @@ el('roomYoutubeStop').onclick = ()=>updateYoutube(null);
 el('roomYoutubeSync').onclick = ()=>syncYoutube(youtubeSession,true);
 
 function clearRoomView() {
+  clearVideoReactions();
+  videoReactionNotice='';
+  chooseReactionTab('emoji');
   stopSupportRecognition();
   silenceSupport();
   renderYoutube(null);
@@ -1827,8 +1982,12 @@ async function join(name, invisible=false, previous=null, resume=null) {
     room.on(RoomEvent.TrackSubscribed, track=>{if(connection===room)attach(track)});
     room.on(RoomEvent.ParticipantConnected,participant=>{if(connection===room)memberRoomEntry(participant);});
     room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
-      if (connection !== room || participant || topic !== 'alsat360.gift') return;
-      try { showGift(JSON.parse(new TextDecoder().decode(payload))); } catch {}
+      if (connection !== room || participant) return;
+      if(topic==='alsat360.gift'){
+        try { showGift(JSON.parse(new TextDecoder().decode(payload))); } catch {}
+      }else if(topic===videoReactionTopic&&payload.length<1024){
+        try { displayVideoReaction(room,JSON.parse(new TextDecoder().decode(payload))); } catch {}
+      }
     });
     room.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(node => node.remove()));
     room.on(RoomEvent.ParticipantDisconnected,participant=>{
@@ -1877,6 +2036,8 @@ async function join(name, invisible=false, previous=null, resume=null) {
     room.moderator=token.roomModerator===true;
     if(Object.hasOwn(token,'staffRole'))room.staffRole=token.staffRole;
     room.invisible=invisible;
+    room.videoReactionSince=Number.isFinite(token.serverNow)?token.serverNow:Date.now();
+    room.videoReactionClock=room.videoReactionSince-Date.now();
     if(!previous)connection=room;
     await room.connect(token.url, token.token, { maxRetries: 0 });
     // LiveKit 2.15.6 registers freeze separately even with disconnectOnPageLeave disabled.
@@ -1886,6 +2047,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
     }
     if(previous){
       if(connection!==previous){await room.disconnect();return}
+      clearVideoReactions(previous);
       connection=room;
       if (changingRoom) {
         clearRoomView();
@@ -1990,6 +2152,7 @@ async function refresh() {
       if (connection !== room) return;
       readGiftScores(room,state.giftPoints,giftMembersBeforeRead);
       if (el('status').textContent===connectingMessage) status('');
+      if(Number.isFinite(state.serverNow))room.videoReactionClock=state.serverNow-Date.now();
       seatState = state;
       room.events=state.roomEvents;
       room.moderator = state.roomModerator === true;
@@ -2015,6 +2178,7 @@ async function refresh() {
         return row;
       }));
       render(room);
+      if(Array.isArray(state.videoReactions))for(const event of state.videoReactions)displayVideoReaction(room,event);
     } else {
       const rows = await api('/voice/rooms');
       if (joining || connection) return;
@@ -2164,7 +2328,15 @@ const emojiTray = el('emojiTray');
 el('emojiButton').onclick = () => {
   emojiTray.hidden = !emojiTray.hidden;
   el('emojiButton').setAttribute('aria-expanded',String(!emojiTray.hidden));
+  if(!emojiTray.hidden){videoReactionNotice='';paintVideoReactionPicker(connection);}
 };
+initVoiceVideoReactions();
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||emojiTray.hidden||document.querySelector('dialog[open]'))return;
+  if(!emojiTray.contains(document.activeElement)&&document.activeElement!==el('emojiButton'))return;
+  emojiTray.hidden=true;el('emojiButton').setAttribute('aria-expanded','false');
+  el('emojiButton').focus({preventScroll:true});
+});
 function paintPerks(perks) {
   const key=JSON.stringify(perks);
   if (key===perkKey) return;

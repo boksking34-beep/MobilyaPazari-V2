@@ -1,0 +1,39 @@
+/* A video only replaces the visible photograph inside the existing seat avatar. */
+#seats .chair>.avatar>.pgSeatVideoReaction{
+  position:absolute;inset:0;display:grid;place-items:center;width:100%;height:100%;box-sizing:border-box;
+  overflow:hidden;border-radius:50%;pointer-events:none;user-select:none;touch-action:none;
+  background:#2a243c;color:#fff8f8;font-size:clamp(8px,2vw,15px);z-index:3;
+}
+#seats .pgSeatVideoReaction>.pgSeatVideoPoster,#seats .pgSeatVideoReaction>.pgSeatVideoPlayer{
+  position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover;object-position:center;pointer-events:none;
+}
+#seats .pgSeatVideoReaction>.pgSeatVideoPlayer{opacity:0}
+#seats .pgSeatVideoReaction[data-playing]>.pgSeatVideoPlayer{opacity:1}
+#roomChatContent{position:relative}
+#voiceReactionTabs{display:flex;gap:4px;padding:1px 1px 4px}
+#emojiTray #voiceReactionTabs button{
+  min-height:36px;padding:4px 9px;border-radius:9px;font-size:12px;line-height:1.25;background:#362a4a;color:#f5ecff;
+}
+#emojiTray #voiceReactionTabs [aria-selected="true"]{background:#5b4b88;border-color:#c2aaff}
+#emojiTray[data-mode="video"]{
+  position:absolute;bottom:calc(100% + 5px);right:0;z-index:12;
+  width:min(377px,100%);margin:0;padding:6px;box-sizing:border-box;
+  border:1px solid #ccb5ef80;border-radius:15px;box-shadow:0 8px 24px #08041091;
+  background:#241832ef;color:#f9f2fe;
+}
+#voiceVideoReactionHint{margin:0 2px 4px;font-size:11px;color:#ead9fb}
+#voiceVideoReactionChoices{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;
+  max-height:var(--video-reaction-list-height,min(38dvh,230px));overflow:auto;overscroll-behavior:contain;padding:2px;
+}
+#emojiTray .pgVideoReactionChoice{
+  min-width:0;min-height:45px;display:grid;align-content:start;justify-items:center;gap:2px;
+  font-size:9px;line-height:1.06;padding:2px 1px;text-align:center;overflow-wrap:anywhere;
+  background:#382649;border:1px solid #cba9ed56;border-radius:8px;color:#fdf8ff;
+}
+.pgVideoReactionThumb{position:relative;display:grid;place-items:center;place-self:start center;border-radius:7px;overflow:hidden;
+  width:min(100%,36px);aspect-ratio:1;background:#514376;line-height:1.2;font-size:13px;color:#fcf7ff}
+.pgVideoReactionThumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+@media(max-width:385px){#voiceVideoReactionChoices{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-height:440px){#emojiTray[data-mode="video"]{--video-reaction-list-height:23dvh}}
+@media(prefers-reduced-motion:reduce){#seats .pgSeatVideoReaction>.pgSeatVideoPlayer{visibility:hidden}}

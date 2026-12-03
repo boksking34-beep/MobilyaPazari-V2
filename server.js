@@ -201,6 +201,8 @@ const cosmeticStatic=new Map([
   ['/cosmetic-shop.js',['cosmetic-shop.js','text/javascript; charset=utf-8']],
   ['/cosmetic-shop.css',['cosmetic-shop.css','text/css; charset=utf-8']],
   ['/voice-seat-fit.css',['voice-seat-fit.css','text/css; charset=utf-8']],
+  ['/voice-reaction-video.css',['voice-reaction-video.css','text/css; charset=utf-8']],
+  ['/voice-reaction-catalog.js',['voice-reaction-catalog.js','text/javascript; charset=utf-8']],
   ['/voice-gift-scores.css',['voice-gift-scores.css','text/css; charset=utf-8']],
   ['/gift-ribbon.css',['gift-ribbon.css','text/css; charset=utf-8']],
   ['/cosmetic-effects.css',['cosmetic-effects.css','text/css; charset=utf-8']]
@@ -233,6 +235,9 @@ const entryVideoPaths = new Map(entryThemeIds.flatMap(id=>[id,id+'-portrait'])
   .map(id=>['/entry-videos/'+id+'.mp4',path.join(__dirname,'entry-videos',id+'.mp4')]));
 const entryAudioPaths = new Map(entryThemeIds
   .map(id=>['/entry-audio/'+id+'.mp3',path.join(__dirname,'entry-audio',id+'.mp3')]));
+const voiceReactionIds=Object.keys(require('./voice-reaction-catalog'));
+const reactionVideoPaths=new Map(voiceReactionIds.map(id=>['/reaction-media/'+id+'.mp4',path.join(__dirname,'reaction-media',id+'.mp4')]));
+const reactionPosterPaths=new Map(voiceReactionIds.map(id=>['/reaction-media/'+id+'.webp',path.join(__dirname,'reaction-media',id+'.webp')]));
 function sendGiftVideo(req,res,file) {
   const size=fs.statSync(file).size;
   const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'public, max-age=86400'};
@@ -540,6 +545,15 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   const asset=fs.readFileSync(entryAudioPaths.get(url));
   res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':asset.length,'Cache-Control':'public, max-age=86400'});
   return res.end(asset);
+}if((req.method==='GET'||req.method==='HEAD')&&reactionPosterPaths.has(url)){
+  try{
+    const poster=await fs.promises.readFile(reactionPosterPaths.get(url));
+    res.writeHead(200,{'Content-Type':'image/webp','Content-Length':poster.length,'Cache-Control':'public, max-age=86400'});
+    return res.end(req.method==='HEAD'?undefined:poster);
+  }catch(error){return reply(error.code==='ENOENT'?404:503,{error:'Tepki görseli bulunamadı.'});}
+}if((req.method==='GET'||req.method==='HEAD')&&reactionVideoPaths.has(url)){
+  try{return sendGiftVideo(req,res,reactionVideoPaths.get(url));}
+  catch(error){return reply(error.code==='ENOENT'?404:503,{error:'Tepki videosu bulunamadı.'});}
 }if((req.method==='GET'||req.method==='HEAD')&&(giftVideoPaths.has(url)||entryVideoPaths.has(url))){
   return sendGiftVideo(req,res,giftVideoPaths.get(url)||entryVideoPaths.get(url));
 }if(req.method==='GET'&&Object.hasOwn(liveGiftScripts,url)){
