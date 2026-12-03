@@ -1301,6 +1301,7 @@ function initVoiceVideoReactions(){
     const choice=button('',async()=>{
       const room=connection;
       if(!room||room.invisible||videoReactionSending||!videoReactionAvatar(room,room.localParticipant))return;
+      cancelVoiceRoomSwipe();
       videoReactionSending=true;videoReactionNotice='';
       paintVideoReactionPicker(room);
       try{
@@ -2199,41 +2200,63 @@ async function join(name, invisible=false, previous=null, resume=null) {
 }
 
 let browsingRooms = false;
-async function nextVoiceRoom(room) {
-  if (browsingRooms || joining || room.leaving || room.state !== 'connected') return;
+let roomSwipe, roomSwipeVersion=0;
+function cancelVoiceRoomSwipe(){
+  roomSwipe=null;
+  roomSwipeVersion++;
+}
+function canSwipeVoiceRoom(room,version=roomSwipeVersion){
+  return Boolean(room&&connection===room&&version===roomSwipeVersion&&!joining&&!room.leaving&&
+    room.state==='connected'&&!el('room').hidden&&!videoReactionSending&&el('emojiTray').hidden&&
+    !document.querySelector('dialog[open]'));
+}
+async function nextVoiceRoom(room,version=roomSwipeVersion) {
+  if(browsingRooms||!canSwipeVoiceRoom(room,version))return;
   browsingRooms = true;
   try {
     const rows = await api('/voice/rooms');
-    if (connection !== room || room.leaving || el('room').hidden || document.querySelector('dialog[open]')) return;
+    // A directory read may finish after the user opens the reaction tray.
+    if(!canSwipeVoiceRoom(room,version))return;
     const rooms = rows.filter(row => !row.locked && row.room !== room.name).map(row => row.room).sort();
     const next = rooms.find(name => name > room.name) || rooms[0];
     if (!next) { status('Geçilebilecek başka açık oda yok.'); return; }
     await join(next, room.invisible === true, room);
-  } catch (error) { if (connection === room) status(error.message); }
+  } catch (error) { if (canSwipeVoiceRoom(room,version)) status(error.message); }
   finally { browsingRooms = false; }
 }
 
 const voiceRoomPanel = el('room');
-let roomSwipe;
+const voiceSwipeExclusions='button,a,input,select,textarea,summary,details,[contenteditable],#roomChat,#emojiTray,#roomGamesMenu,#roomYoutube,#roomAudienceBar';
+function voiceSwipeSurface(target){
+  return Boolean(target&&voiceRoomPanel.contains(target)&&!target.closest?.(voiceSwipeExclusions));
+}
+function voiceSwipeLocation(touch){
+  return document.elementFromPoint(touch.clientX,touch.clientY);
+}
 voiceRoomPanel.addEventListener('touchstart', event => {
-  roomSwipe = null;
+  cancelVoiceRoomSwipe();
   const scroll = document.scrollingElement;
-  if (!connection || event.touches.length !== 1 ||
-      scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 2 ||
-      document.querySelector('dialog[open]') ||
-      event.target.closest('button,a,input,select,textarea,summary,details,[contenteditable],#chatLog,#roomNotices,#roomGameConsole,#roomGamesMenu,#roomYoutube,#emojiTray')) return;
+  if(!canSwipeVoiceRoom(connection)||event.touches.length!==1||
+     !scroll||scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop>2||!voiceSwipeSurface(event.target))return;
   const touch = event.touches[0];
-  roomSwipe = {id:touch.identifier,x:touch.clientX,y:touch.clientY,room:connection};
+  roomSwipe = {id:touch.identifier,x:touch.clientX,y:touch.clientY,room:connection,version:roomSwipeVersion};
 }, {passive:true});
-voiceRoomPanel.addEventListener('touchcancel', () => { roomSwipe = null; }, {passive:true});
+voiceRoomPanel.addEventListener('touchmove', event => {
+  const swipe=roomSwipe;
+  if(!swipe)return;
+  const touch=Array.from(event.touches).find(item=>item.identifier===swipe.id);
+  if(event.touches.length!==1||!touch||!canSwipeVoiceRoom(swipe.room,swipe.version)||
+    !voiceSwipeSurface(voiceSwipeLocation(touch)))cancelVoiceRoomSwipe();
+}, {passive:true});
+voiceRoomPanel.addEventListener('touchcancel', cancelVoiceRoomSwipe, {passive:true});
 voiceRoomPanel.addEventListener('touchend', event => {
   const start = roomSwipe;
   roomSwipe = null;
-  if (!start || start.room !== connection || event.touches.length) return;
+  if (!start || !canSwipeVoiceRoom(start.room,start.version) || event.touches.length) return;
   const touch = Array.from(event.changedTouches).find(item => item.identifier === start.id);
-  if (!touch) return;
+  if (!touch || !voiceSwipeSurface(voiceSwipeLocation(touch))) return;
   const up = start.y - touch.clientY;
-  if (up >= 72 && up > 1.5*Math.abs(start.x-touch.clientX)) nextVoiceRoom(start.room);
+  if (up >= 72 && up > 1.5*Math.abs(start.x-touch.clientX)) nextVoiceRoom(start.room,start.version);
 }, {passive:true});
 
 function makeSleepRoomCard(people=0){
@@ -2452,6 +2475,7 @@ el('declineInvite').onclick = () => updateRoom('decline-invite',{}).catch(error=
 el('giftButton').onclick = openGifts;
 const emojiTray = el('emojiTray');
 el('emojiButton').onclick = () => {
+  cancelVoiceRoomSwipe();
   emojiTray.hidden = !emojiTray.hidden;
   el('emojiButton').setAttribute('aria-expanded',String(!emojiTray.hidden));
   if(!emojiTray.hidden){videoReactionNotice='';paintVideoReactionPicker(connection);}
