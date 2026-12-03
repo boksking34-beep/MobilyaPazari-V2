@@ -1,37 +1,108 @@
 'use strict';
 (() => {
   const looks={
-    spotlight:['Sahne Işığı','#84dbff'],
-    gold:['Altın Geçit','#ffcb77'],
-    aurora:['Kuzey Işıkları','#aee8db'],
-    eclipse:['Altın Tutulma','#ffb66e'],
-    management:['YÖNETİM · ÖZEL AÇILIŞ','#ffe2a7'],
+    spotlight:'#84dbff',gold:'#ffcb77',aurora:'#aee8db',eclipse:'#ffb66e',management:'#ffe2a7',
   };
+  const videoVersion='full10-creatures-v2';
   const styles=document.createElement('style');
   styles.textContent=`
-    .roomEntryFx{position:fixed;z-index:9000;top:max(65px,calc(env(safe-area-inset-top) + 44px));left:50%;
-      width:min(90vw,460px);aspect-ratio:16/9;transform:translateX(-50%);pointer-events:none;isolation:isolate;overflow:hidden;
-      border:1px solid color-mix(in srgb,var(--entry-accent) 70%,transparent);border-radius:20px;
-      background:radial-gradient(ellipse at 50% 26%,color-mix(in srgb,var(--entry-accent) 29%,#11101d),#11101de8 78%);
-      box-shadow:0 12px 38px #050407a8;text-align:center;color:#fff}
+    .roomEntryFx{position:fixed;inset:0;width:100%;height:100%;height:100dvh;z-index:11000;
+      pointer-events:none;isolation:isolate;overflow:hidden;text-align:center;color:#fff;
+      margin:0;padding:0;border:0;border-radius:0;max-width:none;max-height:none;box-sizing:border-box;
+      background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--entry-accent) 27%,#100e18),#08070d 82%)}
     .roomEntryFx.video-pending video{opacity:0}
-    .roomEntryFx video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:1;transition:opacity .25s ease}
-    .roomEntryFx::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 18%,#0a061310 47%,#090512f5 100%)}
-    .roomEntryFx div{position:absolute;bottom:11%;left:8%;right:8%;line-height:1.3;text-shadow:0 2px 12px #000}
-    .roomEntryFx small{font:800 clamp(9px,2.2vw,13px) system-ui;color:var(--entry-accent);letter-spacing:.14em;display:block}
-    .roomEntryFx strong{font:800 clamp(15px,4.6vw,26px) system-ui;display:block;margin-top:4px;overflow-wrap:anywhere}
-    .roomEntryFx[data-effect="management"]{border-width:2px;box-shadow:0 10px 48px #dd891b55,0 9px 22px #0009}
-    .roomEntryFx[data-effect="management"] small{letter-spacing:.22em}
-    @media (prefers-reduced-motion:reduce){.roomEntryFx{aspect-ratio:auto;min-height:74px}.roomEntryFx div{position:relative;inset:auto;margin:14px 9px}}
+    .roomEntryFx video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
+      z-index:-2;opacity:1;transition:opacity .25s ease;margin:0;border:0;border-radius:0;max-width:none;max-height:none}
+    .roomEntryFx::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 54%,#0a061350 76%,#090512d0 100%)}
+    .roomEntryIdentity{position:absolute;bottom:max(calc(env(safe-area-inset-bottom) + 26px),13%);left:5%;right:5%;
+      margin:auto;width:max-content;max-width:90%;display:flex;align-items:center;gap:11px;text-align:left;
+      padding:8px 14px 8px 8px;border:1px solid color-mix(in srgb,var(--entry-accent) 45%,transparent);
+      border-radius:999px;background:#11101cad;box-shadow:0 8px 30px #03020785;line-height:1.18;text-shadow:0 2px 8px #000}
+    .roomEntryAvatar{position:relative;flex:0 0 52px;width:52px;height:52px;border-radius:50%;overflow:hidden;
+      background:#3d304d;box-shadow:0 0 0 1px var(--entry-accent);display:grid;place-items:center;
+      color:var(--entry-accent);font:800 17px system-ui;text-shadow:none}
+    .roomEntryAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+    .roomEntryAvatar img[hidden]{display:none}
+    .roomEntryCaption{display:grid;gap:4px;min-width:0}
+    .roomEntryName{font:800 clamp(16px,4.3vw,25px) system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .roomEntryLevel{color:var(--entry-accent);font:800 11px system-ui;letter-spacing:.07em}
+    @media (orientation:landscape) and (max-height:480px){.roomEntryIdentity{bottom:max(env(safe-area-inset-bottom),7%)}}
   `;
   document.head.append(styles);
   let current=null,timer=null;
   let queue=[];
   const recent=new Map();
+  let soundOn=false,audioCtx=null;
+  const sounds=new Map();
+  const soundButtons=()=>document.querySelectorAll('[data-entry-sound]');
+  try{soundOn=localStorage.getItem('partygo.entrySound')==='on';}catch{}
+  function paintSound(){
+    for(const button of soundButtons()){
+      button.setAttribute('aria-pressed',String(soundOn));
+      button.textContent=(soundOn?'🔊':'🔇')+' Giriş sesi';
+    }
+  }
+  function unlockAudio(){
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio||!soundOn)return;
+    try{
+      audioCtx||=new Audio();
+      if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{});
+    }catch{}
+  }
+  function stopEffectSound(){
+    const source=current?.sound;
+    if(!source)return;
+    current.sound=null;
+    try{source.stop();source.disconnect();}catch{}
+  }
+  function bufferFor(tier){
+    if(!sounds.has(tier)){
+      const request=fetch('/entry-audio/'+tier+'.mp3?v='+videoVersion).then(response=>{
+        if(!response.ok)throw Error('Ses alınamadı');
+        return response.arrayBuffer();
+      }).then(bytes=>audioCtx.decodeAudioData(bytes))
+        .catch(error=>{sounds.delete(tier);throw error;});
+      sounds.set(tier,request);
+    }
+    return sounds.get(tier);
+  }
+  async function playEffectSound(card,clip,tier){
+    if(!soundOn||!audioCtx||audioCtx.state!=='running')return;
+    try{
+      const buffer=await bufferFor(tier);
+      if(!soundOn||current?.node!==card||current.sound||clip.paused||clip.ended||document.hidden)return;
+      const offset=clip.currentTime;
+      if(offset>=buffer.duration)return;
+      const source=audioCtx.createBufferSource();
+      source.buffer=buffer;
+      source.connect(audioCtx.destination);
+      current.sound=source;
+      source.start(0,offset);
+      source.onended=()=>{if(current?.sound===source)current.sound=null;source.disconnect();};
+    }catch{}
+  }
+  function bindSound(){
+    paintSound();
+    for(const button of soundButtons())button.addEventListener('click',()=>{
+      soundOn=!soundOn;
+      try{localStorage.setItem('partygo.entrySound',soundOn?'on':'off');}catch{}
+      paintSound();
+      if(!soundOn){stopEffectSound();return;}
+      unlockAudio();
+      const clip=current?.node.querySelector('video');
+      if(clip&&!clip.paused)playEffectSound(current.node,clip,current.tier);
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindSound,{once:true});
+  else bindSound();
+  document.addEventListener('pointerdown',unlockAudio,{passive:true});
+
 
   function dismiss(){
     clearTimeout(timer);
     const node=current?.node;
+    stopEffectSound();
     current=null;
     if(!node)return;
     const clip=node.querySelector('video');
@@ -43,37 +114,71 @@
     while(queue.length && Date.now()-queue[0].at>11000)queue.shift();
     const event=queue.shift();
     if(!event||document.hidden)return;
-    const {tier,name}=event;
-    const [label,color]=looks[tier];
+    const {tier,name,level,id}=event;
     const card=document.createElement('section');
     card.className='roomEntryFx video-pending';
     card.dataset.effect=tier;
-    card.style.setProperty('--entry-accent',color);
+    card.style.setProperty('--entry-accent',looks[tier]);
     card.setAttribute('role','status');
-    const caption=document.createElement('div');
-    const tag=document.createElement('small');
-    tag.textContent=label;
+    card.setAttribute('aria-label',name+' katıldı, seviye '+level);
+    const identity=document.createElement('div');
+    identity.className='roomEntryIdentity';
+    const avatar=document.createElement('span');
+    avatar.className='roomEntryAvatar';
+    avatar.setAttribute('aria-hidden','true');
+    const placeholder=document.createElement('span');
+    placeholder.textContent=Array.from(name)[0]?.toLocaleUpperCase('tr-TR')||'Ü';
+    avatar.append(placeholder);
+    if(id){
+      const img=document.createElement('img');
+      img.alt='';
+      img.hidden=true;
+      img.decoding='async';
+      img.onload=()=>{img.hidden=false;placeholder.remove();};
+      img.onerror=()=>img.remove();
+      img.src='/profile/avatar?id='+encodeURIComponent(id);
+      avatar.append(img);
+    }
+    const caption=document.createElement('span');
+    caption.className='roomEntryCaption';
     const title=document.createElement('strong');
-    title.textContent=name+' katıldı';
-    caption.append(tag,title);
-    card.append(caption);
+    title.className='roomEntryName';
+    title.textContent=name;
+    const badge=document.createElement('span');
+    badge.className='roomEntryLevel';
+    badge.textContent='LVL '+level;
+    caption.append(title,badge);
+    identity.append(avatar,caption);
+    card.append(identity);
     current={node:card,tier};
     document.body.append(card);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(!reduced){
-      const clip=document.createElement('video');
-      clip.muted=true;
-      clip.defaultMuted=true;
-      clip.playsInline=true;
-      clip.disablePictureInPicture=true;
-      clip.setAttribute('aria-hidden','true');
-      clip.src='/entry-videos/'+tier+'.mp4';
-      clip.addEventListener('playing',()=>card.classList.remove('video-pending'),{once:true});
-      card.prepend(clip);
-      clip.play().catch(()=>{clip.remove();});
-      card.animate?.([{opacity:0,transform:'translate(-50%,-6px) scale(.97)'},{opacity:1,transform:'translateX(-50%)'}],310);
-    }
-    timer=setTimeout(next,reduced?2200:(tier==='management'?4350:3400));
+    if(reduced){timer=setTimeout(next,2200);return;}
+    const clip=document.createElement('video');
+    clip.muted=true;
+    clip.defaultMuted=true;
+    clip.playsInline=true;
+    clip.disablePictureInPicture=true;
+    clip.setAttribute('aria-hidden','true');
+    const portrait=matchMedia('(orientation: portrait)').matches;
+    clip.src='/entry-videos/'+tier+(portrait?'-portrait':'')+'.mp4?v='+videoVersion;
+    let started=false;
+    clip.addEventListener('playing',()=>{
+      if(current?.node!==card)return;
+      playEffectSound(card,clip,tier);
+      if(started)return;
+      started=true;
+      card.classList.remove('video-pending');
+      clearTimeout(timer);
+      timer=setTimeout(next,11250); // hard stop only if playback cannot finish
+    });
+    for(const reason of ['waiting','pause','seeking'])clip.addEventListener(reason,()=>{if(current?.node===card)stopEffectSound();});
+    clip.addEventListener('ended',()=>{if(current?.node===card)next();},{once:true});
+    clip.addEventListener('error',()=>clip.remove(),{once:true});
+    card.prepend(clip);
+    timer=setTimeout(next,10000);
+    clip.play().catch(()=>clip.remove());
+    card.animate?.([{opacity:0},{opacity:1}],280);
   }
   function show(participant){
     if(!participant||document.hidden)return false;
@@ -88,7 +193,12 @@
     if((recent.get(key)||0)>now-10000)return true;
     recent.set(key,now);
     if(recent.size>100)recent.delete(recent.keys().next().value);
-    const event={tier,name:tier==='management'?'ARAS':String(participant.name||'Üye').slice(0,64),at:now};
+    const rawId=metadata.member||participant.identity;
+    const id=typeof rawId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rawId)?rawId:null;
+    const levelValue=Number(metadata.level??metadata.progress?.level);
+    const level=Number.isInteger(levelValue)&&levelValue>=0?Math.min(180,levelValue):(tier==='management'?180:1);
+    const name=String(metadata.username||participant.name||'Üye').trim().slice(0,64)||'Üye';
+    const event={tier,id,name,level,at:now};
     if(tier==='management'&&current?.tier!=='management'){
       queue.unshift(event);
       next();

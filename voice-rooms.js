@@ -253,7 +253,7 @@ function createVoiceRooms({ account, body, db, service, level, entryEffect = asy
         hidden||resuming?null:entryEffect(user.id,{admin}).catch(()=>null),
       ]);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,entryEffect:entry,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
+        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,username:admin?'ARAS':profile.name,entryEffect:entry,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
       });
       const sources = hidden ? [] : mediaSources(isOwner || (resuming && state.seats.has(identity)),canPlayMedia);
       token.addGrant({

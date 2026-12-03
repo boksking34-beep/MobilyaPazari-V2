@@ -25,3 +25,28 @@ test('only approved bank topups are used, never the current wallet balance',asyn
  }};
  assert.equal(await readEntryTier(db,'member'),'aurora');
 });
+
+test('every enabled entrance video is exactly ten seconds, including the portrait management cut',()=>{
+ const {readFileSync}=require('node:fs');
+ const {join}=require('node:path');
+ for(const id of ['spotlight','gold','aurora','eclipse','management'].flatMap(id=>[id,id+'-portrait'])){
+  const video=readFileSync(join(__dirname,'..','entry-videos',id+'.mp4'));
+  const movieHeader=video.indexOf('mvhd');
+  assert.ok(movieHeader>0,id);
+  assert.equal(video[movieHeader+4],0,id);
+  assert.equal(video.readUInt32BE(movieHeader+20)/video.readUInt32BE(movieHeader+16),10,id);
+  assert.ok(video.indexOf('moov')<video.indexOf('mdat'),id);
+ }
+});
+
+
+test('all entry themes have a separate sound mix and chronological impact cues',()=>{
+ const {statSync}=require('node:fs');
+ const {join}=require('node:path');
+ const timing=require('../entry-source/impact-timing.json');
+ assert.deepEqual(Object.keys(timing),['spotlight','gold','aurora','eclipse','management']);
+ for(const [id,impacts] of Object.entries(timing)){
+  assert.ok(statSync(join(__dirname,'..','entry-audio',id+'.mp3')).size > 1000);
+  assert.ok(impacts.length>=2 && impacts.every(([s,weight],i)=>s>0 && s<10 && weight>0 && (!i || s>impacts[i-1][0])),id);
+ }
+});
