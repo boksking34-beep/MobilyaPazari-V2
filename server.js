@@ -201,6 +201,7 @@ const cosmeticStatic=new Map([
   ['/cosmetic-shop.js',['cosmetic-shop.js','text/javascript; charset=utf-8']],
   ['/cosmetic-shop.css',['cosmetic-shop.css','text/css; charset=utf-8']],
   ['/voice-seat-fit.css',['voice-seat-fit.css','text/css; charset=utf-8']],
+  ['/room-invite-picker.css',['room-invite-picker.css','text/css; charset=utf-8']],
   ['/voice-custom-background-client.js',['voice-custom-background-client.js','text/javascript; charset=utf-8']],
   ['/voice-reaction-video.css',['voice-reaction-video.css','text/css; charset=utf-8']],
   ['/voice-reaction-catalog.js',['voice-reaction-catalog.js','text/javascript; charset=utf-8']],

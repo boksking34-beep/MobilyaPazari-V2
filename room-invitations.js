@@ -6,6 +6,30 @@ function roomType(room){
   if(room.startsWith('seller-')&&uuid.test(room.slice(7)))return 'live';
 }
 
+const maxTargets=20;
+function normalizeTargets(value){
+  if(!Array.isArray(value)||!value.length||value.length>maxTargets*5)return null;
+  const normalized=new Set();
+  for(const target of value){
+    if(typeof target!=='string'||!uuid.test(target))return null;
+    normalized.add(target.toLowerCase());
+    if(normalized.size>maxTargets)return null;
+  }
+  return [...normalized];
+}
+function participantMember(p,type){
+  if(typeof p?.identity!=='string'||(p.kind!=null&&p.kind!==0&&p.kind!=='STANDARD')||
+    (p.state!=null&&p.state!==2&&p.state!=='ACTIVE')||p.permission?.hidden)return null;
+  if(type==='voice')return uuid.test(p.identity)?p.identity.toLowerCase():null;
+  if(p.identity.startsWith('host-')&&uuid.test(p.identity.slice(5)))return p.identity.slice(5).toLowerCase();
+  if(!p.identity.startsWith('viewer-'))return null;
+  try{
+    const metadata=JSON.parse(p.metadata||'{}');
+    return metadata?.invisible!==true&&typeof metadata?.member==='string'&&uuid.test(metadata.member)?
+      metadata.member.toLowerCase():null;
+  }catch{return null;}
+}
+
 function createRoomInvitations({db,account,body,service,memberSocial,origin}){
   let ready;
   return async function handle(req,reply){
@@ -37,7 +61,9 @@ function createRoomInvitations({db,account,body,service,memberSocial,origin}){
         AND ${eligible('$1','i.sender')} ORDER BY i.expires_at DESC LIMIT 50`,[user.id]);
       return reply(200,rows);
     }
-    const data=await body(req)||{};
+    let data;
+    try{data=await body(req,16000)||{};}
+    catch{return reply(400,{error:'Geçersiz davet bilgisi.'});}
     const {action,target,room}=data;
     if(action==='seen'){
       const invites=data.invites;
@@ -53,9 +79,11 @@ function createRoomInvitations({db,account,body,service,memberSocial,origin}){
       return reply(200,{ok:true});
     }
     const type=typeof room==='string'&&roomType(room);
-    if(!type||typeof target!=='string'||!uuid.test(target)||target.toLowerCase()===user.id)
-      return reply(400,{error:'Oda veya üye geçersiz.'});
+    const sender=user.id.toLowerCase();
+    if(!type)return reply(400,{error:'Oda veya üye geçersiz.'});
     if(action==='dismiss'||action==='join'){
+      if(typeof target!=='string'||!uuid.test(target)||target.toLowerCase()===sender)
+        return reply(400,{error:'Oda veya üye geçersiz.'});
       const version=typeof data.invite_version==='string'?data.invite_version:null;
       if(version&&version.length>55)return reply(400,{error:'Geçersiz davet bilgisi.'});
       if(action==='dismiss'){
@@ -71,8 +99,13 @@ function createRoomInvitations({db,account,body,service,memberSocial,origin}){
           AND ${eligible('$1','i.sender')} RETURNING i.room`,[user.id,target,room,version]);
       return joined.rowCount?reply(200,{ok:true}):reply(409,{error:'Davet artık geçerli değil.'});
     }
-    if(action!=='send')return reply(400,{error:'Geçersiz davet işlemi.'});
-    if(await memberSocial.friendship(user.id,target)!=='friends')
+    const batch=action==='send-batch';
+    if(action!=='send'&&!batch)return reply(400,{error:'Geçersiz davet işlemi.'});
+    const targets=normalizeTargets(batch?data.targets:[target]);
+    if(!targets||(!batch&&targets[0]===sender))return reply(400,{
+      error:batch?'En fazla 20 farklı geçerli üye seçebilirsin.':'Oda veya üye geçersiz.'
+    });
+    if(!batch&&await memberSocial.friendship(sender,targets[0])!=='friends')
       return reply(403,{error:'Yalnızca arkadaşlarına oda daveti gönderebilirsin.'});
     const client=service();
     if(!client)return reply(503,{error:'Oda bağlantısı hazır değil.'});
@@ -80,18 +113,41 @@ function createRoomInvitations({db,account,body,service,memberSocial,origin}){
       if(error.status===404||error.code==='not_found')return [];
       throw error;
     });
-    const present=type==='voice'?participants.some(p=>p.identity===user.id):
-      participants.some(p=>p.identity==='host-'+room.slice(7))&&participants.some(p=>{
-        if(p.identity==='host-'+user.id)return true;
-        if(!p.identity.startsWith('viewer-'))return false;
-        try{return JSON.parse(p.metadata||'{}').member===user.id}catch{return false}
-      });
-    if(!present)return reply(409,{error:'Davet göndermek için odaya bağlı olmalısın.'});
-    await db.query('DELETE FROM room_invitations WHERE expires_at<=now()');
-    const result=await db.query(`INSERT INTO room_invitations(sender,recipient,room,expires_at)
-      SELECT $1,u.id,$3,now()+interval '15 minutes' FROM users u WHERE u.id=$2 AND NOT u.blocked
-      AND ${eligible('$1','$2')} ON CONFLICT DO NOTHING RETURNING room`,[user.id,target,room]);
-    return reply(200,{sent:result.rowCount>0});
+    const visible=participants.map(p=>({identity:p?.identity,member:participantMember(p,type)})).filter(p=>p.member);
+    const inRoom=new Set(visible.map(p=>p.member));
+    const hasHost=type==='voice'||visible.some(p=>p.identity==='host-'+room.slice(7));
+    if(!hasHost||!inRoom.has(sender))
+      return reply(409,{error:'Davet göndermek için odaya bağlı olmalısın.'});
+
+    // Bound expiry cleanup so large historical tables do not make one invitation expensive.
+    await db.query(`DELETE FROM room_invitations
+      WHERE expires_at<=statement_timestamp() AND (recipient,sender,room) IN (SELECT recipient,sender,room FROM room_invitations
+        WHERE expires_at<=statement_timestamp() ORDER BY expires_at LIMIT 250)`);
+    // Resolve eligibility at insert time; an inaccessible account must not reveal presence.
+    // Old rows may be refreshed after expiry, but active rows retain their unread state.
+    const {rows}=await db.query(`
+      WITH eligible AS (
+        SELECT u.id FROM users u
+        WHERE u.id=ANY($2::uuid[]) AND u.id<>$1::uuid AND NOT u.blocked
+          AND NOT EXISTS (SELECT 1 FROM delegated_account_bans ban
+            WHERE ban.target_id=u.id AND ban.expires_at>statement_timestamp() AND u.role<>'admin')
+          AND ${eligible('$1','u.id')}
+      ), sent AS (
+        INSERT INTO room_invitations(sender,recipient,room,expires_at)
+        SELECT $1::uuid,e.id,$3,statement_timestamp()+interval '15 minutes' FROM eligible e
+        WHERE NOT(e.id=ANY($4::uuid[])) ORDER BY e.id
+        ON CONFLICT(recipient,sender,room) DO UPDATE
+          SET expires_at=EXCLUDED.expires_at,seen_at=NULL
+          WHERE room_invitations.expires_at<=statement_timestamp()
+        RETURNING recipient
+      )
+      SELECT e.id::text AS target,CASE WHEN e.id=ANY($4::uuid[]) THEN 'in_room'
+        WHEN s.recipient IS NULL THEN 'already_invited' ELSE 'sent' END AS status
+      FROM eligible e LEFT JOIN sent s ON s.recipient=e.id`,
+      [sender,targets,room,targets.filter(id=>inRoom.has(id))]);
+    const resultsById=new Map(rows.map(row=>[row.target,row.status]));
+    const results=targets.map(target=>({target,status:resultsById.get(target)||'ineligible'}));
+    return reply(200,batch?{results}:{sent:results[0].status==='sent'});
   };
 }
 module.exports={createRoomInvitations};

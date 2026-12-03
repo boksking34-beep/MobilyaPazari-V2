@@ -1,0 +1,87 @@
+/* Shared friend picker for voice and live rooms. Does not style the Messages inbox. */
+.pgRoomInvitePicker {
+  box-sizing:border-box;
+  width:min(calc(100% - 24px),455px);
+  max-width:none;
+  max-height:calc(100dvh - 30px);
+  inset:auto 0 max(10px,env(safe-area-inset-bottom));
+  margin:0 auto;
+  padding:0;
+  overflow:hidden;
+  overscroll-behavior:contain;
+  color:#f9f4ff;
+  color-scheme:dark;
+  background:linear-gradient(154deg,rgba(41,33,69,.98),rgba(22,21,44,.98) 56%,rgba(23,18,39,.99));
+  border:1px solid #c0a9f178;
+  border-radius:23px;
+  box-shadow:0 22px 80px #080513cc,inset 0 1px #ead7ff29;
+}
+.pgRoomInvitePicker::backdrop{background:#08081888}
+@supports(backdrop-filter:blur(10px)){
+  .pgRoomInvitePicker{background:linear-gradient(154deg,#32234ce9,#17192fe9 58%,#191328f5);backdrop-filter:blur(20px)}
+  .pgRoomInvitePicker::backdrop{backdrop-filter:blur(3px)}
+}
+.pgRoomInviteShell {
+  display:grid;
+  grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto auto;
+  max-height:calc(100dvh - max(22px,env(safe-area-inset-bottom)));
+  padding:14px;
+  font:500 14px/1.4 system-ui,sans-serif;
+}
+.pgRoomInvitePicker [hidden]{display:none!important}
+.pgRoomInviteHeader{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.pgRoomInviteMark{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:13px;color:#eee0ff;
+  font-size:20px;background:linear-gradient(145deg,#805aadaa,#45366dae);border:1px solid #c9aff578}
+.pgRoomInviteTitleWrap{flex:1;min-width:0}
+.pgRoomInvitePicker .pgRoomInviteTitleWrap h2{margin:0 0 3px;font:730 clamp(16px,4.45vw,22px)/1.12 system-ui,sans-serif;color:#fcf7ff}
+.pgRoomInvitePicker .pgRoomInviteTitleWrap p{margin:0;font-size:11px;color:#d4c7e8}
+.pgRoomInvitePicker :is(button,input){font-family:inherit}
+.pgRoomInvitePicker :is(button,input):focus-visible,.pgRoomInviteRow:focus-within{outline:2px solid #ecd9ff;outline-offset:2px}
+.pgRoomInvitePicker .pgRoomInviteClose {
+  flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;margin:0;color:#f3e9ff;font-size:22px;
+  border-radius:13px;border:1px solid #d7beff42;background:#dbcaff13;line-height:1;cursor:pointer
+}
+.pgRoomInviteSearch{display:flex;align-items:center;gap:10px;padding:0 11px;min-height:43px;border-radius:13px;
+  border:1px solid #c3aff944;background:#100f2288}
+.pgRoomInviteSearchIcon{position:relative;display:block;width:13px;height:13px;flex:0 0 13px;border:1.6px solid #d3c1f1;border-radius:50%;margin-right:2px}
+.pgRoomInviteSearchIcon::after{content:"";position:absolute;width:6px;height:1.6px;border-radius:2px;background:#d3c1f1;right:-5px;bottom:-2px;transform:rotate(46deg)}
+.pgRoomInvitePicker .pgRoomInviteSearch input{box-sizing:border-box;display:block;width:100%;min-width:0;outline:none!important;background:none;border:0;
+  color:#f8f0ff;margin:0;padding:9px 0;font-size:16px;line-height:1.4}
+.pgRoomInviteSearch:focus-within{border-color:#d4b0ff;box-shadow:0 0 0 2px #a979ff30}
+.pgRoomInviteSearch input::placeholder{color:#c3b2d4;opacity:1}
+.pgRoomInviteTools{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:37px;padding-inline:1px;color:#e9dcfa;font-size:12px;font-weight:670}
+.pgRoomInvitePicker :is(.pgRoomInviteClear,.pgRoomInviteRetry){border:0;background:none;color:#dcc5ff;font-size:12px;min-height:36px;margin:0;padding:4px 1px;cursor:pointer}
+.pgRoomInvitePicker .pgRoomInviteList{list-style:none;display:grid;grid-auto-rows:max-content;align-content:start;gap:5px;padding:2px;margin:0;
+  min-height:0;max-height:min(44dvh,315px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.pgRoomInviteItem{min-width:0;padding:0;margin:0}
+.pgRoomInviteRow{
+  display:grid;grid-template-columns:42px minmax(0,1fr) 24px;gap:10px;align-items:center;position:relative;
+  min-width:0;min-height:55px;box-sizing:border-box;padding:5px 9px 5px 7px;margin:0;border-radius:13px;
+  border:1px solid #c8b2ec31;background:#bb9cf414;cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.pgRoomInviteRow.is-selected{border-color:#cfb1ffcb;background:#a171e642}
+.pgRoomInviteRow.is-finished{cursor:default;background:#b8acf20c}
+.pgRoomInviteAvatar{display:grid;place-items:center;position:relative;width:40px;height:40px;overflow:hidden;border-radius:50%;border:1px solid #d6baef68;
+  color:#f5e6ff;background:linear-gradient(145deg,#5d427e,#342550);font-size:14px;font-weight:800}
+.pgRoomInviteAvatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.pgRoomInviteMember{display:grid;gap:2px;min-width:0}
+.pgRoomInviteName{font-size:13px;line-height:1.3;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff4ff}
+.pgRoomInviteRowStatus{color:#d2c2e9;font-size:10px;line-height:1.3}
+.pgRoomInvitePicker .pgRoomInviteCheck{position:absolute;opacity:0;inline-size:24px;block-size:24px;inset-inline-end:9px;
+  margin:0;pointer-events:none}
+.pgRoomInviteCheckmark{display:grid;place-items:center;width:21px;height:21px;border:1px solid #cdbee4a8;border-radius:7px;color:#fff;pointer-events:none}
+.pgRoomInviteCheck:checked+.pgRoomInviteCheckmark{background:#8154c4;border-color:#e1cbff}
+.pgRoomInviteCheck:checked+.pgRoomInviteCheckmark::before{content:"✓";font-weight:850;font-size:15px}
+.pgRoomInviteCheck:disabled+.pgRoomInviteCheckmark{opacity:.4}
+.pgRoomInvitePicker :is(.pgRoomInviteEmpty,.pgRoomInviteFeedback){margin:0;line-height:1.45;font-size:12px;color:#e3d3f4;overflow-wrap:anywhere}
+.pgRoomInvitePicker .pgRoomInviteEmpty{padding:16px 4px 13px;text-align:center}
+.pgRoomInvitePicker .pgRoomInviteFeedback:not(:empty){padding:8px 1px 3px}
+.pgRoomInviteFooter{display:grid;gap:7px;padding-top:9px;margin-top:5px;border-top:1px solid #d7beff26}
+.pgRoomInviteFooter small{font-size:11px;color:#d1c7e5}
+.pgRoomInvitePicker .pgRoomInviteSend{
+  width:100%;min-height:45px;margin:0;padding:8px 10px;border:1px solid #d3b5ff8c;border-radius:13px;color:#fff7ff;
+  background:linear-gradient(125deg,#7750b8,#55368a);font-size:14px;font-weight:800;cursor:pointer;
+}
+.pgRoomInvitePicker button:disabled{opacity:.52;cursor:default}
+@media(min-width:640px) and (min-height:540px){.pgRoomInvitePicker{inset:0;margin:auto}}
+@media(max-height:420px){.pgRoomInviteShell{padding:9px}.pgRoomInviteHeader{margin-bottom:5px}.pgRoomInviteTools{min-height:27px}.pgRoomInviteFooter{gap:2px}.pgRoomInvitePicker .pgRoomInviteList{max-height:35dvh}}

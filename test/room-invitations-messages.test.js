@@ -16,6 +16,7 @@ test('durable message invitations retain the old schema and remain private to el
  await pg.exec(`
   CREATE TABLE users(id uuid PRIMARY KEY,role text,public_id bigint,username text,blocked boolean DEFAULT false);
   CREATE TABLE member_blocks(actor uuid,target uuid);
+  CREATE TABLE delegated_account_bans(target_id uuid,expires_at timestamptz);
   CREATE TABLE room_invitations(sender uuid REFERENCES users(id),recipient uuid REFERENCES users(id),room text,expires_at timestamptz,
     PRIMARY KEY(recipient,sender,room));
   CREATE TABLE member_friendships(member_a uuid,member_b uuid,accepted boolean);
