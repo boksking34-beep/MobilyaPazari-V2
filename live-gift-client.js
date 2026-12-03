@@ -8,13 +8,13 @@ function giftPicture(gift) {
 const giftSeen = new Set();
 let giftOverlay;
 function renderGift(event) {
-  const { gift, id, sender } = event;
+  const { gift, id, sender, recipient } = event;
   if (!Object.hasOwn(giftCatalog, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
   giftSeen.add(id);
   if (giftSeen.size > 100) giftSeen.delete(giftSeen.values().next().value);
   playGift(gift);
   window.alsatGiftEffects?.dismiss(giftOverlay);
-  const caption=String(sender || 'Üye').slice(0,80)+' · '+giftCatalog[gift].name;
+  const caption=String(sender || 'Üye').slice(0,80)+(recipient?' → '+String(recipient).slice(0,80):'')+' · '+giftCatalog[gift].name;
   giftOverlay=window.alsatGiftEffects?.play(gift,caption);
 }
 
@@ -26,6 +26,79 @@ function renderGift(event) {
   let opener;
   let pageScroll = 0;
   let touch = null;
+  const selectRecipient=el('liveGiftRecipient');
+  const personCard=el('livePersonCard');
+  let profileId=null;
+  const memberId=participant=>{
+    try {
+      const id=JSON.parse(participant?.metadata||'{}').member;
+      return typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id)?id:null;
+    }catch{return null;}
+  };
+  function hostParticipant(){
+    if(!room||!code)return null;
+    const identity='host-'+code.slice(7);
+    return room.localParticipant?.identity===identity?room.localParticipant:room.remoteParticipants?.get(identity);
+  }
+  function recipients(){
+    const host=hostParticipant();
+    const people=[host,room?.localParticipant,...(room?.remoteParticipants?.values()||[])];
+    return new Map(people.reduce((rows,p)=>{
+      const id=memberId(p);
+      if(id&&!rows.some(([key])=>id===key))rows.push([id,p]);
+      return rows;
+    },[]));
+  }
+  function refreshRecipients(preferred){
+    if(!dialog.open)return;
+    const previous=preferred??selectRecipient.value;
+    const entries=recipients();
+    const host=memberId(hostParticipant());
+    const options=[new Option('Bir alıcı seç','')];
+    for(const [id,p] of entries)options.push(new Option((p.name||'Üye')+(id===host?' · Yayıncı':''),id));
+    if(previous&&!entries.has(previous)){
+      options.push(new Option('Seçilen üye yayından ayrıldı',previous));
+      options.at(-1).disabled=true;
+    }
+    selectRecipient.replaceChildren(...options);
+    selectRecipient.value=previous||host||'';
+  }
+  selectRecipient.addEventListener('change',()=>{message.textContent='';});
+
+  function openProfile(participant){
+    const id=memberId(participant);
+    if(!id)return;
+    profileId=id;
+    const current=recipients().get(id);
+    el('livePersonName').textContent=(current||participant).name||'Üye';
+    const portrait=el('livePersonAvatar');
+    portrait.hidden=true;
+    portrait.removeAttribute('src');
+    if(member)chatAvatar(portrait,participant);
+    el('livePersonProfile').href='/#profil/'+encodeURIComponent(id);
+    el('livePersonFeedback').textContent='';
+    el('livePersonGift').hidden=!member||id===String(member.id)||!current;
+    if(!personCard.open)personCard.showModal();
+  }
+  function attachProfileTrigger(label,participant){
+    if(!memberId(participant))return;
+    const trigger=document.createElement('button');
+    trigger.type='button';
+    trigger.className='livePersonTrigger';
+    trigger.setAttribute('aria-label',(participant.name||'Üye')+' profil kartını aç');
+    label.replaceWith(trigger);
+    trigger.append(label);
+    trigger.onclick=()=>openProfile(participant);
+  }
+  el('sellerName').onclick=()=>openProfile(hostParticipant());
+  el('livePersonGift').onclick=()=>{
+    if(!recipients().has(profileId)){
+      el('livePersonFeedback').textContent='Bu kişi artık yayında değil.';return;
+    }
+    personCard.close();
+    openPanel(el('openGifts'),profileId);
+  };
+
 
   catalog.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch') touch = { id:event.pointerId, x:event.clientX, y:event.clientY, moved:false };
@@ -136,10 +209,14 @@ function renderGift(event) {
         if (event.detail && touch?.moved) return;
         operation(async () => {
         if (!room) throw Error('Önce canlı yayına bağlanın');
+        const recipient=selectRecipient.value;
+        const target=recipients().get(recipient);
+        if(!target)throw Error('Yayında olan bir alıcı seç.');
         if (cost && BigInt(data.balance) < BigInt(cost)) throw Error('Yetersiz bakiye. Aşağıdan jeton yükleyebilirsiniz.');
-        if (cost && !await confirmGift(name + ' · ' + cost + ' jeton · +'+xp+' XP')) return;
+        if (cost && !await confirmGift((target.name||'Üye')+' → '+name + ' · ' + cost + ' jeton · +'+xp+' XP')) return;
         if (!room || !dialog.open) return;
-        const result = await api('/send', { room: code, gift: id, price:cost });
+        if(!recipients().has(recipient))throw Error('Seçtiğin kişi artık yayında değil.');
+        const result = await api('/send', { room: code, gift: id, price:cost, recipient });
         dialog.close();
         renderGift(result.event);
         if (result.event.progress && typeof result.event.member === 'string')
@@ -157,25 +234,30 @@ function renderGift(event) {
   }
 
   el('giftManagement').onclick = () => location.assign('/yonetim/odemeler');
-  el('openGifts').onclick = event => {
+  function openPanel(trigger,preferred){
+    if (busy) return;
     if (!dialog.open) {
-      opener = event.currentTarget;
-      pageScroll = window.scrollY;
-      touch = null;
+      opener=trigger;
+      pageScroll=window.scrollY;
+      touch=null;
+      selectRecipient.replaceChildren();
       dialog.showModal();
     }
+    refreshRecipients(preferred);
     if (!member) {
-      message.textContent = 'Hediye göndermek için PartyGo hesabınıza giriş yapın.';
+      message.textContent='Hediye göndermek için PartyGo hesabınıza giriş yapın.';
       return;
     }
     operation(loadPanel);
-  };
+  }
+  el('openGifts').onclick=event=>openPanel(event.currentTarget);
   const topup = window.setupGiftTopup({el, api, refresh:loadPanel, operation, message});
   mute.hidden = false;
   dialog.querySelector('header').after(mute);
-  window.liveGiftEffects = { render: renderGift, controls(active) {
+  window.liveGiftEffects = { render:renderGift, attachProfileTrigger, refreshRecipients, controls(active) {
     if (!active) {
       if (dialog.open) dialog.close();
+      if(personCard.open)personCard.close();
       window.alsatGiftEffects?.dismiss(giftOverlay);
       giftSeen.clear();
     }

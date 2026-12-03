@@ -3,6 +3,7 @@ const path = require('node:path');
 const { DataPacket_Kind } = require('livekit-server-sdk');
 const { spend, submit, review, gifts, giftXp, giftCost, packages, packageAmountKurus } = require('./gift-wallet');
 const { readLevel, setBadge, rewards, badges, badgeLevels } = require('./gift-levels');
+const { readEntryTier } = require('./room-entry-tier');
 const { liveKitRoomService } = require('./live-guests');
 
 const origin = 'https://mobilya-pazari-v2.onrender.com';
@@ -11,6 +12,13 @@ const {feedbackRoom} = require('./voice-rooms');
 const voiceRoomPattern = /^voice-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const roomPattern = /^seller-[a-zA-Z0-9-]{1,80}$/;
 const schema = fs.readFileSync(path.join(__dirname, 'live-gifts.sql'), 'utf8');
+
+function liveMember(participant) {
+  try {
+    const id=JSON.parse(participant?.metadata || '{}').member;
+    return typeof id==='string'&&uuid.test(id)?id.toLowerCase():null;
+  } catch {return null;}
+}
 
 function paymentDetails() {
   const iban = (process.env.GIFT_PAYMENT_IBAN || '').replace(/\s+/g, '').toUpperCase();
@@ -140,6 +148,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       if (typeof b.room !== 'string' || (!voiceRoom && !roomPattern.test(b.room)) ||
           typeof b.gift !== 'string' || !Object.hasOwn(gifts, b.gift))
         return reply(400, { error: 'Geçersiz hediye veya yayın' });
+      if(!voiceRoom&&(b.recipients!==undefined||(b.recipient!==undefined&&(typeof b.recipient!=='string'||!uuid.test(b.recipient)))))
+        return reply(400,{error:'Canlı yayından bir alıcı seç.'});
       const allMics=voiceRoom&&b.recipient==='all-mics';
       const selected=voiceRoom&&!allMics ? (b.recipients ?? [b.recipient]) : [];
       if(voiceRoom&&!allMics&&(!Array.isArray(selected)||selected.length<1||selected.length>20||
@@ -162,13 +172,20 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         const hiddenHost=voiceRoom&&participants.some(p=>p.identity==='voice-monitor-'+visibleHostId);
         const sender = participants.find(p => {
           if (voiceRoom) return p.identity === String(user.id);
-          try { return JSON.parse(p.metadata || '{}').member === String(user.id); }
-          catch { return false; }
+          return liveMember(p)===String(user.id);
         });
         if ((!host && !permanent && !hiddenHost) || !sender)
           return reply(409,{error:'Hediye göndermek için aktif odaya veya yayına bağlanın'});
+        const liveTarget=!voiceRoom&&(b.recipient===undefined?host:participants.find(p=>liveMember(p)===b.recipient.toLowerCase()));
+        const liveRecipientId=!voiceRoom&&(liveTarget===host?host.identity.slice(5):liveMember(liveTarget));
+        if(!voiceRoom){
+          if(!liveTarget||!uuid.test(liveRecipientId||''))
+            return reply(409,{error:'Seçtiğin kişi artık yayında değil. Başka bir alıcı seç.'});
+          const active=await db.query('SELECT id FROM users WHERE id=$1 AND NOT blocked',[liveRecipientId]);
+          if(!active.rowCount)return reply(409,{error:'Seçtiğin kişi artık erişilebilir değil.'});
+        }
         const recipients=allMics ? participants.filter(p=>uuid.test(p.identity)&&(p===host||p.permission?.canPublish)) :
-          voiceRoom ? selected.map(id=>participants.find(p=>p.identity===id)).filter(Boolean) : [host];
+          voiceRoom ? selected.map(id=>participants.find(p=>p.identity===id)).filter(Boolean) : [liveTarget];
         if (voiceRoom) {
           if(!recipients.length||(!allMics&&recipients.length!==selected.length))
             return reply(409,{error:allMics?'Dolu mikrofon koltuğu yok.':'Seçtiğin alıcılardan biri odadan ayrıldı. Alıcıları tekrar seç.'});
@@ -182,13 +199,14 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         let event;
         const result = await spend(db, user, b.gift, async ({id,xp,cost},transaction,index)=>{
           const recipient=recipients[index];
-          const publisherId=voiceRoom ? (recipient===host||recipient.permission?.canPublish ? recipient.identity : null) : host.identity.slice(5);
+          const publisherId=voiceRoom ? (recipient===host||recipient.permission?.canPublish ? recipient.identity : null) : (recipient===host?liveRecipientId:null);
           const quota=admin ? gifts[b.gift]/2 : cost;
           if(publisherId&&quota>0){
             await transaction.query(`INSERT INTO broadcaster_quota(gift_id,recipient,points,guild_id)
               VALUES($1,$2,$3,(SELECT guild_id FROM broadcaster_guild_members WHERE user_id=$2))`,[id,publisherId,quota]);
           }
           if(voiceRoom)await transaction.query('INSERT INTO voice_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,recipient.identity]);
+          else await transaction.query('INSERT INTO live_gift_deliveries(gift_id,room,recipient_id) VALUES($1,$2,$3)',[id,b.room,liveRecipientId]);
           if(index!==recipients.length-1)return;
           const progress=await readLevel(transaction,user.id,{admin});
           event={progress,id,xp:xp*recipients.length,type:'gift',gift:b.gift,sender:(sender.name||'Üye').slice(0,80),member:String(user.id)};
@@ -196,11 +214,10 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           else if(voiceRoom&&recipients.length>1){
             const names=recipients.slice(0,2).map(p=>(p.name||'Üye').slice(0,28));
             event.recipient=names.join(', ')+(recipients.length>2?' +'+(recipients.length-2):'');
-          }else if(voiceRoom){
-            event.recipient=(recipient.name||'Üye').slice(0,80);
-            event.recipientId=recipient.identity;
           }else{
-            await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'});
+            event.recipient=(recipient.name||(voiceRoom?'Üye':'Yayıncı')).slice(0,80);
+            event.recipientId=voiceRoom?recipient.identity:liveRecipientId;
+            if(!voiceRoom)await client.sendData(b.room,Buffer.from(JSON.stringify(event)),DataPacket_Kind.RELIABLE,{topic:'alsat360.gift'});
           }
         },{quantity:recipients.length});
         if (voiceRoom) {
@@ -213,7 +230,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
         ).then(result=>!result.rows[0]?.locked).catch(()=>false));
         if (!voiceRoom || announceVoice) announcements.push({
           id:event.id, gift:event.gift, sender:event.sender, source:voiceRoom?'voice':'live',
-          recipient:voiceRoom?event.recipient:(host.name || 'Yayıncı').slice(0,80), at:Date.now(),
+          recipient:event.recipient, at:Date.now(),
         });
         if (announcements.length > 64) announcements.shift();
         if (!admin) {
@@ -231,6 +248,10 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
     }
     return reply(404, { error: 'Hediye işlemi bulunamadı' });
   }
+  liveGifts.entryEffect = async (userId,options) => {
+    await initialize();
+    return readEntryTier(db,userId,options);
+  };
   liveGifts.level = level;
   liveGifts.initialize = initialize;
   return liveGifts;

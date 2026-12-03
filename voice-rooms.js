@@ -28,7 +28,7 @@ const mediaSources = (mic,music) => [
 ];
 const siteOrigin = 'https://mobilya-pazari-v2.onrender.com';
 
-function createVoiceRooms({ account, body, db, service, level, vipFor, displayName, rolesFor, roomEvents, sessionHash }) {
+function createVoiceRooms({ account, body, db, service, level, entryEffect = async()=>null, vipFor, displayName, rolesFor, roomEvents, sessionHash }) {
   const rooms = new Map();
   const attempts = new Map();
   let settingsReady;
@@ -248,9 +248,12 @@ function createVoiceRooms({ account, body, db, service, level, vipFor, displayNa
       }
       const profile = await eligible(user.id);
       if (!profile) return reply(403, { error: 'Üye girişi gerekli.' });
-      const progress = await level(user.id,{admin}).catch(()=>null);
+      const [progress,entry] = await Promise.all([
+        level(user.id,{admin}).catch(()=>null),
+        hidden||resuming?null:entryEffect(user.id,{admin}).catch(()=>null),
+      ]);
       const token = new AccessToken(process.env.LIVEKIT_API_KEY.trim(), process.env.LIVEKIT_API_SECRET.trim(), {
-        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
+        identity: hidden ? monitorPrefix+user.id : String(user.id), name: admin ? 'ARAS' : await displayName(user.id,profile.name), ttl: '45s', metadata:JSON.stringify({admin,entryEffect:entry,level:progress?.level ?? (admin ? 180 : 0),badge:progress?.badge,roles:await rolesFor(user.id)}),
       });
       const sources = hidden ? [] : mediaSources(isOwner || (resuming && state.seats.has(identity)),canPlayMedia);
       token.addGrant({

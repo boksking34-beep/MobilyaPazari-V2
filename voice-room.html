@@ -222,7 +222,11 @@ body.in-room .roomQuickControls,.roomQuickControls{position:static;justify-conte
 #personProfileName{font-size:20px}
 #personProfile .voiceIdentity{flex-direction:row;flex-wrap:wrap}
 #personCard .actions{justify-content:center}
-#personGift{background:#7350b5;border-color:#ad89ec}
+#personGift{background:#d8b9f018;border:1px solid #e0c5ff70;color:#fff;border-radius:999px;padding:7px 12px}
+#personGift:focus-visible,.giftRecipientCard:focus-visible{outline:2px solid #ffe29b;outline-offset:2px}
+#personCardTools{display:flex;align-items:center;gap:6px}
+#giftRecipientList .giftRecipientCard{min-height:44px;touch-action:manipulation}
+#giftChangeRecipient{background:#dfb8fa19;border-color:#dfb8fa50;min-height:40px}
 #personMessageForm{display:flex;gap:5px;margin-top:8px}#personMessageText{flex:1;min-width:0;padding:6px;border-radius:8px}
 #chatForm[hidden],#voiceInvisible[hidden],#personBan[hidden]{display:none}
 #personBan{background:#831d39;color:#fff;border-color:#f47390}
@@ -334,6 +338,7 @@ body.in-room .seats{grid-auto-rows:84px}
 </style><link rel="stylesheet" href="/level-tiers.css">
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script>
 <script defer src="/gift-catalog.js"></script>
+<script defer src="/room-entry-effects.js"></script>
 <script defer src="/gift-effects.js"></script>
 <script defer src="/gift-topup-client.js"></script>
 <script defer src="/role-badges-client.js"></script>
@@ -506,16 +511,16 @@ body.in-room .seats{grid-auto-rows:84px}
 </form>
 </dialog>
 <dialog id="personCard" aria-labelledby="personCardTitle">
-<header><strong id="personCardTitle">Üye kartı</strong><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></header>
+<header><strong id="personCardTitle">Üye kartı</strong><div id="personCardTools"><button id="personGift" type="button" hidden>🎁 Hediye gönder</button><form method="dialog"><button aria-label="Üye kartını kapat">✕</button></form></div></header>
 <a id="personProfile" href="/" aria-label="Üyenin profilini aç"></a>
 <div id="personCurrentRoom"></div>
-<div class="actions personActions"><button id="personFriend" type="button" hidden>Arkadaş ekle</button><button id="personGift" type="button">Hediye gönder</button><button id="personMessage" type="button">Mesaj gönder</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personDelegate" type="button" hidden>Oda yetkisi ver</button><button id="personKick" type="button" hidden>Odadan çıkar</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
+<div class="actions personActions"><button id="personFriend" type="button" hidden>Arkadaş ekle</button><button id="personMessage" type="button">Mesaj gönder</button><button id="personBlock" type="button" disabled>Engelle</button><button id="personBan" type="button" hidden>Üyeyi banla</button><button id="personDelegate" type="button" hidden>Oda yetkisi ver</button><button id="personKick" type="button" hidden>Odadan çıkar</button><button id="personModerate" type="button" hidden>Koltuk seçenekleri</button></div>
 <form id="personMessageForm" hidden><input id="personMessageText" placeholder="Özel mesaj yaz…" aria-label="Özel mesaj" maxlength="2000" required><button type="submit">Gönder</button></form>
 <p id="personFeedback" role="status"></p>
 </dialog>
 <dialog id="giftDialog">
 <header><h2>Hediye gönder</h2><form method="dialog"><button aria-label="Hediye menüsünü kapat">✕</button></form></header>
-<div class="actions"><strong>Alıcılar</strong><button id="giftPickAll" type="button">Tüm mikrofonlara gönder</button></div>
+<div class="actions"><strong>Alıcılar</strong><button id="giftPickAll" type="button">Tüm mikrofonlara gönder</button><button id="giftChangeRecipient" type="button" hidden>Alıcı değiştir</button></div>
 <div id="giftRecipientList" role="group" aria-label="Hediye alıcıları"></div>
 <p id="giftRecipientSummary" role="status">Alıcı seç</p><p id="giftBalance"></p><p id="giftError" role="status"></p>
 <details id="giftTopup" hidden>

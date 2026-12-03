@@ -43,6 +43,9 @@ $legacy$;
 CREATE OR REPLACE TRIGGER gift_topup_legacy_amount_guard BEFORE INSERT ON gift_topups
 FOR EACH ROW EXECUTE FUNCTION gift_topup_legacy_amount();
 
+CREATE INDEX IF NOT EXISTS gift_topups_approved_user_idx
+  ON gift_topups(user_id) INCLUDE (coins) WHERE status='approved';
+
 CREATE TABLE IF NOT EXISTS gift_ledger (
  id uuid PRIMARY KEY,
  user_id uuid NOT NULL REFERENCES users(id),
@@ -62,6 +65,12 @@ ALTER TABLE gift_ledger ADD COLUMN IF NOT EXISTS gift_key text;
 ALTER TABLE gift_badges DROP CONSTRAINT IF EXISTS gift_badges_badge_check;
 
 CREATE TABLE IF NOT EXISTS voice_gift_deliveries (
+ gift_id uuid PRIMARY KEY REFERENCES gift_ledger(id) ON DELETE CASCADE,
+ room text NOT NULL,
+ recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS live_gift_deliveries (
  gift_id uuid PRIMARY KEY REFERENCES gift_ledger(id) ON DELETE CASCADE,
  room text NOT NULL,
  recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE

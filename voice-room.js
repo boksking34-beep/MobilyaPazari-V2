@@ -191,6 +191,13 @@ function adminEntry(participant) {
   adminEntryTimer=setTimeout(()=>{notice.hidden=true;},5000);
 }
 
+function memberRoomEntry(participant){
+  if(window.partygoEntryFx?.show(participant))return;
+  // Older room tokens can still use the previous text-only administrator notice.
+  try{if(Object.hasOwn(JSON.parse(participant.metadata||'{}'),'entryEffect'))return;}catch{}
+  adminEntry(participant);
+}
+
 let pushEnabledFor;
 function renderRoomEvents(room) {
   const settings=room.events || {};
@@ -552,8 +559,12 @@ async function openPerson(participant,canManage,hasSeat=false) {
   friend.textContent='Arkadaş ekle';
   block.onclick=friend.onclick=null;
   const gift=el('personGift');
-  gift.hidden=own || connection.invisible;
+  const giftRoom=connection;
+  gift.hidden=own || !giftRoom || giftRoom.invisible || !/^[a-f0-9-]{36}$/i.test(id);
   gift.onclick=()=>{
+    if(connection!==giftRoom || !giftMembers(giftRoom).some(({person})=>person.identity===id)){
+      feedback.textContent='Bu kişi artık odada değil.';return;
+    }
     card.close();
     openGifts(id);
   };
@@ -1051,6 +1062,8 @@ function giftArtNode(id) {
   return window.alsatGiftEffects.thumbnail(id,'giftArt');
 }
 const giftRecipients=new Set();
+const giftRecipientCards=new Map();
+let giftDirectRecipient=null;
 function giftMembers(room) {
   const owner=isFeedback(room)?room.feedbackHostId:room.name.slice(6);
   const members=[room.localParticipant,...room.remoteParticipants.values()].filter(p=>/^[a-f0-9-]{36}$/i.test(p.identity));
@@ -1060,37 +1073,68 @@ function giftMembers(room) {
 function paintGiftRecipients(room) {
   const members=giftMembers(room);
   const list=el('giftRecipientList');
-  for(const id of giftRecipients)if(!members.some(({person})=>person.identity===id))giftRecipients.delete(id);
-  const update=()=>{
-    for(const card of list.children)card.setAttribute('aria-pressed',String(giftRecipients.has(card.dataset.recipient)));
-    el('giftRecipientSummary').textContent=giftRecipients.size?giftRecipients.size+' alıcı seçildi':'Bir veya birkaç alıcı seç.';
-  };
-  list.replaceChildren(...members.map(({person,mic})=>{
-    const name=displayName(person);
-    const card=button('',()=>{
-      if(giftRecipients.has(person.identity))giftRecipients.delete(person.identity);
-      else if(giftRecipients.size<20)giftRecipients.add(person.identity);
-      else {el('giftError').textContent='En fazla 20 alıcı seçebilirsin.';return}
-      update();
-    });
-    card.className='giftRecipientCard';
-    card.dataset.recipient=person.identity;
-    const label=document.createElement('span');
-    label.textContent=(mic?'🎙 ':'')+name+(person===room.localParticipant?' (sen)':'');
-    label.title=name;
-    card.append(avatar(person.identity,name),label);
-    return card;
-  }));
+  const summary=el('giftRecipientSummary');
   const all=el('giftPickAll');
-  all.disabled=!members.some(member=>member.mic);
+  const change=el('giftChangeRecipient');
+  const liveIds=new Set(members.map(({person})=>person.identity));
+  const shown=giftDirectRecipient?members.filter(({person})=>person.identity===giftDirectRecipient):members;
+  const shownIds=new Set(shown.map(({person})=>person.identity));
+  if(!giftDirectRecipient)for(const id of giftRecipients)if(!liveIds.has(id))giftRecipients.delete(id);
+  for(const [id,view] of giftRecipientCards)if(!shownIds.has(id)){view.card.remove();giftRecipientCards.delete(id);}
+  const update=()=>{
+    for(const [id,{card}] of giftRecipientCards)card.setAttribute('aria-pressed',String(giftRecipients.has(id)));
+    const names=members.filter(({person})=>giftRecipients.has(person.identity)).map(({person})=>displayName(person));
+    summary.textContent=giftDirectRecipient&&!names.length?'Alıcı odadan ayrıldı. Başka bir alıcı seç.':
+      names.length===1?'Alıcı: '+names[0]:names.length>1?names.length+' alıcı seçildi':'Bir veya birkaç alıcı seç.';
+  };
+  const order=[];
+  for(const {person,mic} of shown){
+    const id=person.identity,name=displayName(person);
+    let view=giftRecipientCards.get(id);
+    if(!view){
+      const card=button('',()=>{
+        if(connection!==room||giftDirectRecipient)return;
+        if(giftRecipients.has(id))giftRecipients.delete(id);
+        else if(giftRecipients.size<20)giftRecipients.add(id);
+        else {el('giftError').textContent='En fazla 20 alıcı seçebilirsin.';return}
+        el('giftError').textContent='';
+        paintGiftRecipients(room);
+      });
+      card.className='giftRecipientCard';
+      card.dataset.recipient=id;
+      const label=document.createElement('span');
+      card.append(avatar(id,name),label);
+      view={card,label};
+      giftRecipientCards.set(id,view);
+    }
+    view.label.textContent=(mic?'🎙 ':'')+name+(person===room.localParticipant?' (sen)':'');
+    view.label.title=name;
+    view.card.setAttribute('aria-disabled',String(Boolean(giftDirectRecipient)));
+    order.push(view.card);
+  }
+  order.forEach((card,index)=>{if(list.children[index]!==card)list.insertBefore(card,list.children[index]||null);});
+  all.hidden=Boolean(giftDirectRecipient);
+  const micIds=members.filter(item=>item.mic).map(({person})=>person.identity);
+  all.disabled=!micIds.length||micIds.length>20;
+  all.title=micIds.length>20?'Toplu gönderimde en fazla 20 kişi seçilebilir.':'';
   all.onclick=()=>{
+    if(connection!==room||giftDirectRecipient||all.disabled)return;
     giftRecipients.clear();
-    for(const {person,mic} of members)if(mic)giftRecipients.add(person.identity);
+    for(const id of micIds)giftRecipients.add(id);
+    el('giftError').textContent='';
     update();
   };
+  change.hidden=!giftDirectRecipient;
+  change.onclick=()=>{giftDirectRecipient=null;el('giftError').textContent='';paintGiftRecipients(room);};
   update();
 }
-el('giftDialog').addEventListener('close',()=>giftRecipients.clear());
+el('giftDialog').addEventListener('close',()=>{
+  if(el('giftDialog').open)return;
+  giftRecipients.clear();
+  giftDirectRecipient=null;
+  el('giftRecipientList').replaceChildren();
+  giftRecipientCards.clear();
+});
 const voiceGiftTopup=window.setupGiftTopup({
   el,
   api:(path,data)=>api('/live-gifts'+path,data),
@@ -1116,6 +1160,7 @@ async function openGifts(recipient) {
   choices.replaceChildren();
   if (typeof recipient === 'string') {
     giftRecipients.clear();
+    giftDirectRecipient=recipient;
     giftRecipients.add(recipient);
   }
   paintGiftRecipients(room);
@@ -1134,7 +1179,11 @@ async function openGifts(recipient) {
         if(giftBusy||connection!==room||!dialog.open)return;
         const selected=giftMembers(room).filter(({person})=>giftRecipients.has(person.identity));
         const count=selected.length;
-        if(!count){error.textContent='Bir alıcı seç.';return}
+        if(!count){error.textContent=giftDirectRecipient?'Alıcı odadan ayrıldı. Başka bir alıcı seç.':'Bir alıcı seç.';return}
+        if(!data.admin){
+          const target=count===1?displayName(selected[0].person):count+' kişi';
+          if(!confirm(target+' → '+label+' · '+(price*count).toLocaleString('tr-TR')+' jeton. Gönderilsin mi?'))return;
+        }
         const recipients=selected.map(({person})=>person.identity);
         giftBusy=true;
         error.textContent='';
@@ -1537,6 +1586,7 @@ function clearRoomView() {
   window.alsatGiftEffects?.dismiss(voiceGiftScene);
   clearChairTap();
   recentAdminEntries.clear();
+  window.partygoEntryFx?.clear();
   clearTimeout(adminEntryTimer);
   el('adminEntry').hidden = true;
   el('roomMenu').open = false;
@@ -1600,7 +1650,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
       if (participant === room.localParticipant) applyDefaultMicrophone(room);
     });
     room.on(RoomEvent.TrackSubscribed, track=>{if(connection===room)attach(track)});
-    room.on(RoomEvent.ParticipantConnected, adminEntry);
+    room.on(RoomEvent.ParticipantConnected,participant=>{if(connection===room)memberRoomEntry(participant);});
     room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
       if (connection !== room || participant || topic !== 'alsat360.gift') return;
       try { showGift(JSON.parse(new TextDecoder().decode(payload))); } catch {}
@@ -1689,7 +1739,7 @@ async function join(name, invisible=false, previous=null, resume=null) {
     window.partygoRoomInvitations?.setRoom(room.invisible?'':room.name);
     window.scrollTo(0,0);
     status('');
-    if(!room.invisible)adminEntry(room.localParticipant);
+    if(!room.invisible&&!resume)memberRoomEntry(room.localParticipant);
     applyRoomAudio(room);
     render(room);
     if (roomAudioOn) room.startAudio().catch(() => {});
