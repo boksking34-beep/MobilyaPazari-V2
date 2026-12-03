@@ -1,0 +1,147 @@
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const tab = crypto.randomUUID();
+  const roster = el('musicListeners'), emptyRoster = el('musicListenerEmpty'), count = el('musicListenerCount');
+  const feed = el('musicChatFeed'), messages = el('musicMessages'), emptyChat = el('musicChatEmpty');
+  const form = el('musicChatForm'), input = el('musicChatInput'), send = el('musicChatSend'), status = el('musicChatStatus');
+  let timer, reading = false, sending = false, online = false, away = false, requested = false;
+  let listenerSignature, messageSignature, lastMessage;
+  const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  const make = (tag, value, css) => {
+    const node = document.createElement(tag);
+    if (value) node.textContent = value;
+    if (css) node.className = css;
+    return node;
+  };
+  const label = member => (typeof member.name === 'string' && member.name) || 'Üye';
+  const formatter = new Intl.DateTimeFormat('tr-TR', {hour:'2-digit',minute:'2-digit'});
+  function render(data) {
+    if (!uuid.test(data?.self) || !Array.isArray(data?.listeners) || !Array.isArray(data?.messages)) throw Error('Oda verileri alınamadı.');
+    const signature = JSON.stringify(data.listeners);
+    if (signature !== listenerSignature) {
+      listenerSignature = signature;
+      count.hidden = false;
+      const systems = data.listeners.filter(member => member.kind === 'system').length;
+      text(count, String(data.listeners.length - systems) + ' üye' + (systems ? ' + ' + systems + ' bot' : ''));
+      emptyRoster.hidden = data.listeners.length > 0;
+      text(emptyRoster, 'Henüz dinleyici yok.');
+      const fragment = document.createDocumentFragment();
+      for (const member of data.listeners) {
+        const li = make('li'), name = label(member);
+        const avatar = make('span', name.trim().slice(0,1).toLocaleUpperCase('tr') || '•', 'music-listener-avatar');
+        avatar.setAttribute('aria-hidden','true');
+        if (uuid.test(member.id) && member.avatar === '/profile/avatar?id='+member.id) {
+          const img = make('img');
+          img.alt = '';
+          img.loading = 'lazy';
+          img.src = member.avatar;
+          img.addEventListener('error', () => img.remove(), {once:true});
+          avatar.append(img);
+        }
+        if (member.kind === 'system') {
+          avatar.classList.add('music-system-avatar');
+          avatar.textContent = '♫';
+          li.classList.add('is-system');
+        }
+        li.title = member.kind === 'system' ? name + ' · Sistem botu' : name;
+        li.append(avatar, make('span', name, 'music-listener-name'));
+        if (member.kind === 'system') li.append(make('small','BOT','music-bot-label'));
+        if (member.id === data.self) li.classList.add('is-me');
+        fragment.append(li);
+      }
+      roster.replaceChildren(fragment);
+    }
+    const chatSignature = JSON.stringify(data.messages);
+    if (chatSignature === messageSignature) return;
+    messageSignature = chatSignature;
+    const newest = data.messages.at(-1);
+    const follow = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 56 ||
+      (newest?.id !== lastMessage && newest?.authorId === data.self);
+    lastMessage = newest?.id;
+    emptyChat.hidden = Boolean(newest);
+    text(emptyChat, 'Henüz mesaj yok. İlk selamı sen ver!');
+    const fragment = document.createDocumentFragment();
+    for (const message of data.messages) {
+      const item = make('li'), header = make('div'), name = make('strong', label(message));
+      header.append(name);
+      const date = new Date(message.at);
+      if (Number.isFinite(date.getTime())) {
+        const time = make('time', formatter.format(date));
+        time.dateTime = date.toISOString();
+        header.append(time);
+      }
+      if (message.authorId === data.self) item.classList.add('is-me');
+      item.append(header, make('p', message.text));
+      fragment.append(item);
+    }
+    messages.replaceChildren(fragment);
+    if (follow) feed.scrollTop = feed.scrollHeight;
+  }
+  async function post(action, data) {
+    const response = await fetch('/api/music-room/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
+      credentials:'same-origin',cache:'no-store',body:JSON.stringify({tab,...data}),
+      signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(6500):undefined});
+    const result = await response.json();
+    if (!response.ok) {
+      const error = Error(result.error || 'Bağlantı kurulamadı.');
+      error.code = response.status;
+      throw error;
+    }
+    return result;
+  }
+  function controls() {
+    input.disabled = !online;
+    send.disabled = !online || sending;
+  }
+  async function refresh() {
+    if (away || document.hidden) return;
+    if (reading) { requested = true; return; }
+    reading = true;
+    clearTimeout(timer);
+    try {
+      const state = await post('social');
+      if (away) return;
+      render(state);
+      online = true;
+    } catch (error) {
+      online = false;
+      if (!listenerSignature) text(emptyRoster,'Dinleyicilere bağlanılıyor…');
+      if (!messageSignature) text(emptyChat,'Sohbete bağlanılıyor…');
+      if (error.code === 401) text(status,error.message);
+    } finally {
+      reading = false;
+      controls();
+      if (!away && !document.hidden) timer = setTimeout(refresh,requested?0:4000);
+      requested = false;
+    }
+  }
+  form.addEventListener('submit',async event => {
+    event.preventDefault();
+    const value = input.value;
+    if (!value.trim() || sending || !online) return;
+    sending = true;
+    controls();
+    text(status,'');
+    try {
+      await post('chat',{text:value});
+      if (input.value === value) input.value = '';
+      refresh();
+    } catch(error) {
+      text(status,error.message || 'Mesaj gönderilemedi.');
+      if (error.code === 401 || error.code === 403) refresh();
+    } finally {
+      sending = false;
+      controls();
+    }
+  });
+  window.addEventListener('pagehide',()=>{
+    away = true;
+    clearTimeout(timer);
+    navigator.sendBeacon?.('/api/music-room/leave',new Blob([JSON.stringify({tab})],{type:'application/json'}));
+  });
+  window.addEventListener('pageshow',()=>{if(away){away=false;refresh();}});
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden)clearTimeout(timer);else refresh(); });
+  refresh();
+})();

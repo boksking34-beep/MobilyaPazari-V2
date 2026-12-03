@@ -3,17 +3,17 @@
 // Only official-channel clips whose public YouTube player metadata permitted embedding
 // when selected. PartyGo never downloads, proxies or retransmits video or audio.
 const playlist = Object.freeze([
-  ['qgfLk8Uksxo','Gülümse','Sezen Aksu',299],
-  ['-XEX_HyrQs4','Gitsem','Sertab Erener',305],
-  ['7EJA1hY19N0','Kara Toprak','Tarkan',248],
-  ['SxXYAvbaGFw','Tek Başıma','Sertab Erener',248],
-  ['NoV-_VupGHU','Beni Çok Sev','Tarkan',257],
-  ['8x5FhOFk58o','Yedek Anahtarım','Sena Gül & Sertab Erener',227],
-  ['CKVvQ-hsWWM','Şiirin Bir Üstü','Sertab Erener',286],
-  ['WLLIIicE1Pc','İnsanım Nihayetinde','Sertab Erener',287],
-  ['JBtj1IDWKk0','Böyledir Benim Ayrılıklarım','Sertab Erener',303],
-  ['wBKuRih3aA4','Olsun','Sertab Erener',298]
-].map(([id,title,artist,duration])=>Object.freeze({id,title,artist,duration})));
+  ['qgfLk8Uksxo','Gülümse','Sezen Aksu',299,"Sezen Aksu - Gülümse (Official Video)"],
+  ['-XEX_HyrQs4','Gitsem','Sertab Erener',305,"Sertab Erener - Gitsem (10.Yıl Dönümü)"],
+  ['7EJA1hY19N0','Kara Toprak','Tarkan',248,"TARKAN - Kara Toprak (Official Music Video)"],
+  ['SxXYAvbaGFw','Tek Başıma','Sertab Erener',248,"Sertab Erener - Tek Başıma (10.Yıl Dönümü)"],
+  ['NoV-_VupGHU','Beni Çok Sev','Tarkan',257,"TARKAN - Beni Çok Sev (Official Music Video)"],
+  ['8x5FhOFk58o','Yedek Anahtarım','Sena Gül & Sertab Erener',227,"Sena Gül & Sertab Erener - Yedek Anahtarım (Official Video)"],
+  ['CKVvQ-hsWWM','Şiirin Bir Üstü','Sertab Erener',286,"Sertab Erener - Şiirin Bir Üstü (10. Yıl Dönümü)"],
+  ['WLLIIicE1Pc','İnsanım Nihayetinde','Sertab Erener',287,"Sertab Erener - İnsanım Nihayetinde (10. Yıl Dönümü)"],
+  ['JBtj1IDWKk0','Böyledir Benim Ayrılıklarım','Sertab Erener',303,"Sertab Erener - Böyledir Benim Ayrılıklarım (Official Video)"],
+  ['wBKuRih3aA4','Olsun','Sertab Erener',298,"Sertab Erener - Olsun (10. Yıl Dönümü)"]
+].map(([id,title,artist,duration,youtubeTitle])=>Object.freeze({id,title,artist,duration,youtubeTitle})));
 const startOfProgram=Date.UTC(2026,11,3,0,0,0);
 const cycleMs=playlist.reduce((total,row)=>total+row.duration*1000,0);
 const dj=Object.freeze({name:'PartyGo DJ',kind:'system',active:true,seat:1});

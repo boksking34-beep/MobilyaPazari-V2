@@ -452,7 +452,8 @@ function render(room) {
   el('seatCount').textContent = seats.length + '/' + seatLimit;
   el('room').dataset.seatLayout = permanent ? 'feedback' : String(seatLimit);
   if (selectedSeat > seatLimit) selectedSeat = null;
-  el('listenerCount').textContent = 'Dinleyiciler · ' + listeners.length;
+  const listenerLabel = permanent ? listeners.length + ' dinleyici + 1 bot' : listeners.length + ' dinleyici';
+  el('listenerCount').textContent = permanent ? listenerLabel : 'Dinleyiciler · ' + listeners.length;
   const host = seats.find(participant => participant.identity === hostId);
   const others = seats.filter(participant => participant !== host);
   if (selectedMember && !seats.some(participant => participant.identity === selectedMember)) selectedMember = null;
@@ -486,9 +487,10 @@ function render(room) {
       if (!room.invisible && !locked && ((!permanent && owner) || (number > 1 && !owner)))
         lockTools.append(button('Bu koltuğa otur', () => takeVoiceSeat(room,number)));
     }
-    el('listenerTotal').textContent = listeners.length + ' dinleyici';
-    el('listenerFaces').replaceChildren(...listeners.slice(0,8).map(person =>
-      avatar(person.identity,displayName(person),true)));
+    el('listenerTotal').textContent = listenerLabel;
+    const shownFaces=listeners.slice(0,permanent?7:8).map(person=>avatar(person.identity,displayName(person),true));
+    if(permanent)shownFaces.unshift(avatar('partygo-support','PartyGo Destek',true));
+    el('listenerFaces').replaceChildren(...shownFaces);
     el('listeners').replaceChildren(...(listeners.length ? listeners.map(participant => {
       const row = item('');
       row.className = 'listener';
@@ -514,7 +516,19 @@ function render(room) {
       }));
       if (canManage && !voiceStaffRole(participant)) row.append(button('Çıkar', () => remove(participant)));
       return row;
-    }) : [Object.assign(item('Şu anda dinleyici yok.'),{className:'listener-empty'})]));
+    }) : permanent ? [] : [Object.assign(item('Şu anda dinleyici yok.'),{className:'listener-empty'})]));
+    if(permanent){
+      const support=item('');
+      support.className='listener';
+      const name=document.createElement('strong');
+      name.className='seat-name';
+      name.textContent='PartyGo Destek';
+      const badge=document.createElement('small');
+      badge.className='listenerBot';
+      badge.textContent='BOT';
+      support.append(avatar('partygo-support',name.textContent,true),name,badge);
+      el('listeners').prepend(support);
+    }
     const selected = seats.find(participant => participant.identity === selectedMember);
     el('memberTools').hidden = !selected;
     if (selected) {
@@ -2155,14 +2169,14 @@ voiceRoomPanel.addEventListener('touchend', event => {
   if (up >= 72 && up > 1.5*Math.abs(start.x-touch.clientX)) nextVoiceRoom(start.room);
 }, {passive:true});
 
-function makeSleepRoomCard(){
+function makeSleepRoomCard(people=0){
   const card=item('');
   card.className='directoryRoom';
   card.id='partygoSleepRoom';
   const link=document.createElement('a');
   link.href='/uyku-odasi';
   link.className='directoryRoomLink sleepRoomLink';
-  link.setAttribute('aria-label','Uyku Odası · 7/24 açık · Türkçe klipler · Sadece dinleme');
+  link.setAttribute('aria-label','Uyku Odası · '+people+' üye + 1 bot · 7/24 açık · Türkçe klipler');
   const artwork=document.createElement('span');
   artwork.className='directoryRoomArtwork';
   const image=document.createElement('img');
@@ -2173,7 +2187,7 @@ function makeSleepRoomCard(){
   name.textContent='Uyku Odası';
   const badge=document.createElement('span');
   badge.className='directoryRoomCount';
-  badge.textContent='7/24';
+  badge.textContent=people+' üye + 1 bot';
   badge.setAttribute('aria-hidden','true');
   const note=document.createElement('span');
   note.className='directorySupportLabel';
@@ -2214,10 +2228,13 @@ async function refresh() {
       render(room);
       if(Array.isArray(state.videoReactions))for(const event of state.videoReactions)displayVideoReaction(room,event);
     } else {
+      const sleepSummary = api('/api/music-room/listeners').catch(()=>null);
       const rows = await api('/voice/rooms');
+      const sleep = await sleepSummary;
+      const sleepMembers = Number.isSafeInteger(sleep?.people) && sleep.people>=0 ? sleep.people : 0;
       if (joining || connection) return;
       const list=el('rooms');
-      const signature=JSON.stringify(rows);
+      const signature=JSON.stringify([rows,sleepMembers]);
       if(list.dataset.rooms===signature)return;
       list.dataset.rooms=signature;
       list.replaceChildren(...(rows.length ? rows.map(row=>{
@@ -2251,9 +2268,9 @@ async function refresh() {
         name.title=title;
         const count=document.createElement('span');
         count.className='directoryRoomCount';
-        count.textContent=row.listeners+' kişi';
+        count.textContent=row.supportPresent?row.listeners+' üye + 1 bot':row.listeners+' kişi';
         count.setAttribute('aria-hidden','true');
-        const spoken=[title,row.listeners+' kişi'];
+        const spoken=[title,count.textContent];
         if(row.locked)spoken.push('Kilitli');
         if(row.id)spoken.push(row.id);
         if(row.supportPresent)spoken.push('PartyGo Destek hazır');
@@ -2279,7 +2296,7 @@ async function refresh() {
         return card;
       }) : []));
       const position=rows.findIndex(row=>row.room===feedbackRoom);
-      list.insertBefore(makeSleepRoomCard(),position>=0?list.children[position+1]||null:list.firstChild);
+      list.insertBefore(makeSleepRoomCard(sleepMembers),position>=0?list.children[position+1]||null:list.firstChild);
     }
   } catch (error) {
     if(room&&connection!==room)return;

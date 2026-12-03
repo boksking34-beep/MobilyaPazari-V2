@@ -42,11 +42,18 @@
   };
   function renderProgram() {
     if (!schedule) return;
-    text(byId('musicNow'), schedule.track.title);
-    text(byId('musicNowArtist'), String(schedule.track.artist || ''));
-    text(byId('musicNext'), schedule.next ? schedule.next.title : 'Sıradaki parça henüz belli değil');
-    text(byId('musicNextArtist'), String(schedule.next?.artist || ''));
+    const next = schedule.next, title = byId('musicNext'), thumb = byId('musicNextThumb');
+    text(title, next ? (next.youtubeTitle || next.title) : 'Sıradaki video henüz belli değil');
+    if (!next) { title.removeAttribute('href'); thumb.hidden = true; thumb.removeAttribute('src'); return; }
+    title.href = 'https://www.youtube.com/watch?v=' + next.id;
+    const url = 'https://i.ytimg.com/vi/' + next.id + '/mqdefault.jpg';
+    if (thumb.getAttribute('src') !== url) {
+      thumb.hidden = true;
+      thumb.src = url;
+    }
   }
+  byId('musicNextThumb').addEventListener('load', (event) => { event.target.hidden = false; });
+  byId('musicNextThumb').addEventListener('error', (event) => { event.target.hidden = true; });
   function normalize(data) {
     if (!data || !validTrack(data.track) || !Number.isFinite(data.serverNow) ||
       !Number.isFinite(data.startsAt) || !Number.isFinite(data.endsAt) || data.endsAt <= data.startsAt) return null;

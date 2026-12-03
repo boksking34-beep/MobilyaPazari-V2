@@ -206,6 +206,7 @@ const cosmeticStatic=new Map([
   ['/room-effect-settings.css',['room-effect-settings.css','text/css; charset=utf-8']],
   ['/music-room.css',['music-room.css','text/css; charset=utf-8']],
   ['/music-room-client.js',['music-room-client.js','text/javascript; charset=utf-8']],
+  ['/music-room-social-client.js',['music-room-social-client.js','text/javascript; charset=utf-8']],
   ['/music-room-cover.svg',['music-room-cover.svg','image/svg+xml']],
   ['/room-invite-picker.css',['room-invite-picker.css','text/css; charset=utf-8']],
   ['/voice-custom-background-client.js',['voice-custom-background-client.js','text/javascript; charset=utf-8']],
@@ -303,6 +304,7 @@ const screenAwakeScript = fs.readFileSync(path.join(__dirname,'screen-awake.js')
 const screenAwakeTag = '<script defer src="/screen-awake.js"></script>';
 const musicRoomPage=fs.readFileSync(path.join(__dirname,'music-room.html'));
 const {getMusicRoomNow}=require('./music-room-program');
+const musicRoomSocial=require('./music-room-social').createMusicRoomSocial({db,account,body,memberSocial,origin:publicOrigin});
 const voiceRoomPage=fs.readFileSync(path.join(__dirname,'voice-room.html'),'utf8').replace('</body>',screenAwakeTag+'</body>');
 const voiceRoomScript=fs.readFileSync(path.join(__dirname,'voice-room.js'));
 const levelTiers=fs.readFileSync(path.join(__dirname,'level-tiers.css'));
@@ -428,6 +430,13 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     if(error.code==='23505')return reply(409,{error:'Bu ajans adı kullanılıyor veya zaten bir ajansdasın.'});
     return reply(503,{error:'Yayıncı işlemi tamamlanamadı.'});
   }
+}if(url.startsWith('/api/music-room/')&&url!=='/api/music-room/now'){
+  res.setHeader('Cache-Control','private, no-store');
+  try{return await musicRoomSocial(req,url,reply);}
+  catch(error){
+    console.error('Uyku Odası sohbeti:',error.code||error.name);
+    return reply(503,{error:'Oda sohbetine geçici olarak bağlanılamadı.'});
+  }
 }if(url==='/api/music-room/now'||url==='/uyku-odasi'||url==='/muzik-odasi'){
   if(req.method!=='GET'&&req.method!=='HEAD')return reply(405,{error:'Geçersiz işlem.'});
   if(url==='/muzik-odasi'){res.writeHead(308,{Location:'/uyku-odasi'});return res.end();}
@@ -438,7 +447,7 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     if(!user){res.writeHead(303,{Location:'/giris?next=%2Fuyku-odasi'});return res.end();}
     res.setHeader('X-Robots-Tag','noindex');
     res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), autoplay=(self "https://www.youtube.com")');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.youtube.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.youtube.com; img-src 'self' data: https://i.ytimg.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
     return res.end(req.method==='HEAD'?undefined:musicRoomPage);
   }catch(error){
