@@ -1,15 +1,15 @@
 /* Personal room seating uses the available height; Feedback keeps its original stage. */
 #room[data-seat-layout="4"]{
   --seat-cols:4;--seat-rows:2;--seat-row-max:158px;
-  --seat-avatar-max:94px;--seat-host-max:112px;--seat-name-max:15px;--seat-level-max:12px;
+  --seat-avatar-max:94px;--seat-host-max:112px;--seat-name-max:13px;--seat-level-max:10px;
 }
 #room[data-seat-layout="8"]{
   --seat-cols:4;--seat-rows:2;--seat-row-max:126px;
-  --seat-avatar-max:76px;--seat-host-max:92px;--seat-name-max:14px;--seat-level-max:11px;
+  --seat-avatar-max:76px;--seat-host-max:92px;--seat-name-max:12px;--seat-level-max:9px;
 }
 #room[data-seat-layout="12"]{
   --seat-cols:4;--seat-rows:3;--seat-row-max:104px;
-  --seat-avatar-max:64px;--seat-host-max:78px;--seat-name-max:13px;
+  --seat-avatar-max:64px;--seat-host-max:78px;--seat-name-max:11px;--seat-level-max:9px;
 }
 #room[data-seat-layout="20"]{
   --seat-cols:5;--seat-rows:4;--seat-row-max:84px;--seat-avatar-max:56px;
@@ -53,13 +53,13 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
 #room[data-seat-layout="12"] #seats:has([data-host-feature]){--seat-rows:4}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .seat{container-type:size;gap:0;padding:1px 0;position:relative;justify-content:center}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .chair{
-  width:min(var(--seat-avatar-max,52px),81cqw,72cqh,max(12px,calc(100cqh - 28px)));height:auto;min-width:0;min-height:0;aspect-ratio:1;
+  width:min(var(--seat-avatar-max,52px),81cqw,78cqh,max(12px,calc(100cqh - 24px)));height:auto;min-width:0;min-height:0;aspect-ratio:1;
 }
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceIdentity{min-width:0;width:100%;gap:0;align-items:center}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .seat-name{font-size:clamp(8px,19cqh,var(--seat-name-max,12px));line-height:1.15}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceLevel{font-size:clamp(7px,15cqh,var(--seat-level-max,10px));line-height:1.05;padding:1px 2px}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceLevel svg{width:.85em;height:.85em}
-#room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .seat[data-host-feature] .chair{width:min(var(--seat-host-max,65px),81cqw,max(12px,calc(100cqh - 43px)))}
+#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-host-feature] .chair{width:min(var(--seat-host-max,65px),81cqw,max(12px,calc(100cqh - 39px)))}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat[data-host-feature] .seat-role{font-size:9px;line-height:1.05}
 #room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) .seat[data-host-feature]{grid-column:auto}
 #room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) .seat[data-host-feature] .seat-role{display:none}
@@ -92,10 +92,6 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
   #room[data-seat-layout]:not([data-seat-layout="feedback"]) #roomChat h3{margin-block:2px}
 }
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceIdentity{line-height:1;flex:none}
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-host-feature] .chair,
-#room:is([data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat .chair{
-  width:min(var(--seat-avatar-max,52px),81cqw,62cqh,max(12px,calc(100cqh - 24px)));
-}
 #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .chair-mark svg{
   width:clamp(17px,29cqh,27px);height:clamp(17px,29cqh,27px);
 }
@@ -111,22 +107,56 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
 #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat > .chair:has(> .pg-cosmetic-frame){
   --pg-frame-inset:-17%;
   --seat-framed-max:var(--seat-avatar-max,52px);
-  --seat-caption-room:30px;
+  --seat-caption-room:26px;
   --framed-chair:min(var(--seat-framed-max),72cqw,max(10px,calc((100cqh - var(--seat-caption-room) - 8px) / 1.34)));
   width:var(--framed-chair);
   margin-block:calc(var(--framed-chair) * .17 + 3px) calc(var(--framed-chair) * .17 + 5px);
 }
 #room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .seat[data-host-feature] > .chair:has(> .pg-cosmetic-frame){
   --seat-framed-max:var(--seat-host-max,65px);
-  --seat-caption-room:43px;
+  --seat-caption-room:39px;
   width:var(--framed-chair);
 }
 #room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair:has(> .pg-cosmetic-frame){
   --pg-frame-inset:0;--pg-voice-inset:0;
 }
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair:has(> .pg-cosmetic-frame) > .avatar{
-  width:65%;height:65%;
+/* In crowded rooms, spend the cell on the portrait, not oversized labels.
+   Only occupied seats reserve the second line for the level. */
+#room[data-seat-layout="20"]{--dense-seat-max:58px;--dense-seat-name:10px}
+#room[data-seat-layout="30"]{--dense-seat-max:54px;--dense-seat-name:10px}
+#room[data-seat-layout="50"]{--dense-seat-max:49px;--dense-seat-name:9px}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat{
+  --dense-name-size:clamp(8px,18cqh,var(--dense-seat-name));
+  --dense-level-size:clamp(7px,17cqh,8px);
+  --dense-caption-space:calc(var(--dense-name-size) + 4px);
+  --dense-chair-size:min(var(--dense-seat-max),91cqw,max(9px,calc(100cqh - var(--dense-caption-space) - var(--dense-points-space,0px))));
 }
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-member]{
+  --dense-caption-space:calc(var(--dense-name-size) + var(--dense-level-size) + 6px);
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat > .chair{
+  width:var(--dense-chair-size);
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat-name{
+  font-size:var(--dense-name-size);line-height:1.05;letter-spacing:normal;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .voiceLevel{
+  font-size:var(--dense-level-size);line-height:1;padding:0 2px;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .voiceLevel::before{
+  width:3px;height:3px;margin-inline-end:2px;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat > .chair > .avatar{
+  width:91%;height:91%;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair:has(> .pg-cosmetic-frame) > .avatar{
+  /* Put the artwork behind the photo so its original center opening cannot crop it. */
+  position:relative;z-index:2;width:82%;height:82%;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .chair > .pg-cosmetic-frame{
+  z-index:1;
+}
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat-mic{z-index:3}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .chair > .pg-cosmetic-voice{
   clip-path:inset(0 round 28%);
 }
