@@ -1,7 +1,19 @@
 /* Personal room seating uses the available height; Feedback keeps its original stage. */
-#room[data-seat-layout="4"],#room[data-seat-layout="8"]{--seat-cols:4;--seat-rows:2}
-#room[data-seat-layout="12"]{--seat-cols:4;--seat-rows:3}
-#room[data-seat-layout="20"]{--seat-cols:5;--seat-rows:4}
+#room[data-seat-layout="4"]{
+  --seat-cols:4;--seat-rows:2;--seat-row-max:158px;
+  --seat-avatar-max:94px;--seat-host-max:112px;--seat-name-max:15px;--seat-level-max:12px;
+}
+#room[data-seat-layout="8"]{
+  --seat-cols:4;--seat-rows:2;--seat-row-max:126px;
+  --seat-avatar-max:76px;--seat-host-max:92px;--seat-name-max:14px;--seat-level-max:11px;
+}
+#room[data-seat-layout="12"]{
+  --seat-cols:4;--seat-rows:3;--seat-row-max:104px;
+  --seat-avatar-max:64px;--seat-host-max:78px;--seat-name-max:13px;
+}
+#room[data-seat-layout="20"]{
+  --seat-cols:5;--seat-rows:4;--seat-row-max:84px;--seat-avatar-max:56px;
+}
 #room[data-seat-layout="30"]{--seat-cols:6;--seat-rows:5}
 #room[data-seat-layout="50"]{--seat-cols:8;--seat-rows:7}
 #room[data-seat-layout="feedback"] #seats{--seat-columns:4}
@@ -18,25 +30,36 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .stage> :not(#seats){flex-shrink:0}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #guildApplication{align-self:center}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats{
-  flex:1 1 0;min-height:0;width:100%;max-width:690px;margin:0 auto;max-height:calc(var(--seat-rows) * 74px);
+  flex:1 1 0;min-height:0;width:100%;max-width:690px;margin:0 auto;max-height:calc(var(--seat-rows) * var(--seat-row-max,74px));
   padding:3px;display:grid;overflow:visible;
   grid-template-columns:repeat(var(--seat-cols),minmax(0,1fr));
   grid-template-rows:repeat(var(--seat-rows),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);
   gap:2px clamp(2px,.85vw,10px);
 }
 #room[data-seat-layout="4"] #seats{--seat-rows:1}
-#room[data-seat-layout="4"] #seats:has([data-host-feature]){--seat-rows:2}
-#room[data-seat-layout="8"] #seats:has([data-host-feature]){--seat-rows:3}
+#room[data-seat-layout="4"] #seats:has([data-host-feature]){
+  --seat-rows:2;--seat-cols:3;
+}
+#room[data-seat-layout="8"] #seats:has([data-host-feature]){
+  --seat-rows:3;--seat-cols:8;
+}
+#room[data-seat-layout="8"] #seats:has([data-host-feature]) > .seat:not([data-host-feature]){
+  grid-column:span 2;
+}
+/* Keep the partial last row symmetric rather than reserving an empty space on the right. */
+#room[data-seat-layout="8"] #seats:has([data-host-feature]) > .seat:nth-child(6){
+  grid-column:2 / span 2;
+}
 #room[data-seat-layout="12"] #seats:has([data-host-feature]){--seat-rows:4}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .seat{container-type:size;gap:0;padding:1px 0;position:relative;justify-content:center}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .chair{
-  width:min(52px,81cqw,62cqh,max(12px,calc(100cqh - 24px)));height:auto;min-width:0;min-height:0;aspect-ratio:1;
+  width:min(var(--seat-avatar-max,52px),81cqw,72cqh,max(12px,calc(100cqh - 28px)));height:auto;min-width:0;min-height:0;aspect-ratio:1;
 }
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceIdentity{min-width:0;width:100%;gap:0;align-items:center}
-#room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .seat-name{font-size:clamp(8px,19cqh,12px);line-height:1.15}
-#room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceLevel{font-size:clamp(7px,15cqh,10px);line-height:1.05;padding:1px 2px}
+#room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .seat-name{font-size:clamp(8px,19cqh,var(--seat-name-max,12px));line-height:1.15}
+#room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceLevel{font-size:clamp(7px,15cqh,var(--seat-level-max,10px));line-height:1.05;padding:1px 2px}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceLevel svg{width:.85em;height:.85em}
-#room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .seat[data-host-feature] .chair{width:min(65px,81cqw,max(12px,calc(100cqh - 38px)))}
+#room[data-seat-layout]:not([data-seat-layout="feedback"]) #seats .seat[data-host-feature] .chair{width:min(var(--seat-host-max,65px),81cqw,max(12px,calc(100cqh - 43px)))}
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat[data-host-feature] .seat-role{font-size:9px;line-height:1.05}
 #room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) .seat[data-host-feature]{grid-column:auto}
 #room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) .seat[data-host-feature] .seat-role{display:none}
@@ -69,8 +92,12 @@ body.in-room #room[data-seat-layout]:not([data-seat-layout="feedback"]){
   #room[data-seat-layout]:not([data-seat-layout="feedback"]) #roomChat h3{margin-block:2px}
 }
 #room[data-seat-layout]:not([data-seat-layout="feedback"]) .seat .voiceIdentity{line-height:1;flex:none}
-#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-host-feature] .chair{
-  width:min(52px,81cqw,62cqh,max(12px,calc(100cqh - 24px)));
+#room:is([data-seat-layout="20"],[data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat[data-host-feature] .chair,
+#room:is([data-seat-layout="30"],[data-seat-layout="50"]) #seats .seat .chair{
+  width:min(var(--seat-avatar-max,52px),81cqw,62cqh,max(12px,calc(100cqh - 24px)));
+}
+#room:is([data-seat-layout="4"],[data-seat-layout="8"],[data-seat-layout="12"]) #seats .chair-mark svg{
+  width:clamp(17px,29cqh,27px);height:clamp(17px,29cqh,27px);
 }
 @media (max-height:660px){
   #room[data-seat-layout="50"]{--seat-cols:10;--seat-rows:5}
