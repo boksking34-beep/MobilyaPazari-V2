@@ -1,5 +1,8 @@
 const crypto=require('crypto');
-const packages=new Set([100,500,1000,2500,5000]);
+const catalog=require('./gift-catalog');
+const packages=new Set([100,500,1000,2500,5000,100000]);
+// 100,000 coins cost exactly 60,000 kuruş. Every listed package divides by five.
+const packageAmountKurus=coins=>packages.has(coins)?coins*3/5:null;
 async function transaction(db,fn){
  const c=await db.connect();
  try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result}
@@ -10,7 +13,7 @@ async function submit(db,user,coins,reference,receipt){
  reference=String(reference||'').trim().toUpperCase();
  if(!/^[A-Z0-9-]{4,100}$/.test(reference))throw Error('Geçersiz işlem numarası');
  if(receipt!=null&&(typeof receipt!=='string'||receipt.length>2000000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(receipt)))throw Error('Geçersiz dekont');
- return (await db.query('INSERT INTO gift_topups(id,user_id,coins,payment_reference,receipt) VALUES($1,$2,$3,$4,$5) RETURNING id,status,amount_kurus',[crypto.randomUUID(),user.id,coins,reference,receipt||null])).rows[0];
+ return (await db.query('INSERT INTO gift_topups(id,user_id,coins,payment_reference,receipt,amount_kurus) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,status,amount_kurus',[crypto.randomUUID(),user.id,coins,reference,receipt||null,packageAmountKurus(coins)])).rows[0];
 }
 async function review(db,actor,id,approve){
  if(actor?.role!=='admin')throw Error('Yetki yok');
@@ -24,8 +27,8 @@ async function review(db,actor,id,approve){
  return r.status;
  });
 }
-const gifts=Object.freeze({rose:5,heart:15,diamond:60,money:120,crown:300,rocket:600,lion:1200,car:2800,jet:5000});
-const giftXp=Object.freeze({rose:1,heart:2,diamond:4,money:6,crown:9,rocket:14,lion:20,car:32,jet:48});
+const gifts=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,gift])=>[id,gift.coins])));
+const giftXp=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,gift])=>[id,gift.xp])));
 function giftCost(gift,admin,paid){
  return admin||(!paid&&gift==='rose')?0:gifts[gift];
 }
@@ -50,4 +53,4 @@ async function spend(db,user,gift,deliver=async()=>{},options={}){
   return {...last,cost:total,xp:xp*quantity};
  });
 }
-module.exports={submit,review,spend,gifts,giftXp,giftCost,packages};
+module.exports={submit,review,spend,gifts,giftXp,giftCost,packages,packageAmountKurus};

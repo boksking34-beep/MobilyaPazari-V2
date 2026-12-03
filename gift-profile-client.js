@@ -1,9 +1,6 @@
 'use strict';
 (() => {
-  const names = {
-    rose:'Gül',heart:'Kalp',diamond:'Elmas',money:'Para yağmuru',crown:'Taç',
-    rocket:'Roket',lion:'Aslan',car:'Spor araba',jet:'Jet',
-  };
+  const names = Object.fromEntries(Object.entries(window.partyGoGiftCatalog).map(([id,gift])=>[id,gift.name]));
   function element(tag, text) {
     const node = document.createElement(tag);
     if (text) node.textContent = text;

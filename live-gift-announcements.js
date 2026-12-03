@@ -1,10 +1,7 @@
 'use strict';
 (() => {
   const banner = document.getElementById('giftAnnouncement');
-  const names = {
-    rose:'Gül', heart:'Kalp', diamond:'Elmas', money:'Para yağmuru',
-    crown:'Taç', rocket:'Roket', lion:'Aslan', car:'Spor araba', jet:'Jet',
-  };
+  const catalog = window.partyGoGiftCatalog;
   let pending = [], showing = false, loading = false, lastAnnouncement;
   const seen = new Set();
 
@@ -17,7 +14,7 @@
     }
     showing = true;
     const location = item.source==='voice' ? 'Sesli oda' : 'Canlı yayın';
-    banner.textContent = '🎁 ' + location + ' · ' + item.sender + ' → ' + item.recipient + ' · ' + names[item.gift];
+    banner.textContent = '🎁 ' + location + ' · ' + item.sender + ' → ' + item.recipient + ' · ' + catalog[item.gift].name;
     banner.hidden = false;
     setTimeout(() => { showing = false; showNext(); }, 6500);
   }
@@ -30,7 +27,7 @@
       if (!response.ok) return;
       const events = await response.json();
       if (!Array.isArray(events)) return;
-      const valid = events.filter(item => item && Object.hasOwn(names, item.gift) &&
+      const valid = events.filter(item => item && Object.hasOwn(catalog, item.gift) &&
         typeof item.sender === 'string' && typeof item.recipient === 'string' && typeof item.id === 'string');
       const unseen = valid.filter(item => !seen.has(item.id));
       if (!lastAnnouncement) pending.push(...unseen.slice(-1));

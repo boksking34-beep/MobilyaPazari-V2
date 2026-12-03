@@ -1,26 +1,20 @@
 'use strict';
 (() => {
-const giftNames={rose:'Gül',heart:'Kalp',diamond:'Elmas',money:'Para yağmuru',crown:'Taç',rocket:'Roket',lion:'Aslan',car:'Spor araba',jet:'Jet'};
+const giftCatalog=window.partyGoGiftCatalog;
 let audio;const mute=document.createElement('button');mute.textContent='Ses: Açık';mute.setAttribute('aria-pressed','false');let muted=true;mute.textContent='Hediye sesi: Kapalı';mute.setAttribute('aria-pressed','true');mute.onclick=()=>{muted=!muted;mute.textContent=muted?'Hediye sesi: Kapalı':'Hediye sesi: Açık';mute.setAttribute('aria-pressed',String(muted));if(muted&&audio)audio.suspend();if(!muted){const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio=audio||new AC();audio.resume().catch(()=>{})}}};mute.hidden=true;function playGift(id){if(muted)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audio=audio||new AC();audio.resume().catch(()=>{});const notes={rose:[523,659,784],heart:[440,554,659],diamond:[784,1047,1319],money:[660,880,660,1047],crown:[392,523,659,784],rocket:[220,330,660,880],lion:[110,165,220,330],car:[130,195,260,390],jet:[180,270,405,810]}[id]||[440];notes.forEach((hz,i)=>{const t=audio.currentTime+i*.14,o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.setValueAtTime(hz,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.07,t+.035);g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.3)})}catch(e){}}
-const giftOrder=['rose','heart','diamond','money','crown','rocket','lion','car','jet'];
 function giftPicture(gift) {
-  const index=giftOrder.indexOf(gift);
-  const art=document.createElement('span');
-  art.className='liveGiftPicture';
-  art.style.backgroundPosition=(index%3*50)+'% '+(Math.floor(index/3)*50)+'%';
-  art.setAttribute('aria-hidden','true');
-  return art;
+  return window.alsatGiftEffects.thumbnail(gift,'liveGiftPicture');
 }
 const giftSeen = new Set();
 let giftOverlay;
 function renderGift(event) {
   const { gift, id, sender } = event;
-  if (!Object.hasOwn(giftNames, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
+  if (!Object.hasOwn(giftCatalog, gift) || typeof id !== 'string' || giftSeen.has(id)) return;
   giftSeen.add(id);
   if (giftSeen.size > 100) giftSeen.delete(giftSeen.values().next().value);
   playGift(gift);
   giftOverlay?.remove();
-  const caption=String(sender || 'Üye').slice(0,80)+' · '+giftNames[gift];
+  const caption=String(sender || 'Üye').slice(0,80)+' · '+giftCatalog[gift].name;
   giftOverlay=window.alsatGiftEffects?.play(gift,caption);
 }
 
@@ -131,8 +125,10 @@ function renderGift(event) {
       (data.progress.level >= data.progress.maxLevel ? 'En yüksek seviye' :
         data.progress.xp.toLocaleString('tr-TR') + ' XP · Sonraki seviye için ' + data.progress.xpRemaining.toLocaleString('tr-TR') + ' XP');
     catalog.replaceChildren();
-    for (const [id, name] of Object.entries(giftNames)) {
-      const cost = data.admin || id === 'rose' ? 0 : data.gifts[id];
+    for (const [id, price] of Object.entries(data.gifts)) {
+      if (!Object.hasOwn(giftCatalog,id)) continue;
+      const name=giftCatalog[id].name;
+      const cost = data.admin || id === 'rose' ? 0 : price;
       const xp = cost ? data.giftXp[id] : 0;
       const button = node('button');
       button.append(giftPicture(id),document.createTextNode(name + ' · ' + (cost ? cost + ' jeton' : 'Ücretsiz') + ' · '+xp+' XP'));

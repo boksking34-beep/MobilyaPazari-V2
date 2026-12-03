@@ -86,11 +86,14 @@ async function liveSignal(req,url,reply){const u=await account(req);if(u?.role!=
 const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { createLiveGifts } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
-const liveGiftScripts = Object.fromEntries(['gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','agency-ranking-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
+const giftCatalog = require('./gift-catalog');
+const liveGiftScripts = Object.fromEntries(['gift-catalog.js','gift-effects.js','gift-topup-client.js','role-badges-client.js','member-presence-client.js','pull-refresh.js','agency-ranking-client.js','live-gift-client.js','live-gift-models.js','live-gift-announcements.js','gift-profile-client.js','live-camera-effects.js','payment-admin.js']
   .map(name => ['/'+name, fs.readFileSync(path.join(__dirname,name))]));
 const paymentAdminPage = fs.readFileSync(path.join(__dirname,'payment-admin.html'));
-const giftVideoPaths = new Map(Object.keys(require('./gift-wallet').gifts)
+const giftVideoPaths = new Map(Object.keys(giftCatalog).filter(id=>giftCatalog[id].sprite!==null)
   .map(id => ['/gift-videos/'+id+'.mp4', path.join(__dirname,'gift-videos',id+'.mp4')]));
+const giftArtFiles = new Map(Object.values(giftCatalog).filter(gift=>gift.asset)
+  .map(gift=>[gift.asset,fs.readFileSync(path.join(__dirname,'.'+gift.asset))]));
 function sendGiftVideo(req,res,file) {
   const size=fs.statSync(file).size;
   const headers={'Content-Type':'video/mp4','Accept-Ranges':'bytes','Cache-Control':'public, max-age=86400'};
@@ -236,6 +239,10 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.youtube.com https://s.ytimg.com; frame-src 'self' https://www.youtube.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.livekit.cloud wss://*.livekit.cloud; img-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   return res.end(voiceRoomPage);
+}if((req.method==='GET'||req.method==='HEAD')&&giftArtFiles.has(url)){
+  const art=giftArtFiles.get(url);
+  res.writeHead(200,{'Content-Type':'image/webp','Content-Length':art.length,'Cache-Control':'public, max-age=86400'});
+  return res.end(req.method==='HEAD'?undefined:art);
 }if(req.method==='GET'&&url==='/gift-effect-art.webp'){
   res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'});
   return res.end(giftEffectArt);
@@ -360,5 +367,5 @@ const at=new AccessToken(key,secret,{identity,ttl:'5m',name:u?.role==='admin'?'A
   }
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('</html>',screenAwakeTag+'</html>').replace(/<\/body>/i,analyticsScript+"<a href='/canli' style='position:fixed;top:85px;right:12px;z-index:900;background:#d71942;color:white;padding:9px 14px;border-radius:24px;text-decoration:none;font-weight:bold'>🔴 Canlı Yayın</a>"+"<script>sessionStorage.removeItem('mp_gate_retry')</script></body>"))}reply(404,{error:'Bulunamadı'})}).listen(Number(process.env.PORT)||3010,'0.0.0.0',()=>{
   console.log('PartyGo V2: http://127.0.0.1:3010');
-  liveGifts.initialize().catch(error=>console.error('Yayıncı altyapısı başlatılamadı:',error.message));
+  liveGifts.initialize().then(()=>console.log('PartyGo: hediye ve jeton şeması hazır.')).catch(error=>console.error('Yayıncı altyapısı başlatılamadı:',error.message));
 });

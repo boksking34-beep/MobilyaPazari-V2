@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DataPacket_Kind } = require('livekit-server-sdk');
-const { spend, submit, review, gifts, giftXp, giftCost, packages } = require('./gift-wallet');
+const { spend, submit, review, gifts, giftXp, giftCost, packages, packageAmountKurus } = require('./gift-wallet');
 const { readLevel, setBadge, rewards, badges, badgeLevels } = require('./gift-levels');
 const { liveKitRoomService } = require('./live-guests');
 
@@ -72,7 +72,7 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
       ]);
       return reply(200, {
         gifts, giftXp, balance: wallet.rows[0]?.balance || '0', admin, payment, progress,
-        packages: [...packages].map(coins => ({ coins, amountKurus: coins * 50 })),
+        packages: [...packages].map(coins => ({ coins, amountKurus: packageAmountKurus(coins) })),
         orders: orders.rows,
       });
     }
@@ -112,6 +112,8 @@ function createLiveGifts({ db, account, body, service = liveKitRoomService }) {
           (b.receipt != null && (typeof b.receipt !== 'string' || b.receipt.length > 2_000_000 ||
           !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.receipt))))
         return reply(400, { error: 'Paket, banka işlem numarası veya dekont geçersiz' });
+      if (b.amountKurus !== packageAmountKurus(b.coins))
+        return reply(409,{error:'Jeton tarifesi güncellendi. Sayfayı yenileyip yeni tutarı kontrol edin.'});
       try {
         return reply(201, await submit(db, user, b.coins, b.reference, b.receipt));
       } catch (error) {

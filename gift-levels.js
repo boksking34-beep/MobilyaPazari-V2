@@ -44,7 +44,9 @@ const rewards = Object.freeze({
   ...Object.fromEntries(badgeThemes.map(([level,,name])=>[level,name+' rozeti ve '+roomRewards[level]])),
 });
 const maxLevel = Math.max(...Object.keys(rewards).map(Number));
-const costs = Object.fromEntries(Object.entries(gifts).map(([gift, cost]) => [-cost, gift]));
+// Only legacy gifts can appear on historical rows without a gift_key.
+const costs = Object.fromEntries(Object.entries(require('./gift-catalog')).filter(([,gift])=>gift.sprite!==null)
+  .map(([id,gift])=>[-gift.coins,id]));
 Object.assign(costs,{0:'rose','-10':'heart','-50':'diamond','-100':'money','-250':'crown','-500':'rocket','-1000':'lion','-2500':'car'});
 
 const vipThresholds=[10,30,50,70,90,110,140,180];

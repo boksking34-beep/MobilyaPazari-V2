@@ -14,6 +14,32 @@ CREATE TABLE IF NOT EXISTS gift_topups (
  reviewed_at timestamptz,
  reviewed_by uuid REFERENCES users(id)
 );
+-- Convert the generated legacy amount to a stored quote without rewriting any
+-- historical amount. Keep the legacy insert default for a Render rollback.
+DO $gift_pricing$
+BEGIN
+  PERFORM pg_advisory_xact_lock(57379803);
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='gift_topups'::regclass
+                 AND conname='gift_topups_pricing_check') THEN
+    ALTER TABLE gift_topups ALTER COLUMN amount_kurus DROP EXPRESSION IF EXISTS;
+    ALTER TABLE gift_topups ALTER COLUMN amount_kurus SET NOT NULL;
+    ALTER TABLE gift_topups DROP CONSTRAINT IF EXISTS gift_topups_coins_check;
+    ALTER TABLE gift_topups ADD CONSTRAINT gift_topups_pricing_check CHECK (
+      (coins IN (100,500,1000,2500,5000,100000) AND amount_kurus=coins*3/5)
+      OR (coins IN (100,500,1000,2500,5000) AND amount_kurus=coins*50)
+    );
+  END IF;
+END
+$gift_pricing$;
+CREATE OR REPLACE FUNCTION gift_topup_legacy_amount() RETURNS trigger LANGUAGE plpgsql AS $legacy$
+BEGIN
+  IF NEW.amount_kurus IS NULL THEN NEW.amount_kurus := NEW.coins * 50; END IF;
+  RETURN NEW;
+END
+$legacy$;
+CREATE OR REPLACE TRIGGER gift_topup_legacy_amount_guard BEFORE INSERT ON gift_topups
+FOR EACH ROW EXECUTE FUNCTION gift_topup_legacy_amount();
+
 CREATE TABLE IF NOT EXISTS gift_ledger (
  id uuid PRIMARY KEY,
  user_id uuid NOT NULL REFERENCES users(id),

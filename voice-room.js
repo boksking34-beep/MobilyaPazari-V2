@@ -46,10 +46,7 @@ const recentAdminEntries = new Set();
 const avatars = new Map();
 const chatSeen = new Map();
 const giftSeen = new Set();
-const giftNames = {
-  rose: '🌹 Gül', heart: '💜 Kalp', diamond: '💎 Elmas', money: '💸 Para',
-  crown: '👑 Taç', rocket: '🚀 Roket', lion: '🦁 Aslan', car: '🏎️ Araba', jet: '✈️ Jet',
-};
+const giftCatalog = window.partyGoGiftCatalog;
 let giftBusy = false;
 let voiceGiftScene;
 let giftNoticeTimer;
@@ -1035,12 +1032,12 @@ function showChat(messages, forceScroll = false, serverNow = null) {
 }
 
 function showGift(event) {
-  if (event?.type !== 'gift' || !Object.hasOwn(giftNames, event.gift) ||
+  if (event?.type !== 'gift' || !Object.hasOwn(giftCatalog, event.gift) ||
       typeof event.id !== 'string' || giftSeen.has(event.id)) return;
   giftSeen.add(event.id);
   if (giftSeen.size > 60) giftSeen.delete(giftSeen.keys().next().value);
   const notice = el('giftNotice');
-  const caption = (event.sender || 'Üye') + ' → ' + (event.recipient || 'Oda sahibi') + ' · ' + giftNames[event.gift];
+  const caption = (event.sender || 'Üye') + ' → ' + (event.recipient || 'Oda sahibi') + ' · ' + giftCatalog[event.gift].name;
   notice.textContent = caption;
   voiceGiftScene?.remove();
   voiceGiftScene=window.alsatGiftEffects?.play(event.gift,caption);
@@ -1051,11 +1048,7 @@ function showGift(event) {
 }
 
 function giftArtNode(id) {
-  const art=document.createElement('span');
-  art.className='giftArt';
-  art.dataset.gift=id;
-  art.setAttribute('aria-hidden','true');
-  return art;
+  return window.alsatGiftEffects.thumbnail(id,'giftArt');
 }
 const giftRecipients=new Set();
 function giftMembers(room) {
@@ -1134,8 +1127,8 @@ async function openGifts(recipient) {
     voiceGiftTopup.render(data);
     el('giftBalance').textContent=data.admin?'Yönetim · Sınırsız hediye':'Bakiye · '+data.balance+' jeton';
     for(const [id,price] of Object.entries(data.gifts)) {
-      if(!Object.hasOwn(giftNames,id))continue;
-      const label=giftNames[id];
+      if(!Object.hasOwn(giftCatalog,id))continue;
+      const label=giftCatalog[id].name;
       const xp=data.admin?0:data.giftXp[id];
       const tile=button('',async()=>{
         if(giftBusy||connection!==room||!dialog.open)return;
