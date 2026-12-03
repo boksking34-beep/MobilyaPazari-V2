@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="metal" x2=".7" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#472585"/><stop offset=".19" stop-color="#efe4ff"/><stop offset=".29" stop-color="#a375f8"/><stop offset=".48" stop-color="#54319d"/><stop offset=".68" stop-color="#794bbf"/><stop offset=".85" stop-color="#ebceff"/><stop offset="1" stop-color="#6a43c7"/>
+    </linearGradient>
+    <linearGradient id="gem" x2="0" y2="1">
+      <stop stop-color="#f6ecff"/><stop offset=".34" stop-color="#c49afb"/><stop offset=".58" stop-color="#853aed"/><stop offset=".86" stop-color="#4821a2"/><stop offset="1" stop-color="#e4b5ff"/>
+    </linearGradient>
+    <linearGradient id="bezel" x2=".8" y2="1">
+      <stop stop-color="#aa79f3"/><stop offset=".42" stop-color="#251543"/><stop offset="1" stop-color="#4b286e"/>
+    </linearGradient>
+    <g id="scroll">
+      <path d="M21 49c-1.6 2.4-2.7 6.1-2.8 8.5C11.7 53 8.4 46.7 8 39c5.9 4.3 12.9 2.2 20.4-5.1-2.8 8.4-6.4 9.4-11.2 13.7 1.2 1.3 2.4 1.7 3.8 1.4Z" fill="url(#bezel)" stroke="url(#metal)" stroke-width="1"/>
+      <path d="M12 43c4.4 5.2 8.9 1 12-1.8M13 47.7c.8 2.2 2.4 4.2 5 5.5" fill="none" stroke="#b882f4" stroke-width=".9"/>
+      <path d="M28 29l-1.2 5.6-5 1.5 5 1.3 1.2 5.6 1.3-5.6 5.2-1.3-5.2-1.5Z" fill="#f3deff"/>
+    </g>
+    <g id="tiny">
+      <path d="M0-6 4 0 0 6-4 0Z" fill="url(#gem)" stroke="#d1a3ff" stroke-width=".65"/>
+      <path d="M0-6 0 1-4 0Z" fill="#ede1ff" opacity=".64"/>
+    </g>
+  </defs>
+  <circle cx="64" cy="64" r="45.75" fill="none" stroke="#20103a" stroke-width="6"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="url(#metal)" stroke-width="2.25"/>
+  <circle cx="64" cy="64" r="43.8" fill="none" stroke="#d4a5ff" stroke-width=".66" opacity=".85"/>
+  <circle cx="64" cy="64" r="48.7" fill="none" stroke="#ab74f4" stroke-width="1.45" stroke-dasharray="2 3 4 2 1 5" opacity=".65"/>
+  <path d="M24 83c2.2 20.2 16 22.6 33 28M104 83c-2.2 20.2-16 22.6-33 28" fill="none" stroke="url(#metal)" stroke-width="2" stroke-linecap="round"/>
+  <use href="#scroll"/><use href="#scroll" transform="translate(128 0) scale(-1 1)"/>
+  <use href="#scroll" transform="rotate(180 64 64)" opacity=".88"/><use href="#scroll" transform="translate(0 128) scale(1 -1)" opacity=".88"/>
+  <use href="#tiny" x="18" y="63"/><use href="#tiny" x="110" y="63"/>
+  <use href="#tiny" x="64" y="110"/><use href="#tiny" x="64" y="119" opacity=".67" transform="translate(25.6 47.6) scale(.6)"/>
+  <path d="M64 3 70 15 83 17 73 26 75 37 64 32 53 37 55 26 45 17 58 15Z" fill="url(#gem)" stroke="#ead1ff" stroke-width="1.15"/>
+  <path d="M64 3v19l-6-7ZM83 17l-19 5 9 4ZM64 22l11 15-11-5ZM64 22 53 37l2-11ZM64 22l-19-5 13-2Z" fill="#fff1ff" opacity=".38"/>
+  <path d="M64 13 66 20 73 22 66 24 64 31 62 24 55 22 62 20Z" fill="#fff4ff"/>
+  <path d="M41 15 42.5 18.5 47 20 42.5 21.5 41 25 39.5 21.5 35 20 39.5 18.5ZM87 15l1.5 3.5 4.5 1.5-4.5 1.5L87 25l-1.5-3.5L81 20l4.5-1.5Z" fill="#c5a0f8"/>
+</svg>

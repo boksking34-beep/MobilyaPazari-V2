@@ -6,9 +6,185 @@
     if (text) node.textContent = text;
     return node;
   }
+  // Equipment is public appearance only; ownership and authorisation remain server-side.
+  const known={
+    frame:new Set(['frame-violet','frame-royal','frame-ember']),
+    voice:new Set(['voice-stardust','voice-aurora']),
+    name:new Set(['name-dusk','name-emerald','name-solar']),
+  };
+  const validUser=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value)?value.toLowerCase():null;
+  const equipmentCache=new Map(), pendingEquipment=new Map(), nextEquipment=new Set();
+  const bindings=new WeakMap(), arrivalGroups=new WeakMap();
+  const defaultEmpty=Object.freeze({frame:null,voice:null,name:null});
+  function normalizeEquipment(value){
+    return Object.fromEntries(Object.keys(known).map(kind=>[kind,known[kind].has(value?.[kind])?value[kind]:null]));
+  }
+  function rememberEquipment(id,value,ttl){
+    equipmentCache.delete(id);
+    equipmentCache.set(id,{value,expires:Date.now()+ttl});
+    if(equipmentCache.size>240)equipmentCache.delete(equipmentCache.keys().next().value);
+  }
+  async function fetchEquipment(ids){
+    let result;
+    try{
+      const response=await fetch('/api/cosmetics/active?'+new URLSearchParams({ids:ids.join(',')}),
+        {signal:AbortSignal.timeout(6500)});
+      if(response.ok) result=(await response.json()).equippedByUserId;
+    }catch{}
+    for(const id of ids){
+      const value=result?normalizeEquipment(result[id]):equipmentCache.get(id)?.value||defaultEmpty;
+      rememberEquipment(id,value,result?45000:6000);
+      const resolve=pendingEquipment.get(id)?.resolve;
+      pendingEquipment.delete(id);
+      resolve?.(value);
+    }
+  }
+  function equipment(raw){
+    const id=validUser(raw);
+    if(!id)return Promise.resolve(defaultEmpty);
+    const cached=equipmentCache.get(id);
+    if(cached?.expires>Date.now())return Promise.resolve(cached.value);
+    if(pendingEquipment.has(id))return pendingEquipment.get(id).promise;
+    let resolve;
+    const promise=new Promise(callback=>{resolve=callback;});
+    pendingEquipment.set(id,{promise,resolve});
+    nextEquipment.add(id);
+    if(nextEquipment.size===1)queueMicrotask(()=>{
+      const ids=[...nextEquipment];nextEquipment.clear();
+      for(let i=0;i<ids.length;i+=25)fetchEquipment(ids.slice(i,i+25));
+    });
+    return promise;
+  }
+  function cosmeticMember(participant){
+    if(!participant||participant.permissions?.hidden===true||/^(?:voice-)?monitor-/.test(participant.identity||''))return null;
+    let data;
+    try{data=JSON.parse(participant.metadata||'{}');}catch{}
+    if(data?.invisible===true||data?.hidden===true)return null;
+    return validUser(data?.member)||validUser(participant.identity);
+  }
+  function cosmeticPart(anchor,type,item){
+    let overlay=anchor.querySelector(':scope > [data-pg-cosmetic-part="'+type+'"]');
+    if(!item){overlay?.remove();return;}
+    if(!overlay){
+      overlay=element('span');
+      overlay.dataset.pgCosmeticPart=type;
+      overlay.setAttribute('aria-hidden','true');
+      anchor.append(overlay);
+    }
+    const classes='pg-cosmetic-'+type+' pg-'+item;
+    if(overlay.className!==classes)overlay.className=classes;
+  }
+  function drawAvatar(anchor,binding){
+    const value=binding?.value;
+    cosmeticPart(anchor,'frame',value?.frame);
+    cosmeticPart(anchor,'voice',binding?.speaking&&value?.voice);
+  }
+  function syncAvatar(anchor){
+    const binding=bindings.get(anchor);
+    if(!binding)return;
+    const cached=equipmentCache.get(binding.id);
+    if(cached?.expires>Date.now()){
+      binding.value=cached.value;
+      drawAvatar(anchor,binding);
+      return;
+    }
+    if(binding.pending)return;
+    binding.pending=true;
+    equipment(binding.id).then(value=>{
+      if(bindings.get(anchor)!==binding)return;
+      binding.pending=false;
+      binding.value=value;
+      drawAvatar(anchor,binding);
+    });
+  }
+  function bindAnchor(anchor,raw,{speaking=false}={}){
+    if(!anchor)return;
+    const id=validUser(raw);
+    const previous=bindings.get(anchor);
+    if(!id){
+      if(previous){bindings.delete(anchor);delete anchor.dataset.pgCosmeticUser;drawAvatar(anchor);}
+      return;
+    }
+    if(previous?.id!==id){
+      anchor.classList.add('pg-cosmetic-anchor');
+      anchor.dataset.pgCosmeticUser=id;
+      bindings.set(anchor,{id,speaking});
+      drawAvatar(anchor);
+    }else if(previous.speaking!==speaking){
+      previous.speaking=speaking;
+      drawAvatar(anchor,previous);
+    }
+    syncAvatar(anchor);
+  }
+  function wrapAvatar(avatar,raw){
+    if(!avatar||!validUser(raw))return avatar;
+    if(avatar.parentElement?.classList.contains('pg-cosmetic-avatar')){
+      bindAnchor(avatar.parentElement,raw);
+      return avatar.parentElement;
+    }
+    const anchor=element('span');
+    anchor.className='pg-cosmetic-avatar';
+    if(avatar.parentElement)avatar.before(anchor);
+    anchor.append(avatar);
+    bindAnchor(anchor,raw);
+    return anchor;
+  }
+  function refreshAvatars(invalidate=false){
+    if(invalidate===true)equipmentCache.clear();
+    if(document.hidden)return;
+    for(const anchor of document.querySelectorAll('[data-pg-cosmetic-user]'))syncAvatar(anchor);
+  }
+  document.addEventListener('visibilitychange',()=>refreshAvatars(true));
+  window.addEventListener('storage',event=>{if(event.key==='partygo.cosmetics.changed')refreshAvatars(true);});
+  window.addEventListener('partygo:cosmetics-changed',()=>refreshAvatars(true));
+  function arrival(container,participant,stillPresent,label){
+    const id=cosmeticMember(participant);
+    if(!container||!id||document.hidden)return;
+    let group=arrivalGroups.get(container);
+    if(!group){group={recent:new Map(),active:new Map()};arrivalGroups.set(container,group);}
+    const now=Date.now();
+    if((group.recent.get(id)||0)>now-7000)return;
+    group.recent.set(id,now);
+    if(group.recent.size>50)group.recent.delete(group.recent.keys().next().value);
+    equipment(id).then(value=>{
+      if(!value.name||document.hidden||!container.isConnected||arrivalGroups.get(container)!==group||
+        Date.now()-now>4500||!stillPresent())return;
+      while(group.active.size>=3){
+        const [first,timer]=group.active.entries().next().value;
+        clearTimeout(timer);group.active.delete(first);first.remove();
+      }
+      const name=String(label||participant.name||'Üye').trim().slice(0,64)||'Üye';
+      const ribbon=element('span',name);
+      ribbon.className='pg-cosmetic-name pg-'+value.name;
+      ribbon.dir='auto';
+      const banner=element('div');
+      banner.className='pg-cosmetic-arrival';
+      banner.append(ribbon,element('span','katıldı'));
+      container.append(banner);
+      const timer=setTimeout(()=>{group.active.delete(banner);banner.remove();},3400);
+      group.active.set(banner,timer);
+    });
+  }
+  function clearArrivals(container){
+    if(!container)return;
+    for(const timer of arrivalGroups.get(container)?.active.values()||[])clearTimeout(timer);
+    arrivalGroups.delete(container);
+    container.replaceChildren();
+  }
+  window.partygoCosmetics={equipment,member:cosmeticMember,bindAnchor,wrapAvatar,refreshAvatars,arrival,clearArrivals};
   const frameLevel = 20;
   const styles = document.createElement('style');
   styles.textContent = `
+    .pg-cosmetic-anchor{position:relative;overflow:visible}
+    .pg-cosmetic-avatar{position:relative;display:inline-grid;place-items:center;width:max-content;max-width:100%;
+      vertical-align:middle;flex:none;border-radius:50%;overflow:visible}
+    .pg-cosmetic-arrivals{position:fixed;top:max(calc(env(safe-area-inset-top) + 57px),57px);left:10px;right:10px;
+      z-index:11001;display:grid;justify-items:center;gap:5px;pointer-events:none;color:#f5f7ff}
+    .pg-cosmetic-arrival{display:flex;align-items:center;gap:7px;max-width:min(360px,100%);padding:4px 9px;
+      border:1px solid #d4def23d;background:#12192ce8;border-radius:99px;font:650 12px/1.25 system-ui;
+      box-shadow:0 3px 12px #02041062}
+    .pg-cosmetic-arrival .pg-cosmetic-name{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+    .pg-cosmetic-arrival>span:last-child{white-space:nowrap}
     .giftRewardFrame {
       position: relative;
       display: inline-flex;
@@ -49,11 +225,13 @@
   document.head.append(styles);
 
   function frameAvatar(avatar, level) {
-    if (!(level >= frameLevel) || !avatar?.parentElement || avatar.parentElement.classList.contains('giftRewardFrame')) return;
+    if (!(level >= frameLevel) || !avatar?.parentElement) return;
+    const target=avatar.parentElement.classList.contains('pg-cosmetic-avatar')?avatar.parentElement:avatar;
+    if(target.parentElement?.classList.contains('giftRewardFrame'))return;
     const frame = element('span');
     frame.className = 'giftRewardFrame';
-    avatar.before(frame);
-    frame.append(avatar);
+    target.before(frame);
+    frame.append(target);
   }
 
   function frameReward(unlocked) {
@@ -75,6 +253,7 @@
 
   async function show(area, userId, own, {avatar = area.lastElementChild,name,admin = false} = {}) {
     if (!userId) return;
+    if(avatar)wrapAvatar(avatar,userId);
     const section = element('section');
     section.className = 'giftProfileLevel';
     section.hidden = true;

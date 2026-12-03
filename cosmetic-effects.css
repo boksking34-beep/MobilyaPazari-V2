@@ -1,0 +1,179 @@
+/* Cosmetic layers decorate existing UI. They never intercept taps or replace the user's avatar. */
+.pg-cosmetic-avatar { position:relative; overflow:visible }
+.pg-cosmetic-frame,.pg-cosmetic-voice {
+  position:absolute;
+  display:block;
+  pointer-events:none;
+  user-select:none;
+  border-radius:50%;
+  box-sizing:border-box;
+}
+.pg-cosmetic-frame {
+  z-index:2;
+  inset:-23%;
+  background:var(--pg-frame-art) center center/100% 100% no-repeat;
+  filter:drop-shadow(0 0 3px var(--pg-frame-glow));
+  animation:pg-frame-gleam 4.8s ease-in-out infinite;
+}
+.pg-cosmetic-frame.pg-frame-violet {
+  --pg-frame-art:url('/cosmetic-art/violet.svg');
+  --pg-frame-glow:#9d62ef7d;
+  --pg-frame-bright:#c492ffc4;
+  --pg-star:#f5dfff;
+}
+.pg-cosmetic-frame.pg-frame-royal {
+  --pg-frame-art:url('/cosmetic-art/royal.svg');
+  --pg-frame-glow:#dd983d85;
+  --pg-frame-bright:#ffc863cf;
+  --pg-star:#fff0ac;
+  animation-delay:-1.75s;
+}
+.pg-cosmetic-frame.pg-frame-ember {
+  --pg-frame-art:url('/cosmetic-art/ember.svg');
+  --pg-frame-glow:#f04a337c;
+  --pg-frame-bright:#fb6d42d0;
+  --pg-star:#ffd57d;
+  animation-delay:-2.75s;
+}
+.pg-cosmetic-frame::before,.pg-cosmetic-frame::after {
+  position:absolute;
+  content:'';
+  background:var(--pg-star);
+  width:10%;
+  height:10%;
+  clip-path:polygon(50% 0,59% 40%,100% 50%,59% 60%,50% 100%,41% 60%,0 50%,41% 40%);
+  transform:scale(.4);
+  opacity:0;
+  animation:pg-star-flare 4.8s ease-in-out infinite;
+}
+.pg-cosmetic-frame::before { top:10%; left:22%; }
+.pg-cosmetic-frame::after { bottom:12%; right:20%; animation-delay:2.05s; }
+
+.pg-cosmetic-voice {
+  z-index:1;
+  inset:-12%;
+  border:1px solid var(--pg-voice-core);
+  box-shadow:0 0 5px var(--pg-voice-mid),0 0 12px var(--pg-voice-edge),inset 0 0 4px var(--pg-voice-mid);
+  animation:pg-voice-breathe 1.35s ease-in-out infinite alternate;
+}
+.pg-cosmetic-voice::before,.pg-cosmetic-voice::after {
+  position:absolute;content:'';
+  border-radius:50%;
+  pointer-events:none;
+  inset:-8%;
+}
+.pg-cosmetic-voice::before {
+  border:1px dashed var(--pg-voice-core);
+  box-shadow:0 0 4px var(--pg-voice-mid);
+  opacity:.84;
+  animation:pg-voice-orbit 5.6s linear infinite;
+}
+.pg-cosmetic-voice::after {
+  inset:-14%;
+  border:1px solid transparent;
+  border-inline-start-color:var(--pg-voice-core);
+  border-inline-end-color:var(--pg-voice-mid);
+  box-shadow:0 0 5px var(--pg-voice-edge);
+  animation:pg-voice-orbit 3.4s linear infinite reverse;
+}
+.pg-cosmetic-voice.pg-voice-stardust {
+  --pg-voice-core:#eff6ff;--pg-voice-mid:#94b7ff;--pg-voice-edge:#587cffb5;
+}
+.pg-cosmetic-voice.pg-voice-aurora {
+  --pg-voice-core:#b0ffe4;--pg-voice-mid:#67e9be;--pg-voice-edge:#a873eda8;
+  box-shadow:0 0 4px #95ffd7,0 0 12px #ba76ffc9,inset 0 0 5px #6bdaad;
+}
+.pg-cosmetic-voice.pg-voice-aurora::before {
+  border-style:solid;
+  border-block-color:#aa7bf0;
+  border-inline-color:#8effc9;
+  mask-image:conic-gradient(from 170deg, transparent 3%, black 13%,black 33%,transparent 44%,transparent 57%,black 69%,black 84%,transparent 95%);
+}
+.pg-cosmetic-voice.pg-voice-aurora::after {
+  border-inline-start-color:#c6a2ff;
+  border-inline-end-color:#9affde;
+}
+
+.pg-cosmetic-name {
+  display:inline-block;
+  position:relative;
+  box-sizing:border-box;
+  vertical-align:middle;
+  overflow:hidden;
+  min-inline-size:0;
+  max-inline-size:min(100%,17ch);
+  padding:.17em .62em .19em .78em;
+  border:1px solid var(--pg-name-edge);
+  border-radius:.32em .72em .32em .72em;
+  background:linear-gradient(110deg,var(--pg-name-base) 8%,var(--pg-name-light) 51%,var(--pg-name-base) 92%);
+  color:var(--pg-name-ink);
+  box-shadow:0 0 .7em var(--pg-name-glow), inset 0 1px var(--pg-name-top);
+  text-shadow:0 1px .13em #09040f;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font-weight:800;
+  line-height:1.22;
+}
+.pg-cosmetic-name::before {
+  display:inline-block;
+  height:.61em;
+  width:.61em;
+  content:'';
+  margin-inline-end:.4em;
+  background:var(--pg-name-mark);
+  clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);
+  vertical-align:.04em;
+}
+.pg-cosmetic-name::after {
+  display:block;
+  position:absolute;
+  pointer-events:none;
+  inset:0;
+  content:'';
+  background:linear-gradient(108deg,transparent 31%,var(--pg-name-wash) 47%,#ffffff70 50%,transparent 68%);
+  transform:translateX(-145%);
+  opacity:.37;
+  animation:pg-name-glint 5.9s ease-in-out infinite;
+}
+.pg-cosmetic-name.pg-name-dusk {
+  --pg-name-base:#2d1743;--pg-name-light:#64408a;--pg-name-edge:#c993ee;
+  --pg-name-ink:#fff1ff;--pg-name-top:#e1aeff75;--pg-name-mark:#eacaff;
+  --pg-name-glow:#a56be85c;--pg-name-wash:#eac7ff71;
+}
+.pg-cosmetic-name.pg-name-emerald {
+  --pg-name-base:#0c342b;--pg-name-light:#19594e;--pg-name-edge:#6fe3b3;
+  --pg-name-ink:#e3fff4;--pg-name-top:#9dffdd84;--pg-name-mark:#c8ffe4;
+  --pg-name-glow:#88e4bc56;--pg-name-wash:#9bfcd681;
+  border-radius:.72em .32em .72em .32em;
+}
+.pg-cosmetic-name.pg-name-emerald::after { animation-delay:-1.6s }
+.pg-cosmetic-name.pg-name-solar {
+  --pg-name-base:#44300e;--pg-name-light:#775516;--pg-name-edge:#f3c977;
+  --pg-name-ink:#fff4c9;--pg-name-top:#fff3ab93;--pg-name-mark:#ffe6a0;
+  --pg-name-glow:#ecc4675d;--pg-name-wash:#ffeb8374;
+  border-radius:.72em;
+}
+.pg-cosmetic-name.pg-name-solar::after { animation-delay:-3s }
+
+@keyframes pg-frame-gleam {
+  0%, 100% { filter:drop-shadow(0 0 2px var(--pg-frame-glow)); }
+  51% { filter:drop-shadow(0 0 4px var(--pg-frame-bright)); }
+}
+@keyframes pg-star-flare {
+  0%, 65%,100% { opacity:0; transform:scale(.32) rotate(-12deg); }
+  75% { opacity:.93; transform:scale(1.1) rotate(7deg); }
+  85% { opacity:.55;transform:scale(.72) rotate(15deg); }
+}
+@keyframes pg-voice-breathe { from { opacity:.75;transform:scale(.98) } to { opacity:.99;transform:scale(1.05) } }
+@keyframes pg-voice-orbit { to { transform:rotate(360deg) } }
+@keyframes pg-name-glint { 0%,57% { transform:translateX(-145%); } 81%,100% { transform:translateX(145%); } }
+
+@media (prefers-reduced-motion:reduce) {
+  .pg-cosmetic-frame,.pg-cosmetic-frame::before,.pg-cosmetic-frame::after,
+  .pg-cosmetic-voice,.pg-cosmetic-voice::before,.pg-cosmetic-voice::after,
+  .pg-cosmetic-name::after { animation:none }
+}
+@media (forced-colors:active) {
+  .pg-cosmetic-name { color:CanvasText; background:Canvas; border-color:Highlight; text-shadow:none; }
+  .pg-cosmetic-voice { border-color:Highlight; }
+}

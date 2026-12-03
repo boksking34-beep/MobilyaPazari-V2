@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="gold" x2=".87" y2="1">
+      <stop stop-color="#6d360b"/><stop offset=".17" stop-color="#e8a945"/><stop offset=".33" stop-color="#fff6c9"/><stop offset=".49" stop-color="#b47325"/><stop offset=".65" stop-color="#6f320e"/><stop offset=".79" stop-color="#ffde75"/><stop offset="1" stop-color="#a45313"/>
+    </linearGradient>
+    <linearGradient id="feather" x1=".92" y1=".84" x2=".18" y2=".04">
+      <stop stop-color="#572406"/><stop offset=".35" stop-color="#b96813"/><stop offset=".57" stop-color="#f5c960"/><stop offset=".77" stop-color="#ffedaf"/><stop offset="1" stop-color="#b7751e"/>
+    </linearGradient>
+    <linearGradient id="jewel" x2="1" y2=".9"><stop stop-color="#fff5c8"/><stop offset=".54" stop-color="#ffd053"/><stop offset="1" stop-color="#b46110"/></linearGradient>
+    <g id="wing" stroke="#ffda80" stroke-width=".81" stroke-linejoin="round">
+      <path d="M25 62C13 58 4 48 2 32c8.1 10.4 17.4 14.7 24.8 16.5-.8 3.9-1.5 8.7-1.8 13.5Z" fill="url(#feather)"/>
+      <path d="M23 70C9 66 3 57 2 48c7.8 6.7 15.7 7.7 22.7 9.5L23 70Z" fill="url(#feather)"/>
+      <path d="M24.5 77C13 76 6 71 3 63c8.1 4.9 13.9 5.2 20 5.3l1.5 8.7Z" fill="url(#feather)"/>
+      <path d="M30 86C19 87 11 83 7 76c7.8 2.9 14.2 1.4 18.3 1.5L30 86Z" fill="url(#feather)"/>
+      <path d="M37 94C26 97 18.3 94 13 88c8.9 1.7 14.7.3 18.1-1.6Z" fill="url(#feather)"/>
+      <path d="M44.5 101c-8.5 4.9-16.9 3.8-22.8-.5 7.6-.1 13.5-3.2 16.9-5.6Z" fill="url(#feather)"/>
+      <path d="M50 108c-5.4 4.7-12.6 5.1-18.9 2.3 7.8-2.1 11.6-5 14.1-7.9Z" fill="url(#feather)"/>
+      <path d="M7 43c5.7 6.4 11.1 8.8 17.3 10.8M8 57c4.9 4.7 10 5.6 15.2 6.7M9 70c4.2 2.2 8.6 2.9 13.5 2.8M13 81c4.6 1.7 9.8 1.7 14.9.7M20 91c5.1 1.1 8.6.6 12.6-.6" fill="none" stroke="#fff0b4" opacity=".84"/>
+    </g>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(128 0) scale(-1 1)"/>
+  <circle cx="64" cy="64" r="46.2" fill="none" stroke="#341504" stroke-width="5.75"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="url(#gold)" stroke-width="3.3"/>
+  <circle cx="64" cy="64" r="43.7" fill="none" stroke="#fff0af" stroke-width=".71" opacity=".86"/>
+  <circle cx="64" cy="64" r="48.45" fill="none" stroke="#e7b350" stroke-width="1.35" stroke-dasharray="3.2 1.8" opacity=".8"/>
+  <path d="M43 12 52 18 50 8l9 9L64 3l5 14 9-9-2 10 9-6-5.1 16H48.1Z" fill="url(#gold)" stroke="#ffdf90" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M49 23h30M54 20l8 2m12-2-8 2M58 28l6 7 6-7" fill="none" stroke="#fff5c9" stroke-width="1.15"/>
+  <path d="M64 13l3.6 5.8-3.6 4.2-3.6-4.2Z M64 102l7 7-7 12-7-12Z" fill="url(#jewel)" stroke="#fff0a7" stroke-width="1"/>
+  <path d="M64 102v19m-7-12h14" stroke="#fff6c5" stroke-width=".6" opacity=".85"/>
+  <path d="M42 108q7 6 14 6m30-6q-7 6-14 6" fill="none" stroke="#ffda80" stroke-width="1.2"/>
+</svg>

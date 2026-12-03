@@ -192,6 +192,11 @@ function adminEntry(participant) {
 }
 
 function memberRoomEntry(participant){
+  if(!participant||participant.permissions?.hidden===true||/^(?:voice-)?monitor-/.test(participant.identity||''))return;
+  const room=connection;
+  const stillPresent=()=>!el('room').hidden && connection===room && (participant===room?.localParticipant
+    ? !room.invisible : room?.remoteParticipants.has(participant.identity));
+  if(stillPresent())window.partygoCosmetics?.arrival(el('voiceCosmeticArrivals'),participant,stillPresent,displayName(participant));
   if(window.partygoEntryFx?.show(participant))return;
   // Older room tokens can still use the previous text-only administrator notice.
   try{if(Object.hasOwn(JSON.parse(participant.metadata||'{}'),'entryEffect'))return;}catch{}
@@ -337,8 +342,7 @@ function render(room) {
   if(shownPanel&&el('roomMenu').querySelector('[data-room-panel="'+shownPanel.id+'"]')?.hidden) paintRoomMenu();
   if (!el('roomSeatLimit').disabled) el('roomSeatLimit').value = String(seatLimit);
   el('seatCount').textContent = seats.length + '/' + seatLimit;
-  el('seats').style.setProperty('--seat-columns', permanent ? 4 : seatLimit <= 4 ? seatLimit : seatLimit === 8 ? 4 : seatLimit === 20 ? 5 : 6);
-  el('seats').toggleAttribute('data-scrollable', seatLimit === 50);
+  el('room').dataset.seatLayout = permanent ? 'feedback' : String(seatLimit);
   if (selectedSeat > seatLimit) selectedSeat = null;
   el('listenerCount').textContent = 'Dinleyiciler · ' + listeners.length;
   const host = seats.find(participant => participant.identity === hostId);
@@ -355,7 +359,6 @@ function render(room) {
     const assigned = new Map(others.map(participant => [seatState.seats[participant.identity],participant]));
     if (host) assigned.set(seatState.hostSeat || 1, host);
     const grid = el('seats');
-    const scrollTop = grid.scrollTop;
     const chairs = Array.from({ length: seatLimit }, (_, index) => {
       const number = index + 1;
       const reserved = number === 1;
@@ -365,7 +368,6 @@ function render(room) {
     });
     if (permanent) chairs.splice(1,0,supportSeat());
     grid.replaceChildren(...chairs);
-    grid.scrollTop = scrollTop;
     const lockTools = el('seatActions');
     lockTools.replaceChildren();
     if (selectedSeat && !assigned.has(selectedSeat)) {
@@ -378,7 +380,7 @@ function render(room) {
     }
     el('listenerTotal').textContent = listeners.length + ' dinleyici';
     el('listenerFaces').replaceChildren(...listeners.slice(0,8).map(person =>
-      avatar(person.identity,displayName(person))));
+      avatar(person.identity,displayName(person),true)));
     el('listeners').replaceChildren(...(listeners.length ? listeners.map(participant => {
       const row = item('');
       row.className = 'listener';
@@ -390,7 +392,7 @@ function render(room) {
       identity.append(name);
       if (isAdminParticipant(participant)) name.classList.add('gold-name');
       nameBadges(identity,participantLevel(participant),isAdminParticipant(participant),participantBadge(participant),participantRoles(participant));
-      const picture = avatar(participant.identity, name.textContent);
+      const picture = avatar(participant.identity, name.textContent,true);
       if (participant !== local) {
         const open=button('',()=>openPerson(participant,canManage));
         open.className='personOpen';
@@ -432,6 +434,8 @@ function render(room) {
     const mic = node.querySelector('.seat-mic');
     mic.hidden = Boolean(participant?.isMicrophoneEnabled);
     const chair = node.querySelector('.chair');
+    const cosmetics=window.partygoCosmetics;
+    if(cosmetics)cosmetics.bindAnchor(chair,cosmetics.member(participant),{speaking:speakers.has(node.dataset.member)});
     chair.setAttribute('aria-label', chair.dataset.label + (mic.hidden ? ', mikrofon açık' : ', mikrofon kapalı'));
   }
 }
@@ -537,7 +541,7 @@ async function openPerson(participant,canManage,hasSeat=false) {
   const badges=document.createElement('span');
   badges.className='voiceIdentity';
   nameBadges(badges,level,admin,participantBadge(participant),participantRoles(participant));
-  profile.replaceChildren(avatar(id,name.textContent),name,badges,window.memberPresence.badge(id,()=>card.open));
+  profile.replaceChildren(avatar(id,name.textContent,true),name,badges,window.memberPresence.badge(id,()=>card.open));
   api('/profile/symbol/'+encodeURIComponent(id)).then(({profile_symbol:value})=>{
     if (card.peer!==peer || !card.open || !['woman','man'].includes(value)) return;
     const label=value==='woman'?'Kadın':'Erkek';
@@ -726,7 +730,7 @@ function tapChair(room, number, participant, maySit, keyboard) {
   chairTap = {room,number,timer:setTimeout(show,doubleTapDelay)};
 }
 
-function avatar(id, name) {
+function avatar(id, name, withCosmetics=false) {
   const avatar = document.createElement('span');
   avatar.className = 'avatar';
   avatar.setAttribute('aria-hidden', 'true');
@@ -758,7 +762,7 @@ function avatar(id, name) {
     media.src = source;
     avatar.append(media);
   });
-  return avatar;
+  return withCosmetics ? window.partygoCosmetics?.wrapAvatar(avatar,id)||avatar : avatar;
 }
 
 const SupportSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1384,7 +1388,7 @@ function updateMediaSession(room){
 
 function minimizeRoom(minimized){
   if(!connection)return;
-  if(minimized)closeRoomMenu();
+  if(minimized){closeRoomMenu();window.partygoCosmetics?.clearArrivals(el('voiceCosmeticArrivals'));}
   el('room').hidden=minimized;
   el('minimizedRoom').hidden=!minimized;
   syncSupportRecognition();
@@ -1597,6 +1601,7 @@ function clearRoomView() {
   clearChairTap();
   recentAdminEntries.clear();
   window.partygoEntryFx?.clear();
+  window.partygoCosmetics?.clearArrivals(el('voiceCosmeticArrivals'));
   clearTimeout(adminEntryTimer);
   el('adminEntry').hidden = true;
   closeRoomMenu();
@@ -1795,7 +1800,7 @@ voiceRoomPanel.addEventListener('touchstart', event => {
   if (!connection || event.touches.length !== 1 ||
       scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 2 ||
       document.querySelector('dialog[open]') ||
-      event.target.closest('button,a,input,select,textarea,summary,details,[contenteditable],#chatLog,#roomNotices,#roomGameConsole,#roomGamesMenu,#roomYoutube,#emojiTray,.seats[data-scrollable]')) return;
+      event.target.closest('button,a,input,select,textarea,summary,details,[contenteditable],#chatLog,#roomNotices,#roomGameConsole,#roomGamesMenu,#roomYoutube,#emojiTray')) return;
   const touch = event.touches[0];
   roomSwipe = {id:touch.identifier,x:touch.clientX,y:touch.clientY,room:connection};
 }, {passive:true});
@@ -2005,6 +2010,11 @@ const openLeaveOptions=()=>{
 };
 el('leave').onclick=openLeaveOptions;
 el('cancelLeaveRoom').onclick=()=>leaveRoomDialog.close();
+leaveRoomDialog.addEventListener('click',event=>{
+  if(event.target!==leaveRoomDialog)return;
+  const box=leaveRoomDialog.getBoundingClientRect();
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)leaveRoomDialog.close();
+});
 el('hideRoom').onclick=()=>{
   leaveRoomDialog.close();
   minimizeRoom(true);

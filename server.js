@@ -144,6 +144,16 @@ const { createGuestHandler, liveKitRoomService } = require('./live-guests');
 const { configureLiveRoom, listLiveBroadcasts, liveRoomOccupants, liveRoomPattern } = require('./live-room-lifecycle');
 const { createLiveGifts, paymentDetails } = require('./live-gifts');
 const liveGifts = createLiveGifts({db, account, body});
+const {createCosmeticStore}=require('./cosmetic-store');
+const cosmeticStore=createCosmeticStore({db,account,body,initializeWallet:liveGifts.initialize,
+  origin:process.env.PARTYGO_ORIGIN||'https://mobilya-pazari-v2.onrender.com'});
+const cosmeticStatic=new Map([
+  ['/magaza',['cosmetic-shop.html','text/html; charset=utf-8']],
+  ['/cosmetic-shop.js',['cosmetic-shop.js','text/javascript; charset=utf-8']],
+  ['/cosmetic-shop.css',['cosmetic-shop.css','text/css; charset=utf-8']],
+  ['/voice-seat-fit.css',['voice-seat-fit.css','text/css; charset=utf-8']],
+  ['/cosmetic-effects.css',['cosmetic-effects.css','text/css; charset=utf-8']]
+]);
 const {roomEntryGrants}=require('./room-entry-grants');
 const {createRoomEntryAccess,entryAccessMetadata}=require('./room-entry-access');
 const entryGrants=roomEntryGrants(db);
@@ -283,7 +293,22 @@ async function onlineMembers(){
   return rows;
 }
 
-http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(req.method==='GET'&&url==='/yayinci'){
+http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(url.startsWith('/api/cosmetics/')){
+  try{return await cosmeticStore.handle(req,url,reply)}
+  catch(error){
+    console.error('PartyGo mağaza:',error.code||error.name);
+    return reply(503,{error:'Mağaza şu anda kullanılamıyor.'});
+  }
+}if(['GET','HEAD'].includes(req.method)&&(cosmeticStatic.has(url)||/^\/cosmetic-art\/[a-z0-9-]{1,64}\.svg$/.test(url))){
+  const [file,type]=cosmeticStatic.get(url)||[url.slice(1),'image/svg+xml'];
+  try{
+    const data=await fs.promises.readFile(path.join(__dirname,file));
+    res.writeHead(200,{'Content-Type':type,'Content-Length':data.length,'Cache-Control':'no-cache'});
+    return res.end(req.method==='HEAD'?undefined:data);
+  }catch(error){
+    return reply(error.code==='ENOENT'?404:503,{error:'Bulunamadı.'});
+  }
+}if(req.method==='GET'&&url==='/yayinci'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   return res.end(broadcasterPage);
 }if(req.method==='GET'&&url==='/role-badges'){
@@ -392,7 +417,8 @@ http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('X-Robots-Tag','noindex');
     if((url==='/giris'&&user)||(url==='/hos-geldin'&&!user)){
-      res.writeHead(303,{Location:user?'/':'/giris'});
+      const next=new URL(req.url,'http://localhost').searchParams.get('next');
+      res.writeHead(303,{Location:user?(next==='/magaza'?'/magaza':'/'):'/giris'});
       return res.end();
     }
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'");

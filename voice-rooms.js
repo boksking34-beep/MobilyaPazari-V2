@@ -15,7 +15,7 @@ const feedbackTitle = 'Yönetim Feedback';
 const feedbackAppearance = {title:feedbackTitle,hasAvatar:true,hasCover:true,artVersion:'1'};
 const defaultSeatLimit = 20;
 const resumeWindow = 30 * 60_000;
-const seatLimits = new Set([4, 8, 12, 20, 50]);
+const seatLimits = new Set([4, 8, 12, 20, 30, 50]);
 const monitorPrefix='voice-monitor-';
 const isMonitor=participant=>participant.identity.startsWith(monitorPrefix);
 const isConnectedPerson=participant=>typeof participant?.identity==='string' &&
@@ -59,7 +59,20 @@ function createVoiceRooms({ account, body, db, service, level, entryAccess = asy
       ADD COLUMN IF NOT EXISTS is_open boolean,
       ADD COLUMN IF NOT EXISTS join_lease_until timestamptz,
       ADD COLUMN IF NOT EXISTS moderators uuid[] NOT NULL DEFAULT '{}',
-      ADD COLUMN IF NOT EXISTS seat_limit integer NOT NULL DEFAULT 20 CHECK (seat_limit IN (4,8,12,20,50))
+      ADD COLUMN IF NOT EXISTS seat_limit integer NOT NULL DEFAULT 20;
+    DO $migration$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT FROM pg_constraint WHERE conrelid='voice_room_settings'::regclass
+        AND conname='voice_room_settings_seat_limit_v2_check'
+      ) THEN
+        ALTER TABLE voice_room_settings
+          DROP CONSTRAINT IF EXISTS voice_room_settings_seat_limit_check,
+          ADD CONSTRAINT voice_room_settings_seat_limit_v2_check
+          CHECK (seat_limit IN (4,8,12,20,30,50));
+      END IF;
+    END
+    $migration$;
     `).catch(error => { settingsReady = null; throw error; }));
   }
 

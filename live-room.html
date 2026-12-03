@@ -96,7 +96,21 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 #liveGiftRecipient{max-width:100%;min-height:40px;font:inherit}
 .liveGiftPicture{display:block;width:100%;aspect-ratio:1;border-radius:9px;background:#29162f url('/voice-gift-art.webp') no-repeat;background-size:300% 300%}
 #giftCatalog .liveGiftPicture{width:min(100%,80px);margin:0 auto 4px}
-#roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}body.onair [data-room-inbox]{display:none}.roomInviteToggle{flex:0 0 auto;min-width:38px;height:38px;margin:0;padding:0 6px;border-radius:11px;border:1px solid #ffffff35;background:transparent;color:white;font-size:16px;line-height:1}body.onair #liveTop{align-items:center;gap:8px}#liveTop>b:first-of-type{margin-inline:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#liveTop>b:last-of-type{flex-shrink:0}</style><link rel="stylesheet" href="/level-tiers.css">
+#roomNotices{background:#442a18;color:#fff3cc;border:1px solid #d49b54;border-radius:9px;padding:6px 9px;margin:4px 0;font-size:13px;line-height:1.35;max-height:110px;overflow:auto;overflow-wrap:anywhere}#roomNotices>div+div{margin-top:4px}body.onair [data-room-inbox]{display:none}.roomInviteToggle{flex:0 0 auto;min-width:38px;height:38px;margin:0;padding:0 6px;border-radius:11px;border:1px solid #ffffff35;background:transparent;color:white;font-size:16px;line-height:1}body.onair #liveTop{align-items:center;gap:8px}#liveTop>b:first-of-type{margin-inline:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#liveTop>b:last-of-type{flex-shrink:0}
+#liveTop #sellerName{display:inline-flex;align-items:center;gap:6px;max-width:min(39vw,175px);vertical-align:middle}
+#sellerNameText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liveCosmeticFace{position:relative;display:inline-grid;place-items:center;width:26px;height:26px;flex:none;vertical-align:middle;overflow:visible}
+.liveCosmeticFaceInner{position:relative;display:grid;place-items:center;width:100%;height:100%;border:1px solid #dbd8ff66;
+  color:#fff;border-radius:50%;background:#41355c;overflow:hidden;font:800 11px/1 system-ui}
+.liveCosmeticFaceInner img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.liveCosmeticFace[data-earned="yes"] .liveCosmeticFaceInner{border:2px solid #f7cf75;box-shadow:0 0 6px #f7cf7570}
+#liveGuestCosmetics{display:none}
+body.onair #liveGuestCosmetics:not(:empty){position:fixed;top:max(calc(env(safe-area-inset-top) + 54px),54px);
+  right:max(env(safe-area-inset-right),10px);display:grid;justify-items:end;gap:4px;z-index:3;pointer-events:none}
+.liveCosmeticSpeaker{display:inline-flex;align-items:center;gap:6px;max-width:min(155px,45vw);
+  border:1px solid #e2d8ff2c;background:#19152ac9;border-radius:48px;padding:3px 9px 3px 4px;color:#f1edff;font-size:12px}
+.liveCosmeticSpeaker>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style><link rel="stylesheet" href="/cosmetic-effects.css"><link rel="stylesheet" href="/level-tiers.css">
 <main id="lobby">
 <a href="/giris-efekti-kaynaklari" target="_blank" rel="noopener" aria-label="Giriş videoları kaynakları">Video kaynakları</a> <a href="/">← PartyGo</a>
 <h1>Canlı Satış</h1>
@@ -104,7 +118,7 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 <h2>Şu an yayında</h2>
 <div id="activeRooms"><p>Yayınlar kontrol ediliyor…</p></div>
 </main>
-<button type="button" data-room-inbox hidden>Oda davetleri</button><div id="stage"></div><div id="liveTop"><button class="roomInviteToggle" type="button" data-room-invitations aria-label="Davetler" aria-haspopup="dialog" hidden>✉</button><b>🔴 CANLI <button type="button" id="sellerName" aria-label="Yayıncının profil kartını aç"></button> <small id="liveRoomId"></small> <span id="sellerLevel" class="giftLevelBadge" hidden></span></b><b>👁 <span id="topCount">0</span></b></div><div id="liveControls"><div id="social"><div id="pinCard" hidden></div><div id="roomNotices" data-active-class="onair" role="status" hidden></div><div id="chatLog" aria-live="polite"></div><input id="chatText" maxlength="180" placeholder="Yorum yaz…"><button id="sendChat">Gönder</button><button id="heart">❤️</button><button type="button" id="openGifts">🎁 Hediye</button><button type="button" id="liveRoomAudio" aria-pressed="true">🔊 Oda sesi</button><button type="button" data-entry-sound aria-pressed="false">🔇 Giriş sesi</button><button id="pin" hidden>Ürün sabitle</button></div><div id="guestPanel" aria-label="Konuk işlemleri" hidden></div><p id="status">Hazır</p><p>Bağlı izleyici: <span id="count">0</span></p><details id="manualWatch"><summary>Yayın koduyla izle</summary><input id="room" aria-label="Yayın kodu" placeholder="Yayın kodu"><button id="watch">İzle</button></details><button id="stop">Ayrıl</button><button id="share" hidden>Yayın linkini kopyala</button><button id="mic" hidden>Mikrofon kapat</button><button id="cam" hidden>Kamera kapat</button><button id="flip" hidden>Kamera değiştir</button></div><dialog id="broadcastSetup" aria-labelledby="broadcastTitle">
+<button type="button" data-room-inbox hidden>Oda davetleri</button><div id="stage"></div><div id="liveTop"><button class="roomInviteToggle" type="button" data-room-invitations aria-label="Davetler" aria-haspopup="dialog" hidden>✉</button><b>🔴 CANLI <button type="button" id="sellerName" aria-label="Yayıncının profil kartını aç"><span id="liveSellerCosmeticFace" class="liveCosmeticFace" aria-hidden="true" hidden></span><span id="sellerNameText"></span></button> <small id="liveRoomId"></small> <span id="sellerLevel" class="giftLevelBadge" hidden></span></b><b>👁 <span id="topCount">0</span></b></div><div id="liveGuestCosmetics" aria-hidden="true"></div><div id="liveCosmeticArrivals" class="pg-cosmetic-arrivals" aria-live="polite" aria-relevant="additions"></div><div id="liveControls"><div id="social"><div id="pinCard" hidden></div><div id="roomNotices" data-active-class="onair" role="status" hidden></div><div id="chatLog" aria-live="polite"></div><input id="chatText" maxlength="180" placeholder="Yorum yaz…"><button id="sendChat">Gönder</button><button id="heart">❤️</button><button type="button" id="openGifts">🎁 Hediye</button><button type="button" id="liveRoomAudio" aria-pressed="true">🔊 Oda sesi</button><button type="button" data-entry-sound aria-pressed="false">🔇 Giriş sesi</button><button id="pin" hidden>Ürün sabitle</button></div><div id="guestPanel" aria-label="Konuk işlemleri" hidden></div><p id="status">Hazır</p><p>Bağlı izleyici: <span id="count">0</span></p><details id="manualWatch"><summary>Yayın koduyla izle</summary><input id="room" aria-label="Yayın kodu" placeholder="Yayın kodu"><button id="watch">İzle</button></details><button id="stop">Ayrıl</button><button id="share" hidden>Yayın linkini kopyala</button><button id="mic" hidden>Mikrofon kapat</button><button id="cam" hidden>Kamera kapat</button><button id="flip" hidden>Kamera değiştir</button></div><dialog id="broadcastSetup" aria-labelledby="broadcastTitle">
 <header><h2 id="broadcastTitle">Yayın hazırlığı</h2><form method="dialog"><button aria-label="Hazırlığı kapat">✕</button></form></header>
 <video id="broadcastPreview" muted playsinline autoplay aria-label="Kamera önizlemesi"></video>
 <p id="broadcastStatus" role="status"></p>
@@ -147,13 +161,68 @@ body:not(.onair) #status{padding:0 16px;font-size:14px}
 </dialog>
 <dialog id="giftConfirm" aria-labelledby="giftConfirmText"><p id="giftConfirmText"></p><form method="dialog">
 <button value="cancel" autofocus>Vazgeç</button><button value="send">Hediyeyi gönder</button></form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script src="/live-camera-effects.js"></script><script src="/gift-catalog.js"></script><script src="/room-entry-effects.js?v=room-audio-v2"></script><script src="/gift-profile-client.js"></script><script src="/role-badges-client.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0,liveRoomAudioOn=true,refreshingLiveRooms=false;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.umd.min.js"></script><script src="/live-camera-effects.js"></script><script src="/gift-catalog.js"></script><script src="/room-entry-effects.js?v=room-audio-v2"></script><script src="/gift-profile-client.js?v=kosmetik-1"></script><script src="/role-badges-client.js"></script><script>const el=id=>document.getElementById(id);let room,code,busy=false,front=true,isHost=false,pinned='',lastSend=0,liveRoomAudioOn=true,refreshingLiveRooms=false;const enc=new TextEncoder(),dec=new TextDecoder();const avatarCache=new Map();
 const liveLevels = new Map();
 function earnedLevel(participant) {
   try {
     const data = JSON.parse(participant?.metadata || '{}');
     return liveLevels.get(data.member) || data.progress;
   } catch { return null; }
+}
+const liveSpeakingChips=new Map();
+function paintLiveCosmeticFace(anchor,participant,speaking=false){
+  const cosmetics=window.partygoCosmetics;
+  const id=cosmetics?.member(participant);
+  if(!id){
+    if(anchor.dataset.avatarUser){anchor.replaceChildren();delete anchor.dataset.avatarUser;}
+    cosmetics?.bindAnchor(anchor,null);
+    anchor.hidden=true;
+    return;
+  }
+  anchor.hidden=false;
+  if(anchor.dataset.avatarUser!==id){
+    anchor.dataset.avatarUser=id;
+    const inner=document.createElement('span');inner.className='liveCosmeticFaceInner';
+    const name=String(participant.name||'Üye').trim()||'Üye';
+    inner.textContent=Array.from(name)[0].toLocaleUpperCase('tr-TR');
+    const photo=document.createElement('img');photo.alt='';photo.hidden=true;inner.append(photo);
+    anchor.replaceChildren(inner);
+    chatAvatar(photo,participant);
+  }
+  anchor.dataset.earned=earnedLevel(participant)?.level>=20?'yes':'no';
+  cosmetics.bindAnchor(anchor,id,{speaking});
+}
+function showLiveCosmeticArrival(participant){
+  const current=room;
+  if(!current||!document.body.classList.contains('onair'))return;
+  const stillPresent=()=>room===current&&document.body.classList.contains('onair')&&
+    (participant===current.localParticipant||current.remoteParticipants.has(participant.identity));
+  if(stillPresent())window.partygoCosmetics?.arrival(el('liveCosmeticArrivals'),participant,stillPresent,participant.name);
+}
+function updateLiveSpeakerCosmetics(speakers=[]){
+  if(!room||!document.body.classList.contains('onair'))return;
+  const hostIdentity='host-'+code.slice(7);
+  const host=room.localParticipant.identity===hostIdentity ? room.localParticipant : room.remoteParticipants.get(hostIdentity);
+  const talking=speakers.filter(p=>p?.identity&&window.partygoCosmetics?.member(p));
+  paintLiveCosmeticFace(el('liveSellerCosmeticFace'),host,talking.some(p=>p.identity===hostIdentity));
+  const guestContainer=el('liveGuestCosmetics');
+  const guestIds=new Set(talking.filter(p=>p.identity.startsWith('viewer-')).map(p=>p.identity));
+  for(const [identity,datum] of liveSpeakingChips){
+    if(!guestIds.has(identity)){datum.row.remove();liveSpeakingChips.delete(identity);}
+  }
+  for(const participant of talking){
+    if(!participant.identity.startsWith('viewer-')||liveSpeakingChips.has(participant.identity))continue;
+    const current=room;
+    const row=document.createElement('span');row.className='liveCosmeticSpeaker';
+    const face=document.createElement('span');face.className='liveCosmeticFace';
+    const label=document.createElement('span');label.textContent=String(participant.name||'Üye').slice(0,64);
+    row.append(face,label);
+    const datum={row};liveSpeakingChips.set(participant.identity,datum);
+    window.partygoCosmetics.equipment(window.partygoCosmetics.member(participant)).then(equipped=>{
+      if(!equipped.voice||room!==current||liveSpeakingChips.get(participant.identity)!==datum)return;
+      guestContainer.append(row);paintLiveCosmeticFace(face,participant,true);
+    });
+  }
 }
 function updateHostName() {
   if (!room || !code) return;
@@ -162,13 +231,15 @@ function updateHostName() {
   const host = local.identity === identity ? local : room.remoteParticipants.get(identity);
   const badge = el('sellerLevel');
   const progress = earnedLevel(host);
-  el('sellerName').textContent = host?.name || '';
+  el('sellerNameText').textContent = host?.name || '';
+  paintLiveCosmeticFace(el('liveSellerCosmeticFace'),host,Boolean(host?.isSpeaking));
   badge.hidden = !progress;
   badge.textContent = progress ? 'Lv. ' + progress.level : '';
   badge.dataset.badge = progress?.badge || '';
   badge.dataset.levelTier = String(Math.min(180,Math.max(0,Math.floor((progress?.level || 0)/10)*10)));
 }
 function showLevelEntry(participant) {
+  showLiveCosmeticArrival(participant);
   if(window.partygoEntryFx?.show(participant))return;
   const progress = earnedLevel(participant);
   if (!participant.identity.startsWith('viewer-') || progress?.level < 30 || !progress) return;
@@ -182,7 +253,22 @@ function showLevelEntry(participant) {
     banner.animate([{opacity:0,transform:'translateY(-12px)'},{opacity:1,transform:'translateY(0)'}],{duration:260});
   setTimeout(() => banner.remove(),3600);
 }
-function chatAvatar(img,participant){try{const id=JSON.parse(participant?.metadata||'{}').member;if(!id)return;if(!avatarCache.has(id))avatarCache.set(id,fetch('/live-avatar?id='+encodeURIComponent(id)).then(r=>r.json()).then(x=>x.avatar).catch(()=>null));avatarCache.get(id).then(a=>{if(typeof a==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(a)){img.src=a;img.hidden=false}})}catch(e){}}function showEvent(d,host,participant){if(d.type==='pin'&&host){pinned=String(d.text||'').slice(0,180);el('pinCard').textContent=pinned;el('pinCard').hidden=!pinned}else if(d.type==='chat'){const n=document.createElement('div');n.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0';const img=document.createElement('img');img.hidden=true;img.alt='';img.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0';chatAvatar(img,participant);const label=document.createElement('b');label.textContent=(participant?.name||'Misafir')+(host?' · Yayıncı':'')+': ';let admin=false;try{admin=JSON.parse(participant?.metadata||'{}').admin===true}catch(e){}if(admin){label.style.color='#ffd34e';label.style.fontWeight='850';label.style.letterSpacing='.075em';label.textContent='ARAS ';const badge=document.createElement('span');badge.textContent='♛ YÖNETİM';badge.style.cssText='display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 8px #ffc94d66;white-space:nowrap';label.append(badge);if(host)label.append(' · Yayıncı');}const progress=earnedLevel(participant);if(progress?.level>=0){
+function chatAvatar(img,participant){
+  const id=window.partygoCosmetics?.member(participant);
+  if(!id)return;
+  img.dataset.avatarUser=id;
+  if(img.id==='livePersonAvatar')window.partygoCosmetics?.wrapAvatar(img,id);
+  if(!avatarCache.has(id)){
+    if(avatarCache.size>=160)avatarCache.delete(avatarCache.keys().next().value);
+    avatarCache.set(id,fetch('/live-avatar?id='+encodeURIComponent(id)).then(r=>r.json()).then(x=>x.avatar).catch(()=>null));
+  }
+  avatarCache.get(id).then(source=>{
+    if(img.dataset.avatarUser===id&&typeof source==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,/i.test(source)){
+      img.src=source;img.hidden=false;
+    }
+  });
+}
+function showEvent(d,host,participant){if(d.type==='pin'&&host){pinned=String(d.text||'').slice(0,180);el('pinCard').textContent=pinned;el('pinCard').hidden=!pinned}else if(d.type==='chat'){const n=document.createElement('div');n.style.cssText='display:flex;align-items:center;gap:6px;margin:4px 0';const img=document.createElement('img');img.hidden=true;img.alt='';img.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0';chatAvatar(img,participant);const label=document.createElement('b');label.textContent=(participant?.name||'Misafir')+(host?' · Yayıncı':'')+': ';let admin=false;try{admin=JSON.parse(participant?.metadata||'{}').admin===true}catch(e){}if(admin){label.style.color='#ffd34e';label.style.fontWeight='850';label.style.letterSpacing='.075em';label.textContent='ARAS ';const badge=document.createElement('span');badge.textContent='♛ YÖNETİM';badge.style.cssText='display:inline-block;background:linear-gradient(135deg,#fff0a0,#e5a72d,#ffe39a);color:#382000;border:1px solid #fff0a0;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:900;letter-spacing:.6px;box-shadow:0 0 8px #ffc94d66;white-space:nowrap';label.append(badge);if(host)label.append(' · Yayıncı');}const progress=earnedLevel(participant);if(progress?.level>=0){
 const badge=document.createElement('span');
 badge.className='giftLevelBadge';
 if(progress.level<10)badge.classList.add('basic');
@@ -198,7 +284,8 @@ if (img.parentElement !== n) {
   portrait.textContent = '👤';
   img.before(portrait);
   portrait.append(img);
-}
+  window.partygoCosmetics?.bindAnchor(portrait,window.partygoCosmetics.member(participant));
+}else window.partygoCosmetics?.wrapAvatar(img,window.partygoCosmetics.member(participant));
 el('chatLog').append(n);while(el('chatLog').children.length>30)el('chatLog').firstChild.remove();el('chatLog').scrollTop=el('chatLog').scrollHeight}else if(d.type==='heart'&&document.querySelectorAll('.floatHeart').length<12){const n=document.createElement('span');n.className='floatHeart';n.textContent='❤️';document.body.append(n);setTimeout(()=>n.remove(),1600)}}async function sendEvent(d){if(!room||Date.now()-lastSend<500)return;lastSend=Date.now();try{await room.localParticipant.publishData(enc.encode(JSON.stringify(d)),{reliable:true});showEvent(d,isHost,room.localParticipant)}catch(e){status('Mesaj gönderilemedi')}}el('sendChat').onclick=()=>{const t=el('chatText').value.trim();if(t){sendEvent({type:'chat',text:t});el('chatText').value=''}};el('heart').onclick=()=>sendEvent({type:'heart'});el('pin').onclick=()=>{if(!isHost)return;const t=prompt('Ürün adı ve fiyatı (boş bırakınca kaldırılır)',pinned);if(t!==null)sendEvent({type:'pin',text:t.slice(0,180)})};let member = null;
 function livePresence(){if(member&&!document.hidden)fetch('/presence',{method:'POST'}).catch(()=>{})}
 setInterval(livePresence,30000);
@@ -397,7 +484,7 @@ setInterval(() => {
   }
 }, 3000);
 
-function controls(active,host=false){window.partygoRoomInvitations?.setRoom(active&&member?room?.name||'':'');document.body.classList.toggle('onair',active);isHost=active&&host;el('pin').hidden=!isHost;if(!active){liveRoomAudioOn=true;window.partygoEntryFx?.clear();liveLevels.clear();el('giftLevelEntry')?.remove();guestMode='';guestPublishing=false;guestPendingUntil=0;guestList={requests:[],guest:null};el('stage').classList.remove('split');pinned='';el('pinCard').hidden=true;el('chatLog').replaceChildren();el('topCount').textContent='0'}for(const id of ['mic','cam','flip'])el(id).hidden=!(active&&(host||guestPublishing));
+function controls(active,host=false){window.partygoRoomInvitations?.setRoom(active&&member?room?.name||'':'');document.body.classList.toggle('onair',active);isHost=active&&host;el('pin').hidden=!isHost;if(!active){liveRoomAudioOn=true;window.partygoEntryFx?.clear();window.partygoCosmetics?.clearArrivals(el('liveCosmeticArrivals'));liveSpeakingChips.clear();el('liveGuestCosmetics').replaceChildren();paintLiveCosmeticFace(el('liveSellerCosmeticFace'),null);liveLevels.clear();el('giftLevelEntry')?.remove();guestMode='';guestPublishing=false;guestPendingUntil=0;guestList={requests:[],guest:null};el('stage').classList.remove('split');pinned='';el('pinCard').hidden=true;el('chatLog').replaceChildren();el('topCount').textContent='0'}for(const id of ['mic','cam','flip'])el(id).hidden=!(active&&(host||guestPublishing));
 el('cam').hidden=el('flip').hidden=!(active&&(host||(guestPublishing&&guestMode==='video')));
 el('mic').textContent=room?.localParticipant.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç';
 el('cam').textContent=room?.localParticipant.isCameraEnabled?'Kamera kapat':'Kamera aç';
@@ -471,8 +558,12 @@ window.liveGiftEffects?.render(event);
 .on(LivekitClient.RoomEvent.ParticipantPermissionsChanged,(_previous, participant)=>{
   if (participant === room?.localParticipant) guestPermissionChanged();
 })
+.on(LivekitClient.RoomEvent.ActiveSpeakersChanged,updateLiveSpeakerCosmetics)
 .on(LivekitClient.RoomEvent.ParticipantConnected,participant=>{showLevelEntry(participant);updateHostName();renderGuests();window.liveGiftEffects?.refreshRecipients()})
 .on(LivekitClient.RoomEvent.ParticipantDisconnected,participant=>{
+  updateHostName();
+  liveSpeakingChips.get(participant.identity)?.row.remove();
+  liveSpeakingChips.delete(participant.identity);
   window.liveGiftEffects?.refreshRecipients();
   if (participant.identity === 'host-' + code.slice(7) && guestMode && room) {
     clearGuest(room);
@@ -484,7 +575,7 @@ window.liveGiftEffects?.render(event);
 if(typeof room.onPageLeave==='function')document.removeEventListener('freeze',room.onPageLeave);
 if(mode==='host'){status('Sunucu bağlantısı başarılı; kamera ve mikrofon bekleniyor');const local=room.localParticipant;await window.liveCameraEffects.publish(local,front?'user':'environment',el('broadcastEffect').value);
 if(el('startWithMic').checked)await local.setMicrophoneEnabled(true);
-showLocalCamera();el('share').hidden=false;status('Yayın açık · '+code)}else{await room.startAudio().catch(()=>{});status('Yayına bağlandınız')}controls(true,mode==='host');window.partygoEntryFx?.show(room.localParticipant);updateHostName();count();refreshRooms()}catch(e){status(e.message||'Bağlantı zaman aşımı');const failed=room;room=null;if(failed)failed.disconnect().catch(()=>{})}finally{busy=false}}el('mic').onclick=async()=>{try{const p=room.localParticipant;await p.setMicrophoneEnabled(!p.isMicrophoneEnabled);el('mic').textContent=p.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç'}catch(e){status(e.message)}};el('cam').onclick=async()=>{try{const p=room.localParticipant;await p.setCameraEnabled(!p.isCameraEnabled);el('cam').textContent=p.isCameraEnabled?'Kamera kapat':'Kamera aç';showLocalCamera()}catch(e){status(e.message)}};el('flip').onclick=async()=>{try{const t=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera)?.track;if(!t)throw Error('Önce kamerayı açın');await t.restartTrack({facingMode:front?'environment':'user'});front=!front}catch(e){status(e.message)}};const setup=el('broadcastSetup');
+showLocalCamera();el('share').hidden=false;status('Yayın açık · '+code)}else{await room.startAudio().catch(()=>{});status('Yayına bağlandınız')}controls(true,mode==='host');showLiveCosmeticArrival(room.localParticipant);window.partygoEntryFx?.show(room.localParticipant);updateHostName();count();refreshRooms()}catch(e){status(e.message||'Bağlantı zaman aşımı');const failed=room;room=null;if(failed)failed.disconnect().catch(()=>{})}finally{busy=false}}el('mic').onclick=async()=>{try{const p=room.localParticipant;await p.setMicrophoneEnabled(!p.isMicrophoneEnabled);el('mic').textContent=p.isMicrophoneEnabled?'Mikrofon kapat':'Mikrofon aç'}catch(e){status(e.message)}};el('cam').onclick=async()=>{try{const p=room.localParticipant;await p.setCameraEnabled(!p.isCameraEnabled);el('cam').textContent=p.isCameraEnabled?'Kamera kapat':'Kamera aç';showLocalCamera()}catch(e){status(e.message)}};el('flip').onclick=async()=>{try{const t=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera)?.track;if(!t)throw Error('Önce kamerayı açın');await t.restartTrack({facingMode:front?'environment':'user'});front=!front}catch(e){status(e.message)}};const setup=el('broadcastSetup');
 let previewStream,previewGeneration=0;
 function releasePreview(){
   previewGeneration++;

@@ -151,6 +151,7 @@
   username.addEventListener('input',()=>username.setCustomValidity(''));
   password.addEventListener('input',()=>password.setCustomValidity(''));
   avatar.addEventListener('change',pickPhoto);
+  const loginDestination=new URLSearchParams(location.search).get('next')==='/magaza'?'/magaza':'/';
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(busy)return;
@@ -189,7 +190,7 @@
         return;
       }
       navigating=true;
-      window.location.replace(register?'/hos-geldin':'/');
+      window.location.replace(register?'/hos-geldin':loginDestination);
     }catch{
       message('Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.',true);
     }finally{
@@ -201,7 +202,7 @@
   // A cross-site link can omit Strict cookies on its first navigation.
   // The same-origin account check avoids showing a stale sign-in form.
   fetch('/auth/me',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
-    if(data?.user&&!busy)window.location.replace('/');
+    if(data?.user&&!busy)window.location.replace(loginDestination);
   }).catch(()=>{});
 
   if(window.isSecureContext&&'serviceWorker'in navigator){

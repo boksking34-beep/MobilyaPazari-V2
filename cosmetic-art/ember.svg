@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="rim" x2=".8" y2="1">
+      <stop stop-color="#631317"/><stop offset=".22" stop-color="#fa7543"/><stop offset=".34" stop-color="#fff1ad"/><stop offset=".56" stop-color="#8e182a"/><stop offset=".72" stop-color="#fd5539"/><stop offset=".93" stop-color="#ffc061"/><stop offset="1" stop-color="#a82419"/>
+    </linearGradient>
+    <linearGradient id="fire" x2="0" y2="1">
+      <stop stop-color="#ffeeb6"/><stop offset=".23" stop-color="#ff9b49"/><stop offset=".52" stop-color="#ee4134"/><stop offset=".76" stop-color="#711526"/><stop offset="1" stop-color="#451129"/>
+    </linearGradient>
+    <linearGradient id="ruby" x2=".48" y2="1"><stop stop-color="#fff3b2"/><stop offset=".3" stop-color="#ff914d"/><stop offset=".57" stop-color="#da283a"/><stop offset="1" stop-color="#581443"/></linearGradient>
+    <g id="flare" stroke-linejoin="round">
+      <path d="M19 65c-4.9-7.9-4.3-13.2-2.2-20.3C11.4 43.6 8.7 37.3 8.4 31c3.6 3.7 8.7 6.4 14.1 5.5C19.7 28.3 21.2 21.4 28 14c-.1 9.5 3.7 13.4 8.5 15.3C27.8 36 22 50.3 19 65Z" fill="url(#fire)" stroke="url(#rim)" stroke-width="1.17"/>
+      <path d="M21 48q1.8-10 10.8-17.6Q25.2 28 25 20.5Q19.8 29 24.5 38 17.9 42.5 21 48Z" fill="#ff9a57" opacity=".86"/>
+      <path d="M15 71q-.4 11 6.9 17.2c-6.8-3.3-13.7-7-11-19 0 3.4 2.2 5 4.1 1.8Zm6.3 11.6c4.1 8.1 10.3 9.5 16.9 13.3-6.7.2-9.2-1.2-14.1-3.7l-2.8-9.6Z" fill="url(#fire)" stroke="#e95b38" stroke-width=".72"/>
+      <path d="M7 58l2.2-4 2.1 4-2.1 4Z M13 27l2.1-4 1.8 4-1.8 4Z M33 14l2.15-4 2.6 4-2.6 4Z" fill="#ffd078"/>
+    </g>
+  </defs>
+  <use href="#flare"/><use href="#flare" transform="translate(128 0) scale(-1 1)"/>
+  <circle cx="64" cy="64" r="45.6" fill="none" stroke="#3a0e16" stroke-width="6"/>
+  <circle cx="64" cy="64" r="46.1" fill="none" stroke="url(#rim)" stroke-width="2.9"/>
+  <circle cx="64" cy="64" r="43.85" fill="none" stroke="#ffb078" stroke-width=".75" />
+  <path d="M45 17q5-2 9-8-1 8 3 9l7-15 7 15q4-1 3-9 4 6 9 8l-6 12H51Z" fill="url(#fire)" stroke="url(#rim)" stroke-width="1.2"/>
+  <path d="M64 10l7 12-7 13-7-13ZM64 101l7 10-7 12-7-12Z" fill="url(#ruby)" stroke="#ffbf76" stroke-width=".9"/>
+  <path d="M64 10v25m-7-13h14m-7 79v22m-7-12h14" stroke="#ffe8a7" stroke-width=".76" opacity=".72"/>
+  <path d="M56 114q-12-7-17-17m33 17q12-7 17-17" fill="none" stroke="url(#rim)" stroke-width="2.25" stroke-linecap="round"/>
+</svg>
