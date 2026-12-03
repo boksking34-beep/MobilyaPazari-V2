@@ -5,13 +5,19 @@
 const playlist = Object.freeze([
   ['qgfLk8Uksxo','Gülümse','Sezen Aksu',299,"Sezen Aksu - Gülümse (Official Video)"],
   ['-XEX_HyrQs4','Gitsem','Sertab Erener',305,"Sertab Erener - Gitsem (10.Yıl Dönümü)"],
+  ['8dzV0B3iCsM','Galiba','Sagopa Kajmer',301,"Galiba - Sagopa Kajmer [Official Video]"],
   ['7EJA1hY19N0','Kara Toprak','Tarkan',248,"TARKAN - Kara Toprak (Official Music Video)"],
   ['SxXYAvbaGFw','Tek Başıma','Sertab Erener',248,"Sertab Erener - Tek Başıma (10.Yıl Dönümü)"],
+  ['n7iuaTlGbd4','Sevmeyi Denemedin','BLOK3',172,"BLOK3 - SEVMEYİ DENEMEDİN (Official Music Video)"],
   ['NoV-_VupGHU','Beni Çok Sev','Tarkan',257,"TARKAN - Beni Çok Sev (Official Music Video)"],
   ['8x5FhOFk58o','Yedek Anahtarım','Sena Gül & Sertab Erener',227,"Sena Gül & Sertab Erener - Yedek Anahtarım (Official Video)"],
+  ['Eo_nV-Yrg0s','Toz Taneleri','Sagopa Kajmer',269,"Sagopa Kajmer - Toz Taneleri (Official Video)"],
   ['CKVvQ-hsWWM','Şiirin Bir Üstü','Sertab Erener',286,"Sertab Erener - Şiirin Bir Üstü (10. Yıl Dönümü)"],
+  ['Y9AXKgqGwN4','Kusura Bakma','BLOK3',173,"BLOK3 - KUSURA BAKMA (Official Music Video)"],
   ['WLLIIicE1Pc','İnsanım Nihayetinde','Sertab Erener',287,"Sertab Erener - İnsanım Nihayetinde (10. Yıl Dönümü)"],
+  ['xwOto0m-sXg','Avutsun Bahaneler','Sagopa Kajmer',343,"Sagopa Kajmer - Avutsun Bahaneler (Official Video)"],
   ['JBtj1IDWKk0','Böyledir Benim Ayrılıklarım','Sertab Erener',303,"Sertab Erener - Böyledir Benim Ayrılıklarım (Official Video)"],
+  ['-FBwd9cWJoQ','Kırgınım','BLOK3',161,"BLOK3 - KIRGINIM (Official Music Video)"],
   ['wBKuRih3aA4','Olsun','Sertab Erener',298,"Sertab Erener - Olsun (10. Yıl Dönümü)"]
 ].map(([id,title,artist,duration,youtubeTitle])=>Object.freeze({id,title,artist,duration,youtubeTitle})));
 const startOfProgram=Date.UTC(2026,11,3,0,0,0);

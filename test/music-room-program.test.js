@@ -28,3 +28,16 @@ test('the music room is a permanent system seat and uses a full, deterministic r
   const later=getMusicRoomNow(startOfProgram+cycleMs+4860);
   assert.equal(instant.track,later.track);assert.equal(later.startSeconds,4);
 });
+
+test('BLOK3 and Sagopa Kajmer each have three official videos mixed into the existing line-up',()=>{
+  const expected={
+    BLOK3:['Sevmeyi Denemedin','Kusura Bakma','Kırgınım'],
+    'Sagopa Kajmer':['Galiba','Toz Taneleri','Avutsun Bahaneler'],
+  };
+  for (const [artist,titles] of Object.entries(expected)) {
+    assert.deepEqual(playlist.filter(track=>track.artist===artist).map(track=>track.title),titles);
+  }
+  assert.ok(playlist.some(track=>track.artist==='Tarkan'));
+  assert.ok(playlist.some(track=>track.artist==='Sezen Aksu'));
+  assert.ok(playlist.every((track,i)=>track.artist!==playlist[(i+1)%playlist.length].artist||track.artist==='Sertab Erener'));
+});
