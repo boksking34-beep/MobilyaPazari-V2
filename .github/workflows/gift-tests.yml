@@ -34,3 +34,42 @@ jobs:
           }
           NODE
       - run: node --test gift-wallet.test.js test/gift-wallet.test.js
+      - name: Exercise live data routing against forged gifts
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const assert = require('node:assert/strict');
+          const source = fs.readFileSync('server.js','utf8');
+          const route = source.indexOf("url==='/canli'");
+          const literal = source.slice(route).match(/return res\.end\(("(?:\\[\s\S]|[^"\\])*")\)/);
+          const html = JSON.parse(literal[1]);
+          const start = html.indexOf('room.on(LivekitClient.RoomEvent.DataReceived,');
+          const end = html.indexOf('.on(LivekitClient.RoomEvent.ParticipantConnected',start);
+          assert.ok(start >= 0 && end > start);
+          let handler;
+          const gifts = [], events = [];
+          const room = {on(name, fn) { handler = fn; return this; }};
+          vm.runInNewContext(html.slice(start,end), {
+            room, LivekitClient:{RoomEvent:{DataReceived:'data'}},
+            dec:new TextDecoder(), renderGift:e=>gifts.push(e),
+            showEvent:(e,host)=>events.push([e.type,host])
+          });
+          const send = (event,participant,topic) => handler(Buffer.from(JSON.stringify(event)),participant,0,topic);
+          const gift = {type:'gift-test',id:'test-id',gift:'rose'};
+          send(gift,{identity:'viewer-1'},'alsat360.gift.test');
+          send(gift,{identity:'host-1'},'alsat360.gift.test');
+          send({type:'chat',text:'spoof'},undefined,'alsat360.gift.test');
+          assert.equal(gifts.length,0);
+          assert.equal(events.length,0);
+          send(gift,undefined,'alsat360.gift.test');
+          assert.equal(gifts.length,1);
+          send({type:'chat',text:'hello'},{identity:'viewer-1'});
+          send({type:'heart'},{identity:'viewer-1'});
+          send({type:'pin',text:'product'},{identity:'host-1'});
+          assert.deepEqual(events,[['chat',false],['heart',false],['pin',true]]);
+          handler(Buffer.from('{'),undefined,0,'alsat360.gift.test');
+          send({...gift,padding:'x'.repeat(1600)},undefined,'alsat360.gift.test');
+          assert.equal(gifts.length,1);
+          console.log('Live data routing checks passed');
+          NODE
