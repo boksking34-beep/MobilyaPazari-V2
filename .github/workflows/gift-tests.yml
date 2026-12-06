@@ -17,8 +17,14 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');
-          for (const file of ['index.html', 'gift-preview.html']) {
-            const html = fs.readFileSync(file, 'utf8');
+          const server = fs.readFileSync('server.js', 'utf8');
+          const route = server.indexOf("url==='/canli'");
+          if (route < 0) throw new Error('Missing live route');
+          const literal = server.slice(route).match(/return res\.end\(("(?:\\[\s\S]|[^"\\])*")\)/);
+          if (!literal) throw new Error('Missing embedded live HTML');
+          const live = vm.runInNewContext(literal[1], Object.create(null), {timeout: 1000});
+          for (const file of ['index.html', 'gift-preview.html', 'server.js:/canli']) {
+            const html = file === 'server.js:/canli' ? live : fs.readFileSync(file, 'utf8');
             let count = 0;
             for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
               if (/\bsrc\s*=|\btype\s*=\s*["'](?:application\/json|application\/ld\+json|importmap)["']/i.test(match[1])) continue;
