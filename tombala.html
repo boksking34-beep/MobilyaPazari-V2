@@ -26,7 +26,7 @@ body{background:repeating-linear-gradient(3deg,#34201690 0 2px,#42261a90 2px 5px
 <div class="controls"><button id="grant" type="submit" class="primary">Puan ekle</button><button id="grantTokens" type="button">Jeton tanımla</button><button id="clearScore" type="button">Puanı sıfırla</button></div>
 <p id="manageStatus" role="status"></p></form></details><dialog id="prize"><div class="prize-top"><small id="prizeStage"></small><button id="closePrize" type="button" aria-label="Kazanan kartını kapat">×</button></div><h2 id="prizeName"></h2><div class="grid" id="prizeGrid"></div><p>Renkli sayılar çekilişte çıkanları gösterir.</p></dialog></main><script>
 const $=id=>document.getElementById(id), stages=['1. Çinko','2. Çinko','Tombala'];let snapshot, last='', seen='', stateRequest, busy=false, offset=0, prizeTimer, cardIndex=0, pendingPurchase;
-const packs={20:[1,100,200,700],50:[5,250,500,2000],100:[10,500,1500,10000]};
+const packMin={20:1,50:5,100:10};
 function cells(target,grid,seen){target.replaceChildren(...grid.flat().map(n=>{const el=document.createElement('span');if(n){el.className='number'+(seen.has(n)?' hit':'');el.textContent=n}else el.setAttribute('aria-hidden','true');return el}));}
 const colors={bordo:'Bordo',lacivert:'Lacivert',zumrut:'Zümrüt',hardal:'Hardal'};
 function showPrize(event,auto=false){clearTimeout(prizeTimer);$('prizeGrid').className='grid '+(colors[event.color]?event.color:'bordo');$('prizeStage').textContent=event.stage+(event.prize?' · +'+Number(event.prize).toLocaleString('tr-TR')+' Tombala Jetonu':'');$('prizeName').textContent=event.mine?'Kazanan: Sen':'Kazanan: '+event.label;cells($('prizeGrid'),event.card,new Set(event.marks));if(!$('prize').open)$('prize').showModal();if(auto)prizeTimer=setTimeout(()=>{if($('prize').open)$('prize').close()},3800)}
@@ -76,11 +76,11 @@ function cardView(){
  else{$('grid').classList.add('locked');$('grid').textContent='Kart seçerek ortak masaya katıl.'}
 }
 function packView(change=false){
- const t=Number($('tier').value),p=packs[t],q=$('quantity'),s=snapshot;
- q.min=p[0];if(change)q.value=p[0];const n=Number(q.value);
- $('packPrizes').textContent='1. Çinko '+p[1].toLocaleString('tr-TR')+' · 2. Çinko '+p[2].toLocaleString('tr-TR')+' · Tombala '+p[3].toLocaleString('tr-TR')+' jeton';
+ const t=Number($('tier').value),min=packMin[t],q=$('quantity'),s=snapshot,p=s?.purchasePrizes?.[t];
+ q.min=min;if(change)q.value=min;const n=Number(q.value);
+ $('packPrizes').textContent=p?'1. Çinko '+p[0].toLocaleString('tr-TR')+' · 2. Çinko '+p[1].toLocaleString('tr-TR')+' · Tombala '+p[2].toLocaleString('tr-TR')+' jeton':'Ödüller yükleniyor…';
  const joined=Boolean(s?.queued)||(Boolean(s?.cards?.length)&&Date.now()+offset<s.closesAt);
- const valid=Number.isSafeInteger(n)&&n>=p[0]&&n<=30;
+ const valid=Number.isSafeInteger(n)&&n>=min&&n<=30;
  $('join').disabled=busy||joined||!valid;
  $('join').textContent=joined?'Tur için kartların hazır':s?.tokens===undefined?'Giriş yap ve katıl':valid?'Kartları al · '+(n*t).toLocaleString('tr-TR')+' jeton':'Kart adedini kontrol et';
 }

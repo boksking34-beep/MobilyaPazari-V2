@@ -5,7 +5,15 @@ const NAMES='Deniz Ece Mert Defne Arda İrem Eylül Selin Kerem Duru Emir Elif A
 const INITIALS=['A','K','Y','S','T'];
 const rivalName=i=>NAMES[(i-1)%NAMES.length]+' '+INITIALS[Math.floor((i-1)/NAMES.length)]+'.';
 const COLORS=['bordo','lacivert','zumrut','hardal'];
-const TIERS={20:{min:1,prizes:[100,200,700]},50:{min:5,prizes:[250,500,2000]},100:{min:10,prizes:[500,1500,10000]}};
+const TIERS={20:{min:1,prizes:[100,200,1250]},50:{min:5,prizes:[250,500,5000]},100:{min:10,prizes:[500,1500,15000]}};
+// Keep each round's advertised amounts, including during recovery of older rounds.
+const NEW_PRIZES_FROM_ROUND=Math.ceil(Date.parse('2026-12-09T15:22:30Z')/ROUND);
+const previousTombala={20:700,50:2000,100:10000};
+const purchaseRound=now=>Math.floor(now/ROUND)+(now%ROUND>=OPEN?1:0);
+function stagePrizes(tier,roundId){
+  const prizes=TIERS[tier].prizes;
+  return roundId<NEW_PRIZES_FROM_ROUND&&previousTombala[tier]?[prizes[0],prizes[1],previousTombala[tier]]:prizes;
+}
 const MAX_CARDS=30;
 const validOp=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const STAGES=['1. Çinko','2. Çinko','Tombala'];
@@ -34,7 +42,7 @@ function build(secret,id,members=[]){
     const ix=Math.min(...candidates.map(p=>p.completes[i]));
     const tied=candidates.filter(p=>p.completes[i]===ix);
     const winner=tied[rng(secret,`${id}:tie:${i}`)(tied.length)];
-    return {stage,index:ix,key:winner.key,label:winner.label,isBot:winner.isBot,card:winner.grid,color:winner.color,memberId:winner.memberId,prize:winner.isBot?0:TIERS[winner.tier].prizes[i]};
+    return {stage,index:ix,key:winner.key,label:winner.label,isBot:winner.isBot,card:winner.grid,color:winner.color,memberId:winner.memberId,prize:winner.isBot?0:stagePrizes(winner.tier,id)[i]};
   });
   const draws=balls.slice(0,awards[2].index+1).map((_,i)=>start+OPEN+(i+1)*DRAW+awards.filter(a=>a.index<i).length*HOLD);
   const events=awards.map((a,i)=>({...a,at:draws[a.index]+HOLD*awards.slice(0,i).filter(b=>b.index===a.index).length}));
@@ -46,7 +54,7 @@ function publicState(game,now,member){
   const events=game.events.filter(e=>e.at<=now).map(({stage,label,isBot,card,color,at,index,memberId,prize})=>({stage,label,isBot,card,color,at,prize,mine:!!member&&memberId===member,marks:game.balls.slice(0,index+1)}));
   const own=member?game.candidates.filter(p=>p.memberId===member):[];
   const leaders=game.candidates.filter(p=>p.isBot).map(p=>({label:p.label,count:p.grid.flat().filter(n=>drawn.has(n)).length})).sort((a,b)=>b.count-a.count).slice(0,5);
-  return {id:game.id,now,closesAt:game.start+OPEN,nextRoundAt:game.start+ROUND,balls,nextBallAt:game.draws[n]??null,events,card:own[0]?.grid??null,color:own[0]?.color??null,cards:own.map(p=>({grid:p.grid,color:p.color})),leaders,bots:BOTS,players:new Set(game.candidates.filter(p=>!p.isBot).map(p=>p.memberId)).size};
+  return {id:game.id,now,closesAt:game.start+OPEN,nextRoundAt:game.start+ROUND,balls,nextBallAt:game.draws[n]??null,events,card:own[0]?.grid??null,color:own[0]?.color??null,cards:own.map(p=>({grid:p.grid,color:p.color})),leaders,bots:BOTS,purchasePrizes:Object.fromEntries(Object.keys(TIERS).map(tier=>[tier,stagePrizes(tier,purchaseRound(now))])),players:new Set(game.candidates.filter(p=>!p.isBot).map(p=>p.memberId)).size};
 }
 function createTombala(db,{clock=Date.now}={}){
   let boot, seed; const cache=new Map();
@@ -116,7 +124,7 @@ function createTombala(db,{clock=Date.now}={}){
       if(!locked.rowCount){await c.query('ROLLBACK');return {status:403,error:'Üye girişi gerekli.'}}
       const prior=(await c.query('SELECT * FROM tombala_tokens WHERE operation=$1',[operation])).rows[0];
       if(prior){await c.query('ROLLBACK');return prior.member_id===who&&prior.kind==='buy'&&prior.tier===tier&&prior.quantity===quantity?{status:200,round:Number(prior.round_id)}:{status:409,error:'Bu işlem numarası kullanılmış.'}}
-      const proposed=clock();let id=Math.floor(proposed/ROUND)+(proposed%ROUND>=OPEN?1:0);
+      const proposed=clock();let id=purchaseRound(proposed);
       await c.query('SELECT pg_advisory_xact_lock($1::bigint)',[id]);
       if(clock()>=id*ROUND+OPEN){id=Math.floor(clock()/ROUND)+1;await c.query('SELECT pg_advisory_xact_lock($1::bigint)',[id])}
       const exists=(await c.query('SELECT 1 FROM tombala_entry WHERE round_id=$1 AND member_id=$2',[id,who])).rowCount;
@@ -200,4 +208,4 @@ function createTombala(db,{clock=Date.now}={}){
   }
   return {state,join,tick,adjust};
 }
-module.exports={ROUND,OPEN,BOTS,STAGES,TIERS,MAX_CARDS,build,publicState,createTombala};
+module.exports={ROUND,OPEN,BOTS,STAGES,TIERS,NEW_PRIZES_FROM_ROUND,MAX_CARDS,build,publicState,createTombala};

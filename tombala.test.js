@@ -1,12 +1,22 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {build,publicState,createTombala,ROUND,OPEN,TIERS}=require('./tombala');
+const {build,publicState,createTombala,ROUND,OPEN,TIERS,NEW_PRIZES_FROM_ROUND}=require('./tombala');
 const {randomUUID}=require('node:crypto');
 const a={id:'c368000d-3bc6-4b2c-8e29-5dcfd782f5ba',username:'Deneme',role:'user'};
 const b={id:'e6a14599-a321-4c83-857a-eb8546368dee',username:'Yönetim',role:'admin'};
 test('exact per-card prices, minimums and stage prizes',()=>{
-  assert.deepEqual(TIERS,{20:{min:1,prizes:[100,200,700]},50:{min:5,prizes:[250,500,2000]},100:{min:10,prizes:[500,1500,10000]}});
+  assert.deepEqual(TIERS,{20:{min:1,prizes:[100,200,1250]},50:{min:5,prizes:[250,500,5000]},100:{min:10,prizes:[500,1500,15000]}});
+});
+test('purchases use the prize schedule for their admission round',()=>{
+  const first=NEW_PRIZES_FROM_ROUND;
+  const g=build('demo-secret',first-1);
+  assert.deepEqual(publicState(g,g.start+OPEN-1).purchasePrizes,{
+    20:[100,200,700],50:[250,500,2000],100:[500,1500,10000]
+  });
+  assert.deepEqual(publicState(g,g.start+OPEN).purchasePrizes,{
+    20:[100,200,1250],50:[250,500,5000],100:[500,1500,15000]
+  });
 });
 test('150 bots, drawn numbers and three timed card reveals; undrawn data stays private',()=>{
   const g=build('demo-secret',12,[{member_id:a.id,label:a.username}]);
@@ -69,7 +79,7 @@ test('database: shared views, admission, audited grants and resets distinct from
   assert(result.events.some(e=>e.memberId===a.id));
   await db.query('INSERT INTO tombala_entry(round_id,member_id,label,tier,quantity) VALUES($1,$2,$3,100,10)',[n,a.id,a.username]);
   now=result.events[2].at+1;
-  const expected=result.events.reduce((amount,e,i)=>amount+(e.memberId===a.id?TIERS[100].prizes[i]:0),0);
+  const expected=result.events.reduce((amount,e,i)=>amount+(e.memberId===a.id?[500,1500,10000][i]:0),0);
   const prior=(await db.query('SELECT COALESCE(SUM(amount),0)::text AS amount FROM tombala_prize WHERE winner_id=$1',[a.id])).rows[0].amount;
   let state=await t.state(a.id);
   assert.equal(state.score.earned,String(Number(prior)+expected+1));assert.equal(state.tokens,String(250+Number(prior)+expected));
@@ -83,5 +93,18 @@ test('database: shared views, admission, audited grants and resets distinct from
   assert.equal((await t.join(a,replayBuy)).status,200);
   assert.equal((await t.state(a.id)).tokens,earned);
   assert.equal((await db.query('SELECT balance FROM gift_wallets')).rows[0].balance,500);
+  for(const [tier,quantity,prize] of [[20,12,1250],[50,12,5000],[100,12,15000]]){
+    const start=NEW_PRIZES_FROM_ROUND+tier*100;
+    let win;
+    for(let round=start;round<start+400&&!win;round++){
+      const candidate=build(seed,round,[{member_id:a.id,label:a.username,tier,quantity}]);
+      if(candidate.events[2].memberId===a.id)win=candidate;
+    }
+    assert(win,'fixture must include a full-house win for tier '+tier);
+    await db.query('INSERT INTO tombala_entry(round_id,member_id,label,tier,quantity) VALUES($1,$2,$3,$4,$5)',[win.id,a.id,a.username,tier,quantity]);
+    now=win.events[2].at+1;
+    assert.equal((await t.state(a.id)).events[2].prize,prize);
+    assert.equal((await db.query('SELECT amount FROM tombala_prize WHERE round_id=$1 AND stage=3',[win.id])).rows[0].amount,prize);
+  }
   await raw.close();
 });
