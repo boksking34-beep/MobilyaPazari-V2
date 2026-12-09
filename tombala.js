@@ -1,8 +1,9 @@
 'use strict';
 const crypto=require('node:crypto');
-const ROUND=150000, OPEN=12000, DRAW=1300, HOLD=4500, BOTS=150;
+const ROUND=150000, OPEN=12000, DRAW=1300, HOLD=4500, BOTS=250;
+const MORE_BOTS_FROM_ROUND=Math.ceil(Date.parse('2026-12-09T15:25:00Z')/ROUND);
 const NAMES='Deniz Ece Mert Defne Arda İrem Eylül Selin Kerem Duru Emir Elif Atlas Asya Eren Sarp Ceren Efe Melis Can Yağmur Nehir Barış Derin Yiğit Nisan İlayda Ozan Selma Rüzgar'.split(' ');
-const INITIALS=['A','K','Y','S','T'];
+const INITIALS=['A','K','Y','S','T','B','D','E','G'];
 const rivalName=i=>NAMES[(i-1)%NAMES.length]+' '+INITIALS[Math.floor((i-1)/NAMES.length)]+'.';
 const COLORS=['bordo','lacivert','zumrut','hardal'];
 const TIERS={20:{min:1,prizes:[100,200,1250]},50:{min:5,prizes:[250,500,5000]},100:{min:10,prizes:[500,1500,15000]}};
@@ -36,7 +37,8 @@ function build(secret,id,members=[]){
   const start=id*ROUND;
   const balls=shuffle(range(1,90),rng(secret,`${id}:balls`));
   const at=new Map(balls.map((n,i)=>[n,i]));
-  const people=[...range(1,BOTS).map(i=>({key:'b'+i,label:rivalName(i),isBot:true})),...members.flatMap(v=>range(1,v.quantity??1).map(i=>({key:'u'+v.member_id+':'+i,memberId:v.member_id,label:v.label,isBot:false,tier:v.tier??20})))];
+  const botCount=id<MORE_BOTS_FROM_ROUND?150:BOTS;
+  const people=[...range(1,botCount).map(i=>({key:'b'+i,label:rivalName(i),isBot:true})),...members.flatMap(v=>range(1,v.quantity??1).map(i=>({key:'u'+v.member_id+':'+i,memberId:v.member_id,label:v.label,isBot:false,tier:v.tier??20})))];
   const candidates=people.map(p=>{const grid=card(rng(secret,`${id}:card:${p.key}`));return {...p,grid,color:COLORS[rng(secret,`${id}:color:${p.key}`)(COLORS.length)],completes:grid.map(row=>Math.max(...row.filter(Boolean).map(n=>at.get(n)))).sort((a,b)=>a-b)}});
   const awards=STAGES.map((stage,i)=>{
     const ix=Math.min(...candidates.map(p=>p.completes[i]));
@@ -46,7 +48,7 @@ function build(secret,id,members=[]){
   });
   const draws=balls.slice(0,awards[2].index+1).map((_,i)=>start+OPEN+(i+1)*DRAW+awards.filter(a=>a.index<i).length*HOLD);
   const events=awards.map((a,i)=>({...a,at:draws[a.index]+HOLD*awards.slice(0,i).filter(b=>b.index===a.index).length}));
-  return {id,start,balls,draws,events,candidates};
+  return {id,start,balls,draws,events,candidates,botCount};
 }
 function publicState(game,now,member){
   const n=game.draws.filter(t=>t<=now).length;
@@ -54,7 +56,7 @@ function publicState(game,now,member){
   const events=game.events.filter(e=>e.at<=now).map(({stage,label,isBot,card,color,at,index,memberId,prize})=>({stage,label,isBot,card,color,at,prize,mine:!!member&&memberId===member,marks:game.balls.slice(0,index+1)}));
   const own=member?game.candidates.filter(p=>p.memberId===member):[];
   const leaders=game.candidates.filter(p=>p.isBot).map(p=>({label:p.label,count:p.grid.flat().filter(n=>drawn.has(n)).length})).sort((a,b)=>b.count-a.count).slice(0,5);
-  return {id:game.id,now,closesAt:game.start+OPEN,nextRoundAt:game.start+ROUND,balls,nextBallAt:game.draws[n]??null,events,card:own[0]?.grid??null,color:own[0]?.color??null,cards:own.map(p=>({grid:p.grid,color:p.color})),leaders,bots:BOTS,purchasePrizes:Object.fromEntries(Object.keys(TIERS).map(tier=>[tier,stagePrizes(tier,purchaseRound(now))])),players:new Set(game.candidates.filter(p=>!p.isBot).map(p=>p.memberId)).size};
+  return {id:game.id,now,closesAt:game.start+OPEN,nextRoundAt:game.start+ROUND,balls,nextBallAt:game.draws[n]??null,events,card:own[0]?.grid??null,color:own[0]?.color??null,cards:own.map(p=>({grid:p.grid,color:p.color})),leaders,bots:game.botCount,purchasePrizes:Object.fromEntries(Object.keys(TIERS).map(tier=>[tier,stagePrizes(tier,purchaseRound(now))])),players:new Set(game.candidates.filter(p=>!p.isBot).map(p=>p.memberId)).size};
 }
 function createTombala(db,{clock=Date.now}={}){
   let boot, seed; const cache=new Map();
@@ -208,4 +210,4 @@ function createTombala(db,{clock=Date.now}={}){
   }
   return {state,join,tick,adjust};
 }
-module.exports={ROUND,OPEN,BOTS,STAGES,TIERS,NEW_PRIZES_FROM_ROUND,MAX_CARDS,build,publicState,createTombala};
+module.exports={ROUND,OPEN,BOTS,STAGES,TIERS,NEW_PRIZES_FROM_ROUND,MORE_BOTS_FROM_ROUND,MAX_CARDS,build,publicState,createTombala};

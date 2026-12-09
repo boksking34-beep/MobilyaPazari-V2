@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {build,publicState,createTombala,ROUND,OPEN,TIERS,NEW_PRIZES_FROM_ROUND}=require('./tombala');
+const {build,publicState,createTombala,ROUND,OPEN,TIERS,NEW_PRIZES_FROM_ROUND,MORE_BOTS_FROM_ROUND}=require('./tombala');
 const {randomUUID}=require('node:crypto');
 const a={id:'c368000d-3bc6-4b2c-8e29-5dcfd782f5ba',username:'Deneme',role:'user'};
 const b={id:'e6a14599-a321-4c83-857a-eb8546368dee',username:'Yönetim',role:'admin'};
@@ -34,6 +34,17 @@ test('150 bots, drawn numbers and three timed card reveals; undrawn data stays p
     assert.equal(v.events[i].card.filter(r=>r.every(n=>!n||v.events[i].marks.includes(n))).length>=i+1,true);
     assert(!JSON.stringify(v).includes(a.id));
   }
+});
+test('250 automatic rivals start on the new round without changing older rounds',()=>{
+  const old=build('demo-secret',MORE_BOTS_FROM_ROUND-1);
+  const current=build('demo-secret',MORE_BOTS_FROM_ROUND,[{member_id:a.id,label:a.username}]);
+  assert.equal(publicState(old,old.start).bots,150);
+  const view=publicState(current,current.start+OPEN+2000);
+  assert.equal(view.bots,250);assert.equal(view.players,1);assert.equal(view.leaders.length,5);
+  const rivals=current.candidates.filter(p=>p.isBot);
+  assert.equal(new Set(rivals.map(p=>p.label)).size,250);
+  assert.deepEqual(rivals.slice(0,150).map(p=>p.label),old.candidates.map(p=>p.label));
+  assert(current.events[2].at<current.start+ROUND);
 });
 let havePGlite=true;try{require.resolve('@electric-sql/pglite')}catch{havePGlite=false}
 test('database: shared views, admission, audited grants and resets distinct from normal wallet',{skip:!havePGlite&&'Install optional PGlite to run the isolated SQL fixture.'},async()=>{
