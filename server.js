@@ -376,7 +376,29 @@ async function onlineMembers(){
   return rows;
 }
 
-http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(url.startsWith('/api/management-coins/')){
+const {createTombala}=require('./tombala');
+const tombala=createTombala(db);
+const tombalaPage=fs.readFileSync(path.join(__dirname,'tombala.html'),'utf8');
+const tombalaTicker=setInterval(()=>tombala.tick().catch(error=>console.error('Tombala:',error.code||error.name)),10000);
+tombalaTicker.unref();
+http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');res.setHeader('Strict-Transport-Security','max-age=31536000');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");const url=new URL(req.url,'http://localhost').pathname;const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data))};if(url==='/tombala-defne.webp'&&req.method==='GET'){
+  try{const art=fs.readFileSync(path.join(__dirname,'tombala-defne.webp'));res.setHeader('Cache-Control','public, max-age=86400');res.writeHead(200,{'Content-Type':'image/webp'});return res.end(art)}
+  catch{return reply(404,{error:'Görsel bulunamadı.'})}
+}if(url==='/tombala'&&req.method==='GET'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(tombalaPage);
+}if(url==='/api/tombala/state'&&req.method==='GET'){
+  try{const u=await account(req);return reply(200,{...await tombala.state(u?String(u.id):null),management:u?.role==='admin'})}
+  catch(e){return reply(503,{error:'Tombala geçici olarak kullanılamıyor.'})}
+}if(url==='/api/tombala/join'&&req.method==='POST'){
+  if(req.headers.origin!==publicOrigin)return reply(403,{error:'Geçersiz istek.'});
+  try{const u=await account(req);if(!u)return reply(401,{error:'Üye girişi gerekli.'});const result=await tombala.join(u,await body(req,1500));return reply(result.status,result)}
+  catch(e){return reply(503,{error:'Katılım tamamlanamadı.'})}
+}if(url==='/api/tombala/manage'&&req.method==='POST'){
+  if(req.headers.origin!==publicOrigin)return reply(403,{error:'Geçersiz istek.'});
+  try{const u=await account(req);if(u?.role!=='admin')return reply(403,{error:'Yetki yok.'});
+    const result=await tombala.adjust(u,await body(req,2000));return reply(result.status,result);
+  }catch(e){return reply(503,{error:'İşlem tamamlanamadı.'})}
+}if(url.startsWith('/api/management-coins/')){
   try{return await coinManagement(req,url,reply)}
   catch(error){
     console.error('PartyGo coin transfer:',error.code||error.name);
