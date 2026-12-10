@@ -1,0 +1,20 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createServer}=require('node:http');
+const {createArasMedia,keys}=require('./aras-media');
+test('exactly 90 number recordings and five presenter assets; byte ranges without exposing unknown files',async t=>{
+ assert.equal(keys.length,95);assert.equal(new Set(keys).size,95);
+ assert.equal(keys.filter(k=>k.endsWith('.m4a')).length,90);
+ assert(keys.includes('01.m4a')&&keys.includes('90.m4a')&&!keys.includes('00.m4a'));
+ let reads=0;const payload=Buffer.from('0123456789');
+ const route=createArasMedia({query:async(_s,p)=>{reads++;assert.equal(p[0],'aras-v1');assert.equal(p[1],'42.m4a');return {rows:[{payload,checksum:'e'.repeat(64)}]}}});
+ const srv=createServer((req,res)=>void route(req,res,new URL(req.url,'http://localhost').pathname));
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>srv.close(r)));
+ const root='http://127.0.0.1:'+srv.address().port+'/host/aras/v1/';
+ const part=await fetch(root+'42.m4a',{headers:{range:'bytes=2-4'}});assert.equal(part.status,206);assert.equal(await part.text(),'234');assert.equal(part.headers.get('content-type'),'audio/mp4');
+ assert.equal((await fetch(root+'42.m4a',{headers:{range:'bytes=11-'}})).status,416);
+ assert.equal(await (await fetch(root+'42.m4a',{headers:{range:'bytes=-3'}})).text(),'789');
+ assert.equal((await fetch(root+'42.m4a',{headers:{'if-none-match':'"'+('e'.repeat(64))+'"'}})).status,304);
+ assert.equal((await fetch(root+'91.m4a')).status,404);assert.equal(reads,1);
+});

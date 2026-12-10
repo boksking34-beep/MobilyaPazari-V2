@@ -4,13 +4,14 @@ const {readFileSync}=require('node:fs');
 const {createHash,timingSafeEqual}=require('node:crypto');
 const {createTombala}=require('./tombala');
 const auth=require('./accounts');
+const {prefix:arasPrefix,createArasMedia}=require('./aras-media');
 const assets=Object.fromEntries(Object.entries({
- '/':'tombala.html','/tombala':'tombala.html','/robots.txt':'robots.txt','/defne.js':'defne.js','/defne-idle.mp4':'defne-idle.mp4','/defne-talk.mp4':'defne-talk.mp4','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png',
+ '/':'tombala.html','/tombala':'tombala.html','/robots.txt':'robots.txt','/defne.js':'defne.js','/aras.js':'aras.js','/defne-idle.mp4':'defne-idle.mp4','/defne-talk.mp4':'defne-talk.mp4','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png',
  '/icon-512.png':'icon-512.png','/mark.svg':'mark.svg','/brand-192.png':'brand-192.png','/brand-512.png':'brand-512.png','/tombala-defne.webp':'tombala-defne.webp','/sw.js':'sw.js','/offline':'offline.html'
 }).map(([key,name])=>[key,readFileSync(__dirname+'/'+name)]));
 const script=assets['/'].toString().match(/<script>([\s\S]*?)<\/script>/)?.[1];
 const hash=createHash('sha256').update(script).digest('base64');
-const types={'/defne.js':'text/javascript; charset=utf-8','/defne-idle.mp4':'video/mp4','/defne-talk.mp4':'video/mp4','/mark.svg':'image/svg+xml','/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
+const types={'/aras.js':'text/javascript; charset=utf-8','/defne.js':'text/javascript; charset=utf-8','/defne-idle.mp4':'video/mp4','/defne-talk.mp4':'video/mp4','/mark.svg':'image/svg+xml','/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
 const failure=(status,error)=>({status,error});
 async function input(req){
  if(!/^application\/json(?:\s*;.*)?$/i.test(req.headers['content-type']??''))throw failure(415,'JSON istek gerekli.');
@@ -27,6 +28,7 @@ async function buildServer(db,{origin,clock=Date.now,trustProxy=false,openSignup
  if(setupCodeSha256&&!/^[a-f0-9]{64}$/.test(setupCodeSha256))throw Error('TOMBALAGO_SETUP_CODE_SHA256 geçerli bir SHA-256 olmalı.');
  let canSetup=Boolean(setupCodeSha256)&&!await auth.hasOwner(db);
  const game=createTombala(db,{clock});
+ const arasMedia=createArasMedia(db);
  const bucket=new Map();
  let sweep=0;
  function limited(key,max){
@@ -53,6 +55,7 @@ async function buildServer(db,{origin,clock=Date.now,trustProxy=false,openSignup
   let path;
   try{
    path=new URL(req.url,origin).pathname;
+   if(path.startsWith(arasPrefix)&&(req.method==='GET'||req.method==='HEAD'))return await arasMedia(req,res,path);
    if(req.method==='GET'&&path==='/healthz'){await db.query('SELECT 1');return reply(200,{ok:true})}
    if((req.method==='GET'||req.method==='HEAD')&&(assets[path] instanceof Buffer)){
     const payload=assets[path],mime=types[path]??'image/png';
