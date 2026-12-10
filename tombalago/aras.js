@@ -5,7 +5,7 @@
  const stageClips={'1. Çinko':'birinci-cinko.mp4','2. Çinko':'ikinci-cinko.mp4','Tombala':'tombala.mp4'};
  const panel=$('arasPanel'),intro=$('arasClip'),button=$('arasSound'),note=$('arasNote'),banner=$('arasBanner'),title=$('hostTitle');
  const audio=$('arasVoice'),host=panel.parentElement;
- let enabled=false,introPlayed=false,last=null, active=null, pending=[], run=0, maxTimer, context=null,node=null, queuedUi=[];
+ let enabled=false,introPlayed=false,greetedRound=null,last=null, active=null, pending=[], run=0, maxTimer, context=null,node=null, queuedUi=[];
  const decoded=new Map;
  const mediaURL=file=>root+file;
  const AudioCtor=window.AudioContext||window.webkitAudioContext;
@@ -62,7 +62,8 @@
   if(active||document.hidden)return;
   while(pending.length){
    const t=pending.shift();
-   if(Date.now()>t.until||(!enabled&&t.kind==='ball'))continue;
+   if(Date.now()>t.until||(!enabled&&t.kind!=='award'))continue;
+   if(t.kind==='intro'){introPlayed=true;greetedRound=t.round}
    active=t;const id=++run;
    maxTimer=setTimeout(()=>finish(id),t.kind==='ball'?4200:7700);
    if(t.kind==='ball'){
@@ -97,7 +98,7 @@
  button.onclick=()=>{
   enabled=!enabled;sync();intro.muted=!enabled;
   if(!enabled){
-   pending=pending.filter(t=>t.kind!=='ball');
+   pending=pending.filter(t=>t.kind==='award');
    if(active?.kind==='ball')finish(run);
    if(active?.kind==='intro'){++run;kill();active=null;idle();next()}
    note.textContent='Ses kapalı.';
@@ -107,24 +108,22 @@
    try{context??=new AudioCtor();void context.resume().catch(()=>{})}catch{}
   }
   note.textContent='Ses açık.';
-  if(!introPlayed){
-   introPlayed=true;
-   if(active?.kind!=='award'){
-    if(active){++run;kill();active=null;idle()}
-    pending.unshift({kind:'intro',file:'acilis.mp4',until:Date.now()+8000});next()
-   }
+  if(!introPlayed&&active?.kind!=='award'){
+   if(active){++run;kill();active=null;idle()}
+   pending.unshift(greeting(last?.id??null,Date.now()));next()
   }
  };
+ function greeting(round,t){return {kind:'intro',file:'acilis.mp4',round,until:t+8000}}
  sync();
  window.arasHost={handlesAwards:true,onStageDone:null,update(s){
   if(document.hidden)return;
   const old=last;last=s;
-  if(!old)return;
-  const newRound=old.id!==s.id;
-  if(newRound){
-   pending=pending.filter(t=>t.kind==='intro');
-   queuedUi=[];
+  if(!old){
+   if(introPlayed&&greetedRound===null)greetedRound=s.id;
+   return;
   }
+  const newRound=old.id!==s.id;
+  if(newRound)stop();
   const first=newRound?0:old.balls.length;
   const stageStart=newRound?0:old.events.length;
   const t=Date.now(),queue=[];
@@ -139,6 +138,8 @@
    if(!file||s.now-event.at>7000)continue;
    queue.push({sort:((event.marks?.length??s.balls.length)-1)*8+1+i,kind:'award',file,event,round:s.id,until:t+12500});
   }
-  add(queue.sort((a,b)=>a.sort-b.sort));
+  queue.sort((a,b)=>a.sort-b.sort);
+  if(newRound&&enabled&&greetedRound!==s.id)queue.unshift(greeting(s.id,t));
+  add(queue);
  }};
 })();
