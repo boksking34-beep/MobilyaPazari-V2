@@ -69,7 +69,7 @@ async function buildServer(db,{origin,clock=Date.now,trustProxy=false,openSignup
     const payload=await input(req);
     const forwarded=String(req.headers['x-forwarded-for']??'').split(',').at(-1).trim().slice(0,64);
     const ip=(trustProxy&&forwarded)||req.socket.remoteAddress||'unknown';
-    if(limited('ip:'+ip, path==='/api/signup'?10:45)||limited('login:'+String(payload.handle??'').slice(0,24),10))return reply(429,failure(429,'Çok fazla deneme. Bir dakika sonra tekrar dene.'));
+    if(limited('ip:'+ip, path==='/api/signup'?10:45)||limited('login:'+auth.normalizeHandle(payload.handle).slice(0,24),10))return reply(429,failure(429,'Çok fazla deneme. Bir dakika sonra tekrar dene.'));
     if(path==='/api/setup'){
      const code=payload.setupCode;
      if(typeof code!=='string'||code.length<24||code.length>128||!timingSafeEqual(createHash('sha256').update(code).digest(),Buffer.from(setupCodeSha256,'hex')))

@@ -25,17 +25,18 @@ test('independent HTTPS-oriented API: guarded setup, members, live round, grant 
  r=await get('/manifest.webmanifest');assert.equal((await r.json()).name,'TombalaGo');
  r=await get('/api/tombala/state');const initial=await r.json();assert.equal(initial.bots,250);assert.equal(initial.setupAvailable,true);assert.equal(initial.account,null);
  assert.deepEqual(initial.purchasePrizes,{20:[100,200,1250],50:[250,500,5000],100:[500,1500,15000]});
- const credentials={handle:'oyuncu',username:'Oyuncu Test',password:'oyuncu-uzun-sifre'};
+ const credentials={handle:'Oyuncu35',password:'oyuncu-uzun-sifre'};
  assert.equal((await post('/api/signup',credentials,'','https://wrong.example')).status,403);
  r=await post('/api/signup',{...credentials,role:'admin'});assert.equal(r.status,201);
  assert.match(r.headers.get('set-cookie'),/^__Host-tombalago=.+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=1209600; Secure$/);
  const member=jar(r), data=(await r.json()).account;
- assert.equal(data.management,false);
+ assert.equal(data.management,false);assert.equal(data.name,'Oyuncu35');
+ assert.equal((await post('/api/signup',{...credentials,handle:'oyuncu35'})).status,409);
  assert.equal((await post('/api/tombala/manage',{kind:'tokens',memberId:data.publicId,amount:'40',operation:randomUUID()},member)).status,403);
  assert.equal((await post('/api/tombala/join',{tier:20,quantity:1,operation:randomUUID()},member)).status,409);
- const ownerCredentials={handle:'yonetim',username:'Yönetim',password:'yonetim-uzun-sifre'};
+ const ownerCredentials={handle:'Aras35',password:'yonetim-uzun-sifre'};
  assert.equal((await post('/api/setup',{...ownerCredentials,setupCode:'test-only-code-not-the-right-value'})).status,401);
- r=await post('/api/setup',{...ownerCredentials,setupCode});assert.equal(r.status,201);const owner=jar(r);assert.equal((await r.json()).account.management,true);
+ r=await post('/api/setup',{...ownerCredentials,setupCode});assert.equal(r.status,201);const owner=jar(r);const ownerInfo=(await r.json()).account;assert.equal(ownerInfo.management,true);assert.equal(ownerInfo.name,'Aras35');
  assert.equal((await post('/api/setup',{...ownerCredentials,handle:'yonetim2',setupCode})).status,404);
  const request={memberId:data.publicId,amount:'40',operation:randomUUID(),kind:'tokens'};
  r=await post('/api/tombala/manage',request,owner);assert.equal(r.status,200);assert.equal((await r.json()).tokens,'40');
@@ -47,7 +48,8 @@ test('independent HTTPS-oriented API: guarded setup, members, live round, grant 
  assert.equal(r.status,200);assert.equal((await r.json()).tokens,'0');
  state=await (await get('/api/tombala/state',member)).json();assert.equal(state.tokens,'0');assert.equal(state.cards.length,1);
  r=await post('/api/logout',{},member);assert.equal(r.status,200);assert.equal((await (await get('/api/tombala/state',member)).json()).account,null);
- r=await post('/api/login',credentials);assert.equal(r.status,200);assert.equal((await r.json()).account.publicId,data.publicId);
+ r=await post('/api/login',{...credentials,handle:' oyuncu35 '});assert.equal(r.status,200);assert.equal((await r.json()).account.publicId,data.publicId);
+ r=await post('/api/login',{...ownerCredentials,handle:'ARAS35'});assert.equal(r.status,200);assert.equal((await r.json()).account.publicId,ownerInfo.publicId);
 });
 test('signup and setup are disabled by default', async t=>{
  const raw=new PGlite(), db=fixture(raw), origin='http://localhost';

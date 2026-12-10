@@ -5,9 +5,10 @@ const derive=promisify(scrypt);
 const policy={N:16384,r:8,p:1,maxmem:64*1024*1024};
 const sessionSeconds=14*24*60*60;
 const sessionHash=token=>createHash('sha256').update(token).digest('hex');
-const nameOk=v=>typeof v==='string'&&/^[-_a-z0-9]{3,24}$/.test(v);
+const normalizeName=v=>typeof v==='string'?v.trim().normalize('NFKC'):'';
+const normalizeHandle=v=>normalizeName(v).toLowerCase().replace(/i\u0307|ı/g,'i');
+const nameOk=v=>/^[-_a-z0-9çğöşü]{3,24}$/.test(v);
 const passOk=v=>typeof v==='string'&&v.length>=12&&Buffer.byteLength(v)<=128;
-const displayOk=v=>typeof v==='string'&&v.length>=2&&v.length<=32&&/^[\p{L}\p{M}\p{N} ._-]+$/u.test(v);
 async function initAccounts(db) {
  await db.query(`CREATE TABLE IF NOT EXISTS tombalago_users (
   id uuid PRIMARY KEY, username text NOT NULL, handle text UNIQUE NOT NULL, password_hash text NOT NULL,
@@ -18,9 +19,10 @@ async function initAccounts(db) {
  CREATE INDEX IF NOT EXISTS tombalago_sessions_expiry ON tombalago_sessions(expires_at);`);
 }
 async function createAccount(db,body,{admin=false}={}) {
- const {handle,password}=body??{};
- const username=typeof body?.username==='string'?body.username.trim().normalize('NFC'):'';
- if(!nameOk(handle)||!passOk(password)||!displayOk(username))return {status:400,error:'Kullanıcı adı 3–24 küçük Latin harfi, rakam, tire veya alt çizgi; görünen ad 2–32 karakter; parola en az 12 karakter olmalı.'};
+ const {password}=body??{};
+ const username=normalizeName(body?.handle),handle=normalizeHandle(username);
+ if(!nameOk(handle))return {status:400,error:'Kullanıcı adı 3–24 karakter olmalı. Harf, rakam, tire ve alt çizgi kullanabilirsin.'};
+ if(!passOk(password))return {status:400,error:'Parola en az 12 karakter olmalı.'};
  const salt=randomBytes(16);
  const hash=await derive(password,salt,64,policy);
  const {rows}=await db.query(`INSERT INTO tombalago_users(id,username,handle,password_hash,role) VALUES($1,$2,$3,$4,$5)
@@ -28,7 +30,7 @@ async function createAccount(db,body,{admin=false}={}) {
  return rows[0]?{status:201,user:rows[0]}:{status:409,error:'Bu kullanıcı adı kullanılıyor.'};
 }
 async function login(db,body) {
- const {handle,password}=body??{};
+ const {password}=body??{},handle=normalizeHandle(body?.handle);
  if(!nameOk(handle)||!passOk(password))return null;
  const {rows:[u]}=await db.query('SELECT id,username,public_id::text,role,password_hash FROM tombalago_users WHERE handle=$1 AND NOT blocked',[handle]);
  const [salt,hash]=(u?.password_hash??('00'.repeat(16)+':'+ '00'.repeat(64))).split(':');
@@ -63,4 +65,4 @@ async function provisionOwner(db,body){
   return result;
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
 }
-module.exports={initAccounts,createAccount,provisionOwner,hasOwner,login,session,account,logout,sessionSeconds};
+module.exports={normalizeHandle,initAccounts,createAccount,provisionOwner,hasOwner,login,session,account,logout,sessionSeconds};

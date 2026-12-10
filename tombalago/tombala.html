@@ -19,8 +19,7 @@ body{background:repeating-linear-gradient(3deg,#34201690 0 2px,#42261a90 2px 5px
    <button id="tabSignup" type="button" aria-pressed="false" hidden>Üye ol</button>
    <button id="tabSetup" type="button" aria-pressed="false" hidden>Yönetim kurulumu</button>
   </div>
-  <label id="displayLabel" hidden>Görünen ad<input id="username" autocomplete="nickname" maxlength="32"></label>
-  <label>Kullanıcı adı<input id="handle" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-z0-9_\-]{3,24}"></label>
+  <label>Kullanıcı adı<input id="handle" required minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Örn. Aras35" aria-describedby="handleHelp"><small id="handleHelp">Büyük-küçük harf fark etmez.</small></label>
   <label>Parola<input id="password" required minlength="12" maxlength="128" type="password" autocomplete="current-password"></label>
   <label id="setupLabel" hidden>Tek kullanımlık kurulum kodu<input id="setupCode" type="password" minlength="24" maxlength="128" autocomplete="off"></label>
   <div class="controls"><button id="authSubmit" class="primary" type="submit">Giriş yap</button></div>
@@ -163,7 +162,6 @@ let authMode='login', authBusy=false, installPrompt;
 function mode(kind){
  authMode=kind;
  for(const k of ['Login','Signup','Setup'])$('tab'+k).setAttribute('aria-pressed',String(k.toLowerCase()===kind));
- $('displayLabel').hidden=kind==='login';$('username').required=kind!=='login';
  $('setupLabel').hidden=kind!=='setup';$('setupCode').required=kind==='setup';
  $('password').autocomplete=kind==='login'?'current-password':'new-password';
  $('authSubmit').textContent={login:'Giriş yap',signup:'Üye ol',setup:'Yönetimi oluştur'}[kind];
@@ -199,7 +197,7 @@ $('tabSignup').onclick=()=>mode('signup');
 $('tabSetup').onclick=()=>mode('setup');
 $('authForm').onsubmit=e=>{
  e.preventDefault();
- authAction(authMode,{handle:$('handle').value.trim(),username:$('username').value.trim(),password:$('password').value,setupCode:$('setupCode').value});
+ authAction(authMode,{handle:$('handle').value.trim(),password:$('password').value,setupCode:$('setupCode').value});
 };
 $('logout').onclick=()=>authAction('logout',{});
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;$('install').hidden=false});

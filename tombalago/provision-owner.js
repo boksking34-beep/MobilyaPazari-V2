@@ -6,7 +6,7 @@ const {initAccounts,provisionOwner}=require('./accounts');
  const pool=new Pool({connectionString:process.env.DATABASE_URL});
  try{
   await initAccounts(pool);
-  const result=await provisionOwner(pool,{handle:process.env.TOMBALAGO_OWNER_HANDLE,username:process.env.TOMBALAGO_OWNER_NAME||'Yönetim',password:process.env.TOMBALAGO_OWNER_PASSWORD});
+  const result=await provisionOwner(pool,{handle:process.env.TOMBALAGO_OWNER_HANDLE,password:process.env.TOMBALAGO_OWNER_PASSWORD});
   if(!result.user)throw Error(result.error);
   console.log('Yönetim hesabı oluşturuldu; üye ID: '+result.user.public_id);
  }finally{await pool.end()}
