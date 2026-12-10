@@ -10,18 +10,18 @@ function reportWindow(period,now){
  if(period==='week')return {since:today-((dayOfWeek+6)%7)*DAY,round:null};
  return null;
 }
-async function tokenReport(db,{user,team,period,now,memberId=null,after='0'}){
+async function tokenReport(db,{user,team,period,now,memberId=null,after='0',sheet=false}){
  if(!user)return {status:401,error:'Önce hesabına giriş yap.'};
  if(team&&user.role!=='admin')return {status:403,error:'Bu rapor yalnızca Yönetim için.'};
  const window=reportWindow(period,now);
  const validId=x=>/^[1-9]\d{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
  if(!window||(memberId!==null&&!validId(memberId))||(after!=='0'&&!validId(after)))return {status:400,error:'Rapor filtresi geçersiz.'};
- if(!team&&(memberId!==null||after!=='0'))return {status:400,error:'Üye filtresi yalnızca Yönetim raporunda kullanılabilir.'};
+ if(!team&&(sheet||memberId!==null||after!=='0'))return {status:400,error:'Üye filtresi yalnızca Yönetim raporunda kullanılabilir.'};
  const {rows}=await db.query(`
   WITH scope AS (
    SELECT id::text AS id,public_id,username FROM tombalago_users
    WHERE ${team?'public_id>$1::bigint AND ($2::bigint IS NULL OR public_id=$2::bigint)':'id=$1::uuid AND $2::bigint IS NULL'}
-   ORDER BY public_id LIMIT ${team?PAGE+1:1}
+   ORDER BY public_id ${team&&sheet?'':'LIMIT '+(team?PAGE+1:1)}
   )
   SELECT u.public_id::text AS "memberId",u.username AS name,
    b.cards::text,b.rounds::text,b.spent::text,b.granted::text,b.older::text,
@@ -50,7 +50,7 @@ async function tokenReport(db,{user,team,period,now,memberId=null,after='0'}){
    SELECT COALESCE(sum(amount),0) AS reset FROM tombalago_token_reset
    WHERE member_id=u.id AND at_ms BETWEEN $3 AND $4
   ) r ORDER BY u.public_id`,[team?after:user.id,memberId,window.since,now,window.round,ROUND]);
- const page=rows.slice(0,PAGE);
- return {status:200,period,since:window.since,updatedAt:now,rows:page,next:rows.length>PAGE?page.at(-1).memberId:null};
+ const page=sheet?rows:rows.slice(0,PAGE);
+ return {status:200,period,since:window.since,updatedAt:now,rows:page,next:!sheet&&rows.length>PAGE?page.at(-1).memberId:null};
 }
 module.exports={tokenReport,reportWindow};

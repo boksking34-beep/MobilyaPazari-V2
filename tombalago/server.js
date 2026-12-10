@@ -84,7 +84,7 @@ async function buildServer(db,{origin,clock=Date.now,trustProxy=false,openSignup
     if(limited('report:'+user.id,50))return reply(429,failure(429,'Biraz bekleyip tekrar dene.'));
     const q=new URL(req.url,origin).searchParams;
     await game.init();
-    const result=await tokenReport(db,{user,team,period:q.get('period')??'round',now:clock(),memberId:q.get('memberId'),after:q.get('after')??'0'});
+    const result=await tokenReport(db,{user,team,period:q.get('period')??'round',now:clock(),memberId:q.get('memberId'),after:q.get('after')??'0',sheet:q.get('format')==='sheet'});
     return reply(result.status,result);
    }
    if(req.method!=='POST')return reply(404,failure(404,'Sayfa bulunamadı.'));

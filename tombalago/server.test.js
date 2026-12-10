@@ -72,6 +72,14 @@ test('independent HTTPS-oriented API: guarded setup, members, live round, grant 
  }
  const team=await (await get(report+'/team',owner)).json();assert.deepEqual(team.rows.map(r=>r.memberId),[data.publicId,ownerInfo.publicId]);
  assert(!JSON.stringify(team).includes('password'));
+ assert.equal((await get(report+'/team?format=sheet',member)).status,403);
+ assert.equal((await get(report+'?format=sheet',member)).status,400);
+ for(let i=0;i<23;i++)await db.query("INSERT INTO tombalago_users (id,username,handle,password_hash) VALUES($1,$2,$2,'fixture')",[randomUUID(),'Üye'+i]);
+ const grid=await get(report+'/team?format=sheet&period=week',owner);
+ assert.equal(grid.headers.get('cache-control'),'no-store');assert.equal(grid.status,200);
+ const all=await grid.json();assert.equal(all.rows.length,25);assert.equal(new Set(all.rows.map(r=>r.memberId)).size,25);assert.equal(all.next,null);
+ assert.equal((await (await get(report+'/team',owner)).json()).rows.length,20);
+
  r=await post('/api/logout',{},member);assert.equal(r.status,200);assert.equal((await (await get('/api/tombala/state',member)).json()).account,null);
  r=await post('/api/login',{...credentials,handle:' oyuncu35 '});assert.equal(r.status,200);assert.equal((await r.json()).account.publicId,data.publicId);
  r=await post('/api/login',{...ownerCredentials,handle:'ARAS35'});assert.equal(r.status,200);assert.equal((await r.json()).account.publicId,ownerInfo.publicId);
