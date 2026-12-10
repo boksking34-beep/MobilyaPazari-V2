@@ -1,0 +1,1 @@
+{"name":"tombalago","version":"1.0.0","private":true,"description":"TombalaGo bağımsız ortak masa uygulaması","engines":{"node":">=22"},"scripts":{"start":"node server.js","test":"node --test","owner:create":"node provision-owner.js"},"dependencies":{"pg":"8.23.1"},"devDependencies":{"@electric-sql/pglite":"0.6.1"}}

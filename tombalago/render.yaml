@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: tombalago
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TOMBALAGO_OPEN_SIGNUP
+        value: '0'
+      - key: TOMBALAGO_SETUP_CODE_SHA256
+        sync: false
