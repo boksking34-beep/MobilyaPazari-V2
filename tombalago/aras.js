@@ -11,7 +11,7 @@
  const AudioCtor=window.AudioContext||window.webkitAudioContext;
  panel.hidden=false;$('arasTools').hidden=false;
  host.classList.add('aras-host');host.setAttribute('aria-label','TombalaGo sunucusu Aras');
- title.hidden=true;
+ title.replaceChildren(document.createTextNode('Aras '),Object.assign(document.createElement('span'),{textContent:'Sunucu'}));
  intro.poster=mediaURL('poster.webp');
  function sync(){
   button.setAttribute('aria-pressed',String(enabled));
