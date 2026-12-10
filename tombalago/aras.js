@@ -5,6 +5,7 @@
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
  const AudioCtor=window.AudioContext||window.webkitAudioContext;
  const root='/host/aras/v1/';
+ const awards=new Map([['1. Çinko','anons-birinci-cinko.m4a'],['2. Çinko','anons-ikinci-cinko.m4a'],['Tombala','anons-tombala.m4a']]);
  const points=[[58.466,56.049],[61.115,60.599],[64.083,66.314],[66.651,74.357],[68.660,79.613],[69.770,81.925]];
  const stops=[0,.20,.40,.64,.83,1];
  const urls=new Map();
@@ -64,11 +65,11 @@
  async function nextVoice(){
   if(voiceBusy||!enabled||document.hidden)return;
   const next=voiceQueue.shift();if(!next)return;
-  if(Date.now()-next.at>2500){void nextVoice();return}
+  if(Date.now()-next.at>(next.file?6500:2450)){void nextVoice();return}
   voiceBusy=true;const g=++generation;
-  const url=root+String(next.value).padStart(2,'0')+'.m4a';
-  note.textContent='Sayı anonsu: '+next.value;
-  voiceTimer=setTimeout(()=>endVoice(g),1800);
+  const url=root+(next.file??String(next.value).padStart(2,'0')+'.m4a');
+  note.textContent=next.file?'Ödül anonsu: '+next.stage:'Sayı anonsu: '+next.value;
+  voiceTimer=setTimeout(()=>endVoice(g),next.file?4100:1800);
   if(context?.state==='running'){
    try{
     const data=await decode(url);if(g!==generation||!enabled||!voiceBusy)return;
@@ -94,20 +95,27 @@
  keepCamera();
  window.tgMachine={update(s){
   if(document.hidden)return;
-  const old=last;last={id:s.id,length:s.balls.length};
+  const old=last;last={id:s.id,length:s.balls.length,stages:new Set(s.events.map(e=>e.stage))};
   if(!old){
    clearScene();renderBall(s.balls.at(-1),false);return
   }
   if(old.id!==s.id){clearScene();stopVoice()}
   const first=old.id===s.id?old.length:0;
   const values=s.balls.slice(first).filter(isBall).slice(-2);
-  if(!values.length)return;
-  clearTimeout(replayTimer);
-  renderBall(values[0],true,values.length===1?715:410);
-  if(values.length===2){replayTimer=setTimeout(()=>renderBall(values[1]),420)}
+  if(values.length){
+   clearTimeout(replayTimer);
+   renderBall(values[0],true,values.length===1?715:410);
+   if(values.length===2)replayTimer=setTimeout(()=>renderBall(values[1]),420);
+  }
   if(enabled){
    const now=Date.now();
-   voiceQueue=voiceQueue.concat(values.map(value=>({value,at:now}))).slice(-2);
+   const milestones=s.events.filter(e=>awards.has(e.stage)&&(old.id!==s.id||!old.stages.has(e.stage))
+    &&e.at<=s.now&&s.now-e.at<4500).map(e=>({file:awards.get(e.stage),stage:e.stage,at:now}));
+   const newVoice=values.map(value=>({value,at:now}));
+   // Announce the number that resolves the award, then play the matching Aras excerpt.
+   const pendingAwards=voiceQueue.filter(item=>item.file);
+   if(milestones.length)voiceQueue=[...pendingAwards,...newVoice.slice(-1),...milestones];
+   else if(newVoice.length)voiceQueue=[...pendingAwards,...voiceQueue.filter(item=>!item.file).concat(newVoice).slice(-2)];
    void nextVoice();
   }
  }};
