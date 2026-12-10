@@ -8,7 +8,7 @@ const sessionHash=token=>createHash('sha256').update(token).digest('hex');
 const normalizeName=v=>typeof v==='string'?v.trim().normalize('NFKC'):'';
 const normalizeHandle=v=>normalizeName(v).toLowerCase().replace(/i\u0307|ı/g,'i');
 const nameOk=v=>/^[-_a-z0-9çğöşü]{3,24}$/.test(v);
-const passOk=v=>typeof v==='string'&&v.length>=12&&Buffer.byteLength(v)<=128;
+const passOk=v=>typeof v==='string'&&v.length>=8&&Buffer.byteLength(v)<=128;
 async function initAccounts(db) {
  await db.query(`CREATE TABLE IF NOT EXISTS tombalago_users (
   id uuid PRIMARY KEY, username text NOT NULL, handle text UNIQUE NOT NULL, password_hash text NOT NULL,
@@ -22,7 +22,7 @@ async function createAccount(db,body,{admin=false}={}) {
  const {password}=body??{};
  const username=normalizeName(body?.handle),handle=normalizeHandle(username);
  if(!nameOk(handle))return {status:400,error:'Kullanıcı adı 3–24 karakter olmalı. Harf, rakam, tire ve alt çizgi kullanabilirsin.'};
- if(!passOk(password))return {status:400,error:'Parola en az 12 karakter olmalı.'};
+ if(!passOk(password))return {status:400,error:'Parola en az 8 karakter olmalı.'};
  const salt=randomBytes(16);
  const hash=await derive(password,salt,64,policy);
  const {rows}=await db.query(`INSERT INTO tombalago_users(id,username,handle,password_hash,role) VALUES($1,$2,$3,$4,$5)

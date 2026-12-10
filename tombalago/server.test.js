@@ -36,8 +36,9 @@ test('independent HTTPS-oriented API: guarded setup, members, live round, grant 
  assert.equal((await post('/api/signup',{...credentials,handle:'oyuncu35'})).status,409);
  assert.equal((await post('/api/tombala/manage',{kind:'tokens',memberId:data.publicId,amount:'40',operation:randomUUID()},member)).status,403);
  assert.equal((await post('/api/tombala/join',{tier:20,quantity:1,operation:randomUUID()},member)).status,409);
- const ownerCredentials={handle:'Aras35',password:'yonetim-uzun-sifre'};
+ const ownerCredentials={handle:'Aras35',password:'Test8-Wq'};
  assert.equal((await post('/api/setup',{...ownerCredentials,setupCode:'test-only-code-not-the-right-value'})).status,401);
+ assert.equal((await post('/api/setup',{...ownerCredentials,password:'short77',setupCode})).status,400);
  r=await post('/api/setup',{...ownerCredentials,setupCode});assert.equal(r.status,201);const owner=jar(r);const ownerInfo=(await r.json()).account;assert.equal(ownerInfo.management,true);assert.equal(ownerInfo.name,'Aras35');
  assert.equal((await post('/api/setup',{...ownerCredentials,handle:'yonetim2',setupCode})).status,404);
  const request={memberId:data.publicId,amount:'40',operation:randomUUID(),kind:'tokens'};
