@@ -6,12 +6,12 @@ const {createTombala}=require('./tombala');
 const auth=require('./accounts');
 const {prefix:arasPrefix,createArasMedia}=require('./aras-media');
 const assets=Object.fromEntries(Object.entries({
- '/':'tombala.html','/tombala':'tombala.html','/robots.txt':'robots.txt','/defne.js':'defne.js','/aras.js':'aras.js','/defne-idle.mp4':'defne-idle.mp4','/defne-talk.mp4':'defne-talk.mp4','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png',
+ '/':'tombala.html','/tombala':'tombala.html','/robots.txt':'robots.txt','/defne.js':'defne.js','/aras.js':'aras.js','/ball-drop-v1.mp4':'ball-drop-v1.mp4','/defne-idle.mp4':'defne-idle.mp4','/defne-talk.mp4':'defne-talk.mp4','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png',
  '/icon-512.png':'icon-512.png','/mark.svg':'mark.svg','/brand-192.png':'brand-192.png','/brand-512.png':'brand-512.png','/tombala-defne.webp':'tombala-defne.webp','/sw.js':'sw.js','/offline':'offline.html'
 }).map(([key,name])=>[key,readFileSync(__dirname+'/'+name)]));
 const script=assets['/'].toString().match(/<script>([\s\S]*?)<\/script>/)?.[1];
 const hash=createHash('sha256').update(script).digest('base64');
-const types={'/aras.js':'text/javascript; charset=utf-8','/defne.js':'text/javascript; charset=utf-8','/defne-idle.mp4':'video/mp4','/defne-talk.mp4':'video/mp4','/mark.svg':'image/svg+xml','/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
+const types={'/aras.js':'text/javascript; charset=utf-8','/ball-drop-v1.mp4':'video/mp4','/defne.js':'text/javascript; charset=utf-8','/defne-idle.mp4':'video/mp4','/defne-talk.mp4':'video/mp4','/mark.svg':'image/svg+xml','/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
 const failure=(status,error)=>({status,error});
 async function input(req){
  if(!/^application\/json(?:\s*;.*)?$/i.test(req.headers['content-type']??''))throw failure(415,'JSON istek gerekli.');

@@ -5,7 +5,10 @@
  const stageClips={'1. Çinko':'birinci-cinko.mp4','2. Çinko':'ikinci-cinko.mp4','Tombala':'tombala.mp4'};
  const panel=$('arasPanel'),intro=$('arasClip'),button=$('arasSound'),note=$('arasNote'),banner=$('arasBanner'),title=$('hostTitle');
  const audio=$('arasVoice'),host=panel.parentElement;
+ const drop=$('arasDrop'),dropVideo=$('arasDropVideo'),dropNumber=$('arasDropNumber');
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
  let enabled=false,introPlayed=false,greetedRound=null,last=null, active=null, pending=[], run=0, maxTimer, context=null,node=null, queuedUi=[];
+ let dropToken=0,dropTimeout,dropFrame;
  const decoded=new Map;
  const mediaURL=file=>root+file;
  const AudioCtor=window.AudioContext||window.webkitAudioContext;
@@ -13,6 +16,34 @@
  host.classList.add('aras-host');host.setAttribute('aria-label','TombalaGo sunucusu Aras');
  title.hidden=true;
  intro.poster=mediaURL('poster.webp');
+ if(!motion.matches)dropVideo.src='/ball-drop-v1.mp4';
+ function hideDrop(){
+  ++dropToken;clearTimeout(dropTimeout);cancelAnimationFrame(dropFrame);
+  dropVideo.onended=dropVideo.onerror=null;dropVideo.pause();
+  panel.dataset.drop='false';drop.dataset.reveal='false';dropNumber.textContent='';
+ }
+ function showDrop(value){
+  if(motion.matches||document.hidden||(active&&active.kind!=='ball')||!Number.isInteger(value)||value<1||value>90)return;
+  hideDrop();
+  const id=dropToken;
+  if(!dropVideo.getAttribute('src'))dropVideo.src='/ball-drop-v1.mp4';
+  dropNumber.textContent=String(value);
+  try{dropVideo.currentTime=0}catch{}
+  const reveal=()=>{if(id===dropToken)drop.dataset.reveal='true'};
+  const tick=()=>{
+   if(id!==dropToken)return;
+   if(dropVideo.currentTime>=.77){reveal();return}
+   dropFrame=requestAnimationFrame(tick)
+  };
+  dropVideo.onended=reveal;
+  dropVideo.onerror=()=>{if(id===dropToken)hideDrop()};
+  dropTimeout=setTimeout(()=>{if(id===dropToken)hideDrop()},1170);
+  dropVideo.play().then(()=>{
+   if(id!==dropToken)return;
+   panel.dataset.drop='true';dropFrame=requestAnimationFrame(tick)
+  }).catch(()=>{if(id===dropToken)hideDrop()});
+ }
+ motion.addEventListener?.('change',()=>{if(motion.matches)hideDrop()});
  function sync(){
   button.setAttribute('aria-pressed',String(enabled));
   button.textContent=enabled?'Aras’ın sesini kapat':'Aras’ın sesini aç';
@@ -70,6 +101,7 @@
     note.textContent='Aras’ın anonsu: '+t.value;
     void playAudio(t,id);return;
    }
+   hideDrop();
    if(t.kind==='award'){banner.textContent=t.event.stage+' · '+(t.event.mine?'Sen':t.event.label);note.textContent=banner.textContent}
    else note.textContent='Aras · Hoş geldiniz';
    intro.muted=!enabled;intro.src=mediaURL(t.file)+(t.kind==='award'?'?v=sunucu-2':'');
@@ -90,7 +122,7 @@
   next();
  }
  function stop(){
-  ++run;kill();active=null;pending=[];queuedUi=[];idle();
+  ++run;kill();hideDrop();active=null;pending=[];queuedUi=[];idle();
  }
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stop();last=null}
@@ -141,5 +173,6 @@
   queue.sort((a,b)=>a.sort-b.sort);
   if(newRound&&enabled&&greetedRound!==s.id)queue.unshift(greeting(s.id,t));
   add(queue);
+  if(s.balls.length>first)showDrop(s.balls.at(-1));
  }};
 })();
