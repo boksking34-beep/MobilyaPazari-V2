@@ -77,6 +77,11 @@ function createTombala(db,{clock=Date.now}={}){
         round_id bigint, tier integer, quantity integer
       );
       CREATE INDEX IF NOT EXISTS tombala_tokens_member ON tombala_tokens(member_id);
+      CREATE TABLE IF NOT EXISTS tombala_token_reset (
+        operation uuid PRIMARY KEY, member_id text NOT NULL, actor text NOT NULL,
+        amount numeric NOT NULL CHECK(amount>=0), at_ms bigint NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS tombala_token_reset_member ON tombala_token_reset(member_id);
       CREATE TABLE IF NOT EXISTS tombala_prize (
         round_id bigint NOT NULL, stage smallint NOT NULL, winner_id text NOT NULL, won_at bigint NOT NULL,
         amount int NOT NULL CHECK(amount>0), PRIMARY KEY(round_id,stage)
@@ -106,7 +111,8 @@ function createTombala(db,{clock=Date.now}={}){
   async function tokenBalance(member,client=db){
     return (await client.query(`SELECT (
       (SELECT COALESCE(SUM(amount),0) FROM tombala_tokens WHERE member_id=$1)+
-      (SELECT COALESCE(SUM(amount),0) FROM tombala_prize WHERE winner_id=$1)
+      (SELECT COALESCE(SUM(amount),0) FROM tombala_prize WHERE winner_id=$1)-
+      (SELECT COALESCE(SUM(amount),0) FROM tombala_token_reset WHERE member_id=$1)
     )::text AS balance`,[member])).rows[0].balance;
   }
   async function recoverMember(member,now){
@@ -158,7 +164,36 @@ function createTombala(db,{clock=Date.now}={}){
   }
   async function adjust(actor,input){
     if(actor?.role!=='admin')return {error:'Yetki yok.',status:403};
-    const {memberId,kind,amount,operation}=input??{};
+    const {memberId,kind,amount,operation,expectedTokens}=input??{};
+    if(kind==='previewTokenReset'||kind==='resetTokens'){
+      if(typeof memberId!=='string'||!/^\d{1,18}$/.test(memberId)||
+        (kind==='resetTokens'&&(!validOp(operation)||typeof expectedTokens!=='string'||!/^(0|[1-9]\d{0,49})$/.test(expectedTokens))))
+        return {status:400,error:'Geçerli üye ID’si ve onaylanan bakiye gerekli.'};
+      await init();
+      if(kind==='previewTokenReset'){
+        const {rows:[u]}=await db.query('SELECT id::text AS id,username FROM users WHERE public_id::text=$1 AND NOT blocked',[memberId]);
+        if(!u)return {status:404,error:'Üye bulunamadı.'};
+        return {status:200,tokens:await tokenBalance(u.id),memberId,name:u.username||'PartyGo üyesi'};
+      }
+      const c=await db.connect();
+      try{
+        await c.query('BEGIN');
+        const {rows:[u]}=await c.query('SELECT id::text AS id,username FROM users WHERE public_id::text=$1 AND NOT blocked FOR UPDATE',[memberId]);
+        if(!u){await c.query('ROLLBACK');return {status:404,error:'Üye bulunamadı.'}}
+        const who=String(actor.id), matches=old=>old.actor===who&&old.member_id===u.id&&old.amount===expectedTokens;
+        const previous=async()=>(await c.query('SELECT actor,member_id,amount::text FROM tombala_token_reset WHERE operation=$1',[operation])).rows[0];
+        const old=await previous(), tokens=await tokenBalance(u.id,c);
+        if(old?!matches(old):tokens!==expectedTokens){
+          await c.query('ROLLBACK');return {status:409,error:old?'Bu işlem numarası kullanılmış.':'Bakiye değişti. Tekrar kontrol edip onayla.'};
+        }
+        if(!old){
+          const inserted=await c.query('INSERT INTO tombala_token_reset(operation,member_id,actor,amount,at_ms) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING operation',[operation,u.id,who,tokens,clock()]);
+          if(!inserted.rowCount&&!matches(await previous())){await c.query('ROLLBACK');return {status:409,error:'Bu işlem numarası kullanılmış.'}}
+        }
+        const remaining=await tokenBalance(u.id,c);
+        await c.query('COMMIT');return {status:200,tokens:remaining,name:u.username||'PartyGo üyesi'};
+      }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
+    }
     if(typeof memberId!=='string'||!/^\d{1,18}$/.test(memberId)||!['grant','reset','tokens'].includes(kind)||
       typeof operation!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operation)||
       (kind!=='reset'&&(typeof amount!=='string'||!/^[1-9]\d{0,29}$/.test(amount))))return {error:'Üye ID’sini ve puan miktarını kontrol et.',status:400};

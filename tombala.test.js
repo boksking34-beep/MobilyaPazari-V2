@@ -117,5 +117,27 @@ test('database: shared views, admission, audited grants and resets distinct from
     assert.equal((await t.state(a.id)).events[2].prize,prize);
     assert.equal((await db.query('SELECT amount FROM tombala_prize WHERE round_id=$1 AND stage=3',[win.id])).rows[0].amount,prize);
   }
+  const peek={memberId:'11',kind:'previewTokenReset'};
+  assert.equal((await t.adjust(a,peek)).status,403);
+  assert.equal((await t.adjust(b,{...peek,memberId:'449'})).status,404);
+  const scoreBefore=(await t.state(a.id)).score, otherBefore=(await t.state(b.id)).tokens;
+  const preview=await t.adjust(b,peek);
+  assert.equal(preview.name,a.username);assert.equal(preview.memberId,'11');
+  assert(BigInt(preview.tokens)>0n);
+  assert.equal((await t.state(a.id)).tokens,preview.tokens);
+  await t.adjust(b,{...grant,amount:'25',operation:randomUUID()});
+  const reset={...peek,kind:'resetTokens',expectedTokens:preview.tokens,operation:randomUUID()};
+  assert.equal((await t.adjust(a,reset)).status,403);
+  assert.equal((await t.adjust(b,{...reset,expectedTokens:undefined})).status,400);
+  assert.equal((await t.adjust(b,reset)).status,409);
+  reset.expectedTokens=(await t.adjust(b,peek)).tokens;
+  assert.equal((await t.adjust(b,reset)).tokens,'0');
+  const after=await t.state(a.id);
+  assert.equal(after.tokens,'0');assert.deepEqual(after.score,scoreBefore);
+  assert.equal((await db.query('SELECT balance FROM gift_wallets')).rows[0].balance,500);
+  assert.equal((await t.state(b.id)).tokens,otherBefore);
+  await t.adjust(b,{...grant,amount:'20',operation:randomUUID()});
+  assert.equal((await t.adjust(b,reset)).tokens,'20');
+  assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM tombala_token_reset')).rows[0].n,1);
   await raw.close();
 });

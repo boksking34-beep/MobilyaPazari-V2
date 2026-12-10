@@ -17,13 +17,13 @@ body{background:repeating-linear-gradient(3deg,#34201690 0 2px,#42261a90 2px 5px
 <section class="manage pack" aria-label="Tombala kartları"><div class="bar"><strong>Kart al</strong><span id="tokens">— Tombala Jetonu</span></div>
 <label>Kartın fiyatı<select id="tier"><option value="20">20 jeton · En az 1 kart</option><option value="50">50 jeton · En az 5 kart</option><option value="100">100 jeton · En az 10 kart</option></select></label>
 <label>Kart adedi<input id="quantity" type="number" inputmode="numeric" min="1" max="30" value="1"></label>
-<p class="note" id="packPrizes"></p><div class="controls"><button class="primary" id="join">Kartları al</button></div><p id="buyStatus" role="status"></p></section>
+<p class="note" id="packPrizes"></p><div class="controls"><button class="primary" id="join">Kartları al</button></div><p id="zeroTokens" class="note" hidden>Tombala Jetonun yok. İlk kartı almak için Yönetimden jeton isteyebilirsin.</p><p id="buyStatus" role="status"></p></section>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 <footer><details class="rules"><summary>Oyun kuralları</summary><p>Ortak masada diğer üyeler ve otomatik rakipler oynayabilir.</p></details>Tombala Jetonu Yönetimden gelir veya oyunda kazanılır. Sadece Tombala kartı almak için kullanılır; parayla satın alınamaz, aktarılamaz ve paraya çevrilemez.</footer>
 <details id="manage" hidden class="manage"><summary>Yönetim · Sınırsız puan verme yetkisi</summary>
 <form id="scoreForm"><label>Üye ID<input id="scoreMember" inputmode="numeric" required maxlength="18" pattern="[0-9]{1,18}"></label>
 <label>Miktar<input id="scoreAmount" inputmode="numeric" maxlength="30" pattern="[1-9][0-9]{0,29}"></label>
-<div class="controls"><button id="grant" type="submit" class="primary">Puan ekle</button><button id="grantTokens" type="button">Jeton tanımla</button><button id="clearScore" type="button">Puanı sıfırla</button></div>
+<div class="controls"><button id="grant" type="submit" class="primary">Puan ekle</button><button id="grantTokens" type="button">Jeton tanımla</button><button id="clearScore" type="button">Puanı sıfırla</button><button id="clearTokens" type="button">Tombala jetonunu sıfırla</button></div>
 <p id="manageStatus" role="status"></p></form></details><dialog id="prize"><div class="prize-top"><small id="prizeStage"></small><button id="closePrize" type="button" aria-label="Kazanan kartını kapat">×</button></div><h2 id="prizeName"></h2><div class="grid" id="prizeGrid"></div><p>Renkli sayılar çekilişte çıkanları gösterir.</p></dialog></main><script>
 const $=id=>document.getElementById(id), stages=['1. Çinko','2. Çinko','Tombala'];let snapshot, last='', seen='', stateRequest, busy=false, offset=0, prizeTimer, cardIndex=0, pendingPurchase;
 const packMin={20:1,50:5,100:10};
@@ -42,6 +42,7 @@ function drawView(s){
  $('steps').replaceChildren(...stages.map((label,i)=>{const ev=s.events[i];const el=document.createElement('button');el.type='button';el.className='step'+(ev?' on':'');el.disabled=!ev;el.textContent=label;if(ev){const x=document.createElement('span');x.textContent=ev.mine?'Sen':ev.label;el.append(x);el.onclick=()=>showPrize(ev)}return el}));
  $('bots').replaceChildren(...s.leaders.map(b=>{const el=document.createElement('div'),n=document.createElement('b'),name=document.createElement('span');el.className='bot';name.className='rival-name';name.textContent=b.label;name.title=b.label;n.textContent=b.count+'/15';el.append(name,n);return el}));
  cardView();
+ $('zeroTokens').hidden=s.tokens!=='0';
  const balance=s.tokens===undefined?'—':BigInt(s.tokens).toLocaleString('tr-TR');
  if($('balance').textContent!==balance){$('balance').textContent=balance;$('tokens').textContent=balance+' Tombala Jetonu';}
  const ev=s.events.at(-1), key=ev?s.id+':'+ev.stage:'';
@@ -105,17 +106,38 @@ $('join').onclick=async()=>{
  finally{busy=false;packView()}
 };
 let manageBusy=false, lastAction;
+function manageLock(busy){
+ manageBusy=busy;
+ for(const id of ['grant','grantTokens','clearScore','clearTokens','scoreMember'])$(id).disabled=busy;
+}
+async function clearTokens(){
+ if(manageBusy)return;const memberId=$('scoreMember').value.trim(), status=$('manageStatus');
+ if(!/^[0-9]{1,18}$/.test(memberId)){status.textContent='Geçerli üye ID’si gir.';return}
+ const send=data=>fetch('/api/tombala/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ manageLock(true);
+ try{
+  const preview=await send({memberId,kind:'previewTokenReset'});
+  const data=await preview.json();
+  if(!preview.ok){status.textContent=data.error||'Bakiye yüklenemedi.';return}
+  if(data.tokens==='0'){status.textContent=data.name+' · Tombala Jetonu zaten 0.';return}
+  if(!confirm(data.name+' (ID '+data.memberId+') · '+BigInt(data.tokens).toLocaleString('tr-TR')+' Tombala Jetonu sıfırlansın mı? Normal PartyGo jetonu ve geçmiş sonuçlar değişmez.'))return;
+  const r=await send({memberId,kind:'resetTokens',expectedTokens:data.tokens,operation:crypto.randomUUID()});
+  const d=await r.json();status.textContent=r.ok?d.name+' · Tombala Jetonu: '+d.tokens:(d.error||'Sıfırlanamadı.');
+  if(r.ok)await refreshAfterChange();
+ }catch{status.textContent='Sonuç alınamadı. Tekrar denemeden önce bakiyeyi kontrol et.'}
+ finally{manageLock(false)}
+}
 async function submitScore(kind){
  if(manageBusy)return;const memberId=$('scoreMember').value.trim(),amount=$('scoreAmount').value.trim();
  if(!/^[0-9]{1,18}$/.test(memberId)||(kind!=='reset'&&!/^[1-9][0-9]{0,29}$/.test(amount))){$('manageStatus').textContent='Geçerli üye ID’si ve puan miktarı gir.';return}
  if(kind==='reset'&&!confirm(memberId+' ID’li üyenin tüm Tombala Puanı sıfırlansın mı?'))return;
  const signature=JSON.stringify([memberId,kind,amount]);if(lastAction?.signature!==signature)lastAction={signature,operation:crypto.randomUUID()};
- manageBusy=true;$('grant').disabled=$('grantTokens').disabled=$('clearScore').disabled=true;
+ manageLock(true);
  try{const r=await fetch('/api/tombala/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({memberId,kind,amount,operation:lastAction.operation})});
  const d=await r.json();$('manageStatus').textContent=r.ok?d.name+(kind==='tokens'?' · Tombala Jetonu: '+d.tokens:' · Tombala Puanı: '+d.score.total):(d.error||'İşlem tamamlanamadı.');if(r.status<500)lastAction=null;if(r.ok)await refreshAfterChange()
  }catch{$('manageStatus').textContent='İşlem sonucu alınamadı. Aynı değerlerle yeniden deneyebilirsin.'}
- finally{manageBusy=false;$('grant').disabled=$('grantTokens').disabled=$('clearScore').disabled=false}
+ finally{manageLock(false)}
 }
-$('scoreForm').onsubmit=e=>{e.preventDefault();submitScore('grant')};$('clearScore').onclick=()=>submitScore('reset');$('grantTokens').onclick=()=>submitScore('tokens');
+$('scoreForm').onsubmit=e=>{e.preventDefault();submitScore('grant')};$('clearScore').onclick=()=>submitScore('reset');$('grantTokens').onclick=()=>submitScore('tokens');$('clearTokens').onclick=clearTokens;
 setInterval(poll,1100);setInterval(statusTime,1000);document.addEventListener('visibilitychange',poll);poll();
 </script></html>
