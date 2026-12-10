@@ -72,7 +72,7 @@
    }
    if(t.kind==='award'){banner.textContent=t.event.stage+' · '+(t.event.mine?'Sen':t.event.label);note.textContent=banner.textContent}
    else note.textContent='Aras · Hoş geldiniz';
-   intro.muted=!enabled;intro.src=mediaURL(t.file);
+   intro.muted=!enabled;intro.src=mediaURL(t.file)+(t.kind==='award'?'?v=sunucu-2':'');
    intro.onended=intro.onerror=()=>finish(id);
    intro.play().then(()=>{if(id===run&&active)panel.dataset.playing='true'}).catch(async()=>{
     if(id!==run||!active)return;
