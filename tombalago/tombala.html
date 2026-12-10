@@ -45,6 +45,49 @@ dialog::backdrop{background:#190911de}
 #arasPanel[data-playing=true] video{visibility:visible}
 #arasBanner{position:absolute;z-index:3;right:10px;bottom:10px;max-width:66%;padding:5px 10px;border:1px solid #ff98b080;border-radius:8px;background:#3d1025e8;color:#fff5f8;font-size:.85rem;font-weight:750;text-align:right;overflow-wrap:anywhere}
 #arasBanner:empty{display:none}
+/* In-round interlude: solid two-sided 3D medallion on a ruby stage. */
+.host-frame.aras-host{background-image:none;background-color:#1e0710}
+#arasPanel #arasClip{position:absolute;inset:0;z-index:2}
+#arasInterlude{position:absolute;inset:0;z-index:1;overflow:hidden;isolation:isolate;display:grid;place-items:center;
+ background:radial-gradient(ellipse at 50% 110%,#d0395666,transparent 60%),radial-gradient(ellipse at 51% 35%,#751930 0%,#3d0d20 35%,#18070f 76%)}
+#arasInterlude::before{content:"";position:absolute;inset:-20%;pointer-events:none;
+ background:conic-gradient(from 205deg at 50% 2%,transparent 0deg,#ff9da01f 4deg,transparent 14deg,#ff9da01c 24deg,transparent 29deg);
+ animation:tgLight 9s ease-in-out infinite alternate}
+.tg-floor{position:absolute;width:min(72%,470px);height:31%;top:55%;left:50%;transform:translateX(-50%);border-radius:50%;
+ background:radial-gradient(ellipse,#ff8eac4f,transparent 67%);box-shadow:inset 0 1px 1px #f89ab02c,inset 0 -1px 1px #ff97b03a}
+.tg-floor::before{content:"";position:absolute;inset:7% 11%;border:1px solid #ed7c9b32;border-radius:50%}
+.tg-floor::after{content:"";position:absolute;inset:19% 24%;border:1px solid #fce1de25;border-radius:50%}
+.tg-medal-stage{position:relative;width:clamp(96px,28vw,158px);aspect-ratio:1;align-self:start;margin-top:clamp(17px,5.5vw,27px);perspective:650px;z-index:1}
+.tg-float,.tg-coin,.tg-coin>*{position:absolute;inset:0}
+.tg-float,.tg-coin{transform-style:preserve-3d}
+.tg-float{animation:tgHover 4.4s ease-in-out infinite}
+.tg-coin{animation:tgSpin 8.8s cubic-bezier(.45,.06,.55,.94) infinite}
+.tg-rim,.tg-face{border-radius:50%}
+.tg-rim{transform:translateZ(var(--depth));background:linear-gradient(120deg,#ffd8d4,#a31d43 22%,#501225 42%,#f38c9e 62%,#811631 82%,#ffc2bf)}
+.tg-face{display:grid;place-items:center;backface-visibility:hidden;overflow:hidden;
+ background:radial-gradient(ellipse at 31% 19%,#faafb2 0%,#d73558 27%,#8c173a 58%,#4f0a23 84%);
+ border:1px solid #ffd1ce;box-shadow:inset 0 0 0 2px #7d1330,inset 0 0 0 4px #ffa1aa80,inset 0 0 13px #23030d}
+.tg-face::after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(114deg,transparent 29%,#fff1e400 34%,#fff1e461 51%,#fff1e400 66%,transparent 73%);
+ animation:tgShine 4.4s ease-in-out infinite}
+.tg-face.tg-front{transform:translateZ(6px)}
+.tg-face.tg-back{transform:rotateY(180deg) translateZ(6px)}
+.tg-face img{width:86%;height:86%;object-fit:contain;filter:drop-shadow(0 3px 2px #34071599)}
+.tg-brandline{position:absolute;z-index:2;bottom:clamp(12px,4%,23px);left:0;right:0;text-align:center;pointer-events:none}
+.tg-brandline strong{font-size:clamp(1.15rem,5.9vw,1.85rem);font-weight:850;letter-spacing:.045em;color:#fff4ef;
+ text-shadow:0 2px 1px #5d1428,0 3px 18px #ff698c79}
+.tg-brandline span{display:block;margin-top:3px;color:#f3adba;font-size:.58rem;letter-spacing:.3em;text-transform:uppercase}
+.tg-spark{position:absolute;width:3px;height:3px;background:#ffe2dc;border-radius:50%;box-shadow:0 0 7px 1px #ff99a7;opacity:.55;
+ left:var(--x);top:var(--y);animation:tgSpark 4.4s ease-in-out infinite;animation-delay:var(--lag)}
+#arasPanel[data-playing=true] #arasInterlude{visibility:hidden}
+#arasPanel[data-playing=true] #arasInterlude::before,#arasPanel[data-playing=true] #arasInterlude *{animation-play-state:paused}
+@keyframes tgSpin{0%,8%{transform:rotateY(0)}50%,58%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
+@keyframes tgHover{0%,100%{transform:translateY(2px) rotateX(9deg) rotateZ(-7deg)}50%{transform:translateY(-7px) rotateX(-5deg) rotateZ(5deg)}}
+@keyframes tgShine{0%,16%{transform:translateX(-110%)}69%,100%{transform:translateX(110%)}}
+@keyframes tgLight{from{transform:translateX(-4%) rotate(-7deg)}to{transform:translateX(4%) rotate(7deg)}}
+@keyframes tgSpark{0%,100%{opacity:.26;transform:translateY(4px) scale(.65)}53%{opacity:.8;transform:translateY(-6px) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){#arasInterlude::before,#arasInterlude *,#arasInterlude *::after{animation:none!important}.tg-float{transform:rotateX(8deg) rotateZ(-5deg)}.tg-face::after{opacity:0}}
+
 #arasTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:#32101d;border-top:1px solid #a85b7070;font-size:.82rem;color:#fff1f6}
 #arasTools button{border:1px solid #e37d95;border-radius:8px;padding:7px 10px;min-height:38px;background:#6d203b;color:#fff;font:inherit}
 #arasTools button[aria-pressed=true]{background:#ad1935}
@@ -72,7 +115,7 @@ dialog::backdrop{background:#190911de}
 <svg class="orbit" viewBox="0 0 180 140" aria-hidden="true"><defs><radialGradient id="orb" cx="33%" cy="25%"><stop stop-color="#fff8fc"/><stop offset=".45" stop-color="#e4839c"/><stop offset="1" stop-color="#8e1637"/></radialGradient></defs><ellipse cx="107" cy="76" rx="71" ry="32" fill="none" stroke="#f1b7c6" opacity=".7" transform="rotate(-28 107 76)"/><circle cx="110" cy="74" r="38" fill="url(#orb)"/><circle cx="110" cy="74" r="28" fill="none" stroke="#ffffff65"/><text x="110" y="87" fill="#420c20" text-anchor="middle" font-size="32" font-family="system-ui" font-weight="900">90</text><path d="M45 16v17m-8-8h16m108 79v20m-10-10h20M63 104v13m-7-6h14" stroke="#ffdfe8" stroke-linecap="round" stroke-width="2"/><circle cx="156" cy="31" r="5" fill="#ffc6da"/></svg>
 <div class="kicker">ORTAK MASA</div><h1>TombalaGo</h1><p>Herkes aynı topları takip eder.</p></div>
 <div class="score"><span>✦ Tombala Jetonu</span><b id="balance" aria-live="polite">—</b></div><div class="steps" id="steps"></div>
-<div class="draw presenter"><div class="host-frame" aria-label="Sanal tombala sunucusu Defne"><div id="defneStudio" hidden><video id="defneIdle" muted playsinline loop preload="none" aria-hidden="true"></video><video id="defneTalk" muted playsinline loop preload="none" aria-hidden="true"></video></div><div id="arasPanel" hidden><video id="arasClip" playsinline preload="none" aria-hidden="true"></video><span id="arasBanner"></span></div><span class="host-title" id="hostTitle">Defne <span>Sanal sunucu</span></span></div><div class="draw-numbers"><div class="ball" id="ball">•</div><div><strong id="counter">İlk top bekleniyor</strong><ol class="recent" id="recent" role="list" aria-label="Son çekilen toplar" hidden></ol></div></div><div id="arasTools" hidden><button id="arasSound" type="button" aria-pressed="false">Aras’ın sesini aç</button><p id="arasNote">Her topun anonsu Aras’ın kendi sesinden.</p><audio id="arasVoice" preload="none"></audio></div><div class="defne-tools" id="defneTools" hidden><button id="defneSound" type="button" aria-pressed="false">Defne’nin sesini aç</button><p id="defneCaption">Defne’nin videolu önizlemesi.</p></div></div>
+<div class="draw presenter"><div class="host-frame" aria-label="Sanal tombala sunucusu Defne"><div id="defneStudio" hidden><video id="defneIdle" muted playsinline loop preload="none" aria-hidden="true"></video><video id="defneTalk" muted playsinline loop preload="none" aria-hidden="true"></video></div><div id="arasPanel" hidden><div id="arasInterlude" role="img" aria-label="TombalaGo"><i class="tg-spark" style="--x:16%;--y:35%;--lag:-0.00s"></i><i class="tg-spark" style="--x:26%;--y:21%;--lag:-0.73s"></i><i class="tg-spark" style="--x:30%;--y:61%;--lag:-1.46s"></i><i class="tg-spark" style="--x:41%;--y:12%;--lag:-2.19s"></i><i class="tg-spark" style="--x:57%;--y:17%;--lag:-2.92s"></i><i class="tg-spark" style="--x:68%;--y:27%;--lag:-3.65s"></i><i class="tg-spark" style="--x:77%;--y:52%;--lag:-4.38s"></i><i class="tg-spark" style="--x:83%;--y:29%;--lag:-5.11s"></i><i class="tg-spark" style="--x:90%;--y:56%;--lag:-5.84s"></i><i class="tg-spark" style="--x:9%;--y:62%;--lag:-6.57s"></i><i class="tg-spark" style="--x:22%;--y:72%;--lag:-7.30s"></i><div class="tg-floor"></div><div class="tg-medal-stage"><div class="tg-float"><div class="tg-coin"><i class="tg-rim" style="--depth:-5px"></i><i class="tg-rim" style="--depth:-4px"></i><i class="tg-rim" style="--depth:-3px"></i><i class="tg-rim" style="--depth:-2px"></i><i class="tg-rim" style="--depth:-1px"></i><i class="tg-rim" style="--depth:0px"></i><i class="tg-rim" style="--depth:1px"></i><i class="tg-rim" style="--depth:2px"></i><i class="tg-rim" style="--depth:3px"></i><i class="tg-rim" style="--depth:4px"></i><i class="tg-rim" style="--depth:5px"></i><span class="tg-face tg-front"><img alt="" width="128" height="128" src="/mark.svg" draggable="false"></span><span class="tg-face tg-back"><img alt="" width="128" height="128" src="/mark.svg" draggable="false"></span></div></div></div><div class="tg-brandline" aria-hidden="true"><strong>TombalaGo</strong><span>Ortak Masa</span></div></div><video id="arasClip" playsinline preload="none" aria-hidden="true"></video><span id="arasBanner"></span></div><span class="host-title" id="hostTitle">Defne <span>Sanal sunucu</span></span></div><div class="draw-numbers"><div class="ball" id="ball">•</div><div><strong id="counter">İlk top bekleniyor</strong><ol class="recent" id="recent" role="list" aria-label="Son çekilen toplar" hidden></ol></div></div><div id="arasTools" hidden><button id="arasSound" type="button" aria-pressed="false">Aras’ın sesini aç</button><p id="arasNote">Her topun anonsu Aras’ın kendi sesinden.</p><audio id="arasVoice" preload="none"></audio></div><div class="defne-tools" id="defneTools" hidden><button id="defneSound" type="button" aria-pressed="false">Defne’nin sesini aç</button><p id="defneCaption">Defne’nin videolu önizlemesi.</p></div></div>
 <section class="bots" aria-label="Tur sıralaması"><div class="bots-head"><strong>Tur sıralaması</strong></div><div class="bot-list" id="bots"></div></section><section class="card" id="card" aria-label="Tombala kartı"><div class="bar"><strong id="cardTitle" tabindex="-1">Benim kartım</strong><small id="cardColor">Tombala kartı</small></div><div class="grid" id="grid"></div></section><section class="other-cards" id="otherCards" aria-labelledby="otherCardsTitle" hidden><div class="bar"><strong id="otherCardsTitle">Diğer kartlarım</strong><small id="cardCount" class="card-count"></small></div><div id="miniList" class="mini-list"></div></section>
 <section class="manage pack" aria-label="Tombala kartları"><div class="bar"><strong>Kart al</strong><span id="tokens">— Tombala Jetonu</span></div>
 <label>Kartın fiyatı<select id="tier"><option value="20">20 jeton · En az 1 kart</option><option value="50">50 jeton · En az 5 kart</option><option value="100">100 jeton · En az 10 kart</option></select></label>
