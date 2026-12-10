@@ -879,7 +879,7 @@ void load().then(()=>{
 void refreshManagementAvatar();
 </script><script>
 (()=>{let promptEvent;const btn=document.getElementById('installApp'),help=document.getElementById('installHelp');const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(!standalone)btn.hidden=false;window.addEventListener('beforeinstallprompt',e=>{if(standalone)return;e.preventDefault();promptEvent=e;btn.hidden=false});btn.onclick=async()=>{if(promptEvent){await promptEvent.prompt();await promptEvent.userChoice;promptEvent=null}else{help.hidden=false;help.textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)?'Safari paylaş menüsünden Ana Ekrana Ekle seçeneğine dokunun.':'Chrome menüsünden Uygulamayı yükle veya Ana ekrana ekle seçeneğine dokunun.'}};window.addEventListener('appinstalled',()=>{btn.hidden=true;help.hidden=true});if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(console.error)})();
-</script><script>(()=>{const tabs=document.createElement('div');tabs.id='feedTabs';tabs.innerHTML='<button type="button" data-feed="reels">Senin İçin</button><button type="button" data-feed="grid">Keşfet</button><div id="feedRoomLinks"><a id="voiceStartLink" href="/sesli-odalar"><span aria-hidden="true">🎙</span> SESLİ ODALAR</a><a id="liveStartLink" href="/canli"><span aria-hidden="true">●</span> CANLI YAYIN</a><a id="tombalaStartLink" href="/tombala"><span aria-hidden="true">✦</span> TOMBALA</a></div>';categoryPanel.before(tabs);
+</script><script>(()=>{const tabs=document.createElement('div');tabs.id='feedTabs';tabs.innerHTML='<button type="button" data-feed="reels">Senin İçin</button><button type="button" data-feed="grid">Keşfet</button><div id="feedRoomLinks"><a id="voiceStartLink" href="/sesli-odalar"><span aria-hidden="true">🎙</span> SESLİ ODALAR</a><a id="liveStartLink" href="/canli"><span aria-hidden="true">●</span> CANLI YAYIN</a></div>';categoryPanel.before(tabs);
 const alignReelFeed=()=>{
  if(!document.body.classList.contains('reels')||document.body.classList.contains('profilePage'))return;
  const bottom=Math.ceil(categoryPanel.getBoundingClientRect().bottom);
@@ -896,7 +896,6 @@ const liveList=document.createElement('a');liveList.href='/canli';liveList.style
 #liveStartLink{background:#c51635}
 #liveStartLink span{animation:livePulse 1.5s infinite}
 #voiceStartLink{background:#663699}
-#tombalaStartLink{background:#523798}
 @media(max-width:375px){#feedRoomLinks{gap:2px}#feedRoomLinks a{padding-inline:5px;font-size:10px}#feedRoomLinks a span{display:none}}
 @media(max-width:450px){
  body.reels:not(.profilePage) #feedTabs,#feedTabs{height:auto;min-height:42px;flex-wrap:nowrap;gap:4px;padding-inline:8px}
