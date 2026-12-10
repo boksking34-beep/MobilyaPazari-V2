@@ -76,6 +76,7 @@ function createTombala(db,{clock=Date.now}={}){
         kind text NOT NULL CHECK(kind IN ('grant','buy')), amount numeric(30,0) NOT NULL CHECK(amount<>0),
         round_id bigint, tier integer, quantity integer
       );
+      ALTER TABLE tombalago_tokens ADD COLUMN IF NOT EXISTS at_ms bigint;
       CREATE INDEX IF NOT EXISTS tombalago_tokens_member ON tombalago_tokens(member_id);
       CREATE TABLE IF NOT EXISTS tombalago_token_reset (
         operation uuid PRIMARY KEY, member_id text NOT NULL, actor text NOT NULL,
@@ -139,7 +140,7 @@ function createTombala(db,{clock=Date.now}={}){
       if(exists){await c.query('ROLLBACK');return {status:409,error:'Bu tur için kartların zaten hazır.'}}
       const cost=BigInt(tier*quantity);
       if(BigInt(await tokenBalance(who,c))<cost){await c.query('ROLLBACK');return {status:409,error:'Tombala Jetonu yetersiz. Yönetimden isteyebilirsin.'}}
-      await c.query("INSERT INTO tombalago_tokens (operation,member_id,actor,kind,amount,round_id,tier,quantity) VALUES($1,$2,$2,'buy',$3,$4,$5,$6)",[operation,who,String(-cost),id,tier,quantity]);
+      await c.query("INSERT INTO tombalago_tokens (operation,member_id,actor,kind,amount,round_id,tier,quantity,at_ms) VALUES($1,$2,$2,'buy',$3,$4,$5,$6,$7)",[operation,who,String(-cost),id,tier,quantity,clock()]);
       await c.query('INSERT INTO tombalago_entry (round_id,member_id,label,tier,quantity) VALUES($1,$2,$3,$4,$5)',[id,who,String(member.username||'TombalaGo üyesi').slice(0,40),tier,quantity]);
       await c.query('COMMIT');return {status:200,round:id};
     }catch(e){await c.query('ROLLBACK').catch(()=>{});if(e.code==='23505')return {status:409,error:'Bu işlem numarası kullanılmış.'};throw e}finally{c.release()}
@@ -205,7 +206,7 @@ function createTombala(db,{clock=Date.now}={}){
       const {rows:[u]}=await c.query('SELECT id::text AS id,username FROM tombalago_users WHERE public_id::text=$1 AND NOT blocked FOR UPDATE',[memberId]);
       if(!u){await c.query('ROLLBACK');return {error:'Üye bulunamadı.',status:404}}
       if(kind==='tokens'){
-        const insert=await c.query("INSERT INTO tombalago_tokens(operation,member_id,actor,kind,amount) VALUES($1,$2,$3,'grant',$4) ON CONFLICT(operation) DO NOTHING RETURNING operation",[operation,u.id,String(actor.id),units]);
+        const insert=await c.query("INSERT INTO tombalago_tokens(operation,member_id,actor,kind,amount,at_ms) VALUES($1,$2,$3,'grant',$4,$5) ON CONFLICT(operation) DO NOTHING RETURNING operation",[operation,u.id,String(actor.id),units,clock()]);
         if(!insert.rowCount){
           const old=(await c.query('SELECT actor,member_id,kind,amount::text FROM tombalago_tokens WHERE operation=$1',[operation])).rows[0];
           if(!old||old.actor!==String(actor.id)||old.member_id!==u.id||old.kind!=='grant'||old.amount!==units){await c.query('ROLLBACK');return {status:409,error:'Bu işlem numarası kullanılmış.'}}
@@ -243,6 +244,6 @@ function createTombala(db,{clock=Date.now}={}){
       for(const r of rows){const n=Number(r.round_id);if(now>=n*ROUND+OPEN)await settle(await lockedGame(n,now),now)}
     }finally{ticking=false}
   }
-  return {state,join,tick,adjust};
+  return {state,join,tick,adjust,init};
 }
 module.exports={ROUND,OPEN,BOTS,STAGES,TIERS,NEW_PRIZES_FROM_ROUND,MORE_BOTS_FROM_ROUND,MAX_CARDS,build,publicState,createTombala};

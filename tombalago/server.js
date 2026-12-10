@@ -4,14 +4,15 @@ const {readFileSync}=require('node:fs');
 const {createHash,timingSafeEqual}=require('node:crypto');
 const {createTombala}=require('./tombala');
 const auth=require('./accounts');
+const {tokenReport}=require('./reports');
 const {prefix:arasPrefix,createArasMedia}=require('./aras-media');
 const assets=Object.fromEntries(Object.entries({
- '/':'tombala.html','/tombala':'tombala.html','/robots.txt':'robots.txt','/defne.js':'defne.js','/aras.js':'aras.js','/machine-loop-v2.mp4':'machine-loop-v2.mp4','/machine-loop-v2.webp':'machine-loop-v2.webp','/defne-idle.mp4':'defne-idle.mp4','/defne-talk.mp4':'defne-talk.mp4','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png',
+ '/':'tombala.html','/tombala':'tombala.html','/reports.js':'reports-ui.js','/robots.txt':'robots.txt','/defne.js':'defne.js','/aras.js':'aras.js','/machine-loop-v2.mp4':'machine-loop-v2.mp4','/machine-loop-v2.webp':'machine-loop-v2.webp','/defne-idle.mp4':'defne-idle.mp4','/defne-talk.mp4':'defne-talk.mp4','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png',
  '/icon-512.png':'icon-512.png','/mark.svg':'mark.svg','/brand-192.png':'brand-192.png','/brand-512.png':'brand-512.png','/tombala-defne.webp':'tombala-defne.webp','/sw.js':'sw.js','/offline':'offline.html'
 }).map(([key,name])=>[key,readFileSync(__dirname+'/'+name)]));
 const script=assets['/'].toString().match(/<script>([\s\S]*?)<\/script>/)?.[1];
 const hash=createHash('sha256').update(script).digest('base64');
-const types={'/aras.js':'text/javascript; charset=utf-8','/machine-loop-v2.mp4':'video/mp4','/machine-loop-v2.webp':'image/webp','/defne.js':'text/javascript; charset=utf-8','/defne-idle.mp4':'video/mp4','/defne-talk.mp4':'video/mp4','/mark.svg':'image/svg+xml','/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
+const types={'/reports.js':'text/javascript; charset=utf-8','/aras.js':'text/javascript; charset=utf-8','/machine-loop-v2.mp4':'video/mp4','/machine-loop-v2.webp':'image/webp','/defne.js':'text/javascript; charset=utf-8','/defne-idle.mp4':'video/mp4','/defne-talk.mp4':'video/mp4','/mark.svg':'image/svg+xml','/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
 const failure=(status,error)=>({status,error});
 async function input(req){
  if(!/^application\/json(?:\s*;.*)?$/i.test(req.headers['content-type']??''))throw failure(415,'JSON istek gerekli.');
@@ -74,6 +75,17 @@ async function buildServer(db,{origin,clock=Date.now,trustProxy=false,openSignup
    if(req.method==='GET'&&path==='/api/tombala/state'){
     const u=await auth.account(db,token(req),clock());
     return reply(200,{...await game.state(u?.id),management:u?.role==='admin',account:visible(u),openSignup,setupAvailable:canSetup});
+   }
+   if(req.method==='GET'&&['/api/tombala/report','/api/tombala/report/team'].includes(path)){
+    const user=await auth.account(db,token(req),clock());
+    if(!user)return reply(401,failure(401,'Önce hesabına giriş yap.'));
+    const team=path.endsWith('/team');
+    if(team&&user.role!=='admin')return reply(403,failure(403,'Bu rapor yalnızca Yönetim için.'));
+    if(limited('report:'+user.id,50))return reply(429,failure(429,'Biraz bekleyip tekrar dene.'));
+    const q=new URL(req.url,origin).searchParams;
+    await game.init();
+    const result=await tokenReport(db,{user,team,period:q.get('period')??'round',now:clock(),memberId:q.get('memberId'),after:q.get('after')??'0'});
+    return reply(result.status,result);
    }
    if(req.method!=='POST')return reply(404,failure(404,'Sayfa bulunamadı.'));
    if(req.headers.origin!==origin)return reply(403,failure(403,'Geçersiz istek kaynağı.'));

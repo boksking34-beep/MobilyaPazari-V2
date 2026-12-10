@@ -53,6 +53,25 @@ test('independent HTTPS-oriented API: guarded setup, members, live round, grant 
  r=await post('/api/tombala/manage',{memberId:data.publicId,kind:'resetTokens',expectedTokens:'20',operation:randomUUID()},owner);
  assert.equal(r.status,200);assert.equal((await r.json()).tokens,'0');
  state=await (await get('/api/tombala/state',member)).json();assert.equal(state.tokens,'0');assert.equal(state.cards.length,1);
+ const report='/api/tombala/report';
+ assert.equal((await get(report)).status,401);
+ assert.equal((await get(report+'/team',member)).status,403);
+ assert.equal((await get(report+'?memberId='+ownerInfo.publicId,member)).status,400);
+ assert.equal((await get(report+'?period=invalid',member)).status,400);
+ const privateReport=await get(report+'?period=round',member);assert.equal(privateReport.headers.get('cache-control'),'no-store');
+ const [ownReport]=(await privateReport.json()).rows;
+ assert.deepEqual(ownReport,{memberId:data.publicId,name:'Oyuncu35',cards:'1',rounds:'1',spent:'20',won:'0',lost:'20',net:'-20',granted:'40',older:'0',reset:'20'});
+ const {rows:[idRow]}=await db.query('SELECT id FROM tombalago_users WHERE public_id=$1',[data.publicId]);
+ const rid=Math.floor(clock()/ROUND);
+ await db.query('INSERT INTO tombalago_prize VALUES($1,1,$2,$3,100)',[rid,idRow.id,clock()]);
+ await db.query("INSERT INTO tombalago_tokens(operation,member_id,actor,kind,amount) VALUES($1,$2,$2,'grant',70)",[randomUUID(),idRow.id]);
+ for(const period of ['day','week']){
+  const team=await get(report+'/team?period='+period+'&memberId='+data.publicId,owner);
+  assert.equal(team.status,200);const {rows:[row]}=await team.json();
+  assert.deepEqual(row,{...ownReport,won:'100',net:'80',lost:'0',older:'70'});
+ }
+ const team=await (await get(report+'/team',owner)).json();assert.deepEqual(team.rows.map(r=>r.memberId),[data.publicId,ownerInfo.publicId]);
+ assert(!JSON.stringify(team).includes('password'));
  r=await post('/api/logout',{},member);assert.equal(r.status,200);assert.equal((await (await get('/api/tombala/state',member)).json()).account,null);
  r=await post('/api/login',{...credentials,handle:' oyuncu35 '});assert.equal(r.status,200);assert.equal((await r.json()).account.publicId,data.publicId);
  r=await post('/api/login',{...ownerCredentials,handle:'ARAS35'});assert.equal(r.status,200);assert.equal((await r.json()).account.publicId,ownerInfo.publicId);
@@ -66,4 +85,13 @@ test('signup and setup are disabled by default', async t=>{
  const r=await fetch(root+'/api/signup',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'});assert.equal(r.status,403);
  assert.equal((await fetch(root+'/api/setup',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'})).status,404);
  const s=await (await fetch(root+'/api/tombala/state')).json();assert.equal(s.openSignup,false);assert.equal(s.setupAvailable,false);
+});
+
+test('calendar reports follow Turkish midnight and Monday, with a live round window',()=>{
+ const {reportWindow}=require('./reports');
+ const sunday=Date.parse('2026-12-13T20:59:59.999Z'), monday=sunday+1;
+ assert.equal(reportWindow('day',sunday).since,Date.parse('2026-12-12T21:00:00Z'));
+ assert.equal(reportWindow('week',sunday).since,Date.parse('2026-12-06T21:00:00Z'));
+ assert.equal(reportWindow('day',monday).since,monday);assert.equal(reportWindow('week',monday).since,monday);
+ assert.deepEqual(reportWindow('round',monday+5),{since:Math.floor(monday/ROUND)*ROUND,round:Math.floor(monday/ROUND)});
 });

@@ -127,8 +127,32 @@ dialog::backdrop{background:#190911de}
 @media(max-width:500px){main{padding-top:8px}#recent{display:none!important}#machineScene .draw-board{right:4px;top:4px;width:41%;padding:3px}}
 @media(min-width:560px){#machineScene .draw-board{top:10px;right:10px;padding:6px;max-width:none;max-height:calc(100% - 18px);width:39%}#machineScene .draw-board-list{column-gap:3px;row-gap:2px}}
 
+
+.top .login-nav{flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.top #reportToggle{background:#ffffff0a;border-color:#ffc3d36b;font-size:.78rem;white-space:nowrap}
+.top #authToggle{font-size:.85rem}
+#tokenReport{width:min(530px,calc(100% - 18px));max-height:85dvh;padding:12px;overflow:auto}
+#tokenReport h2{font-size:1.18rem;margin:0}
+.report-options,#reportLookup,#reportPager{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.report-options label{font-size:.8rem}
+.report-options select,#reportLookup input{width:auto;max-width:100%;min-height:36px;padding:6px 8px;font-size:.82rem}
+#reportLookup input{flex:1;min-width:90px}
+#tokenReport .pill{font-size:.78rem;padding:6px 8px;min-height:36px}
+.report-help,#reportStatus{font-size:.76rem;color:#f7d9e3;margin:8px 0}
+.report-card{border:1px solid #e69ab65f;border-radius:12px;margin:6px 0;padding:9px;background:#ffe0e314}
+.report-card summary{cursor:pointer;font-weight:800;overflow-wrap:anywhere}
+.report-card summary small{display:block;margin:4px 0 0 14px;color:#ffd7df;font-weight:550}
+.report-card h3{margin:0 0 6px;font-size:.94rem}
+.report-card dl{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0 0}
+.report-card dl div{background:#26081464;border-radius:7px;padding:6px;min-width:0}
+.report-card dt{font-size:.74rem;color:#ffd7df}
+.report-card dd{font-size:.9rem;margin:3px 0 0;font-weight:800;overflow-wrap:anywhere}
+.report-up{color:#a3efd3}.report-down{color:#ffb1c2}
+#tokenReport [hidden],#reportToggle[hidden]{display:none!important}
+@media(max-width:360px){.top{gap:4px}.top .pill{padding-inline:6px}.top>span:first-child{font-size:.9rem;gap:3px}}
+
 </style>
-<main><div class="top"><span><img src="/mark.svg" width="41" height="41" alt="">TombalaGo</span><div class="login-nav"><button id="install" class="pill" type="button" hidden>Yükle</button><button id="authToggle" class="pill" type="button">Hesabım</button></div></div>
+<main><div class="top"><span><img src="/mark.svg" width="41" height="41" alt="">TombalaGo</span><div class="login-nav"><button id="install" class="pill" type="button" hidden>Yükle</button><button id="authToggle" class="pill" type="button">Hesabım</button><button id="reportToggle" class="pill" type="button" aria-haspopup="dialog" hidden>Jeton Raporu</button></div></div>
 <details id="authPane" class="manage auth-pane">
  <summary id="authSummary">Giriş ve hesap</summary>
  <p id="personMeta" hidden></p>
@@ -161,7 +185,14 @@ dialog::backdrop{background:#190911de}
 <form id="scoreForm"><label>Üye ID<input id="scoreMember" inputmode="numeric" required maxlength="18" pattern="[0-9]{1,18}"></label>
 <label>Miktar<input id="scoreAmount" inputmode="numeric" maxlength="30" pattern="[1-9][0-9]{0,29}"></label>
 <div class="controls"><button id="grant" type="submit" class="primary">Puan ekle</button><button id="grantTokens" type="button">Jeton tanımla</button><button id="clearScore" type="button">Puanı sıfırla</button><button id="clearTokens" type="button">Tombala jetonunu sıfırla</button></div>
-<p id="manageStatus" role="status"></p></form></details><dialog id="prize"><div class="prize-top"><small id="prizeStage"></small><button id="closePrize" type="button" aria-label="Kazanan kartını kapat">×</button></div><h2 id="prizeName"></h2><div class="grid" id="prizeGrid"></div><p>Renkli sayılar çekilişte çıkanları gösterir.</p></dialog><dialog id="fullBoard" aria-labelledby="fullBoardTitle"><div class="prize-top"><h2 id="fullBoardTitle">Top Panosu</h2><button id="closeFullBoard" type="button" aria-label="Top Panosu’nu kapat">×</button></div><p id="fullBoardCount" class="note"></p><ol id="fullBoardCells" role="list" class="draw-board-list"></ol></dialog></main><script>
+<p id="manageStatus" role="status"></p></form></details><dialog id="prize"><div class="prize-top"><small id="prizeStage"></small><button id="closePrize" type="button" aria-label="Kazanan kartını kapat">×</button></div><h2 id="prizeName"></h2><div class="grid" id="prizeGrid"></div><p>Renkli sayılar çekilişte çıkanları gösterir.</p></dialog><dialog id="fullBoard" aria-labelledby="fullBoardTitle"><div class="prize-top"><h2 id="fullBoardTitle">Top Panosu</h2><button id="closeFullBoard" type="button" aria-label="Top Panosu’nu kapat">×</button></div><p id="fullBoardCount" class="note"></p><ol id="fullBoardCells" role="list" class="draw-board-list"></ol></dialog><dialog id="tokenReport" aria-labelledby="reportTitle">
+ <div class="prize-top"><h2 id="reportTitle">Tombala Jetonu Raporu</h2><button id="reportClose" class="pill" type="button" aria-label="Raporu kapat">Kapat</button></div>
+ <div class="report-options"><select id="reportScope" aria-label="Rapor kimin için?" hidden><option value="team">Üyeler</option><option value="self">Kendi raporum</option></select><select id="reportPeriod" aria-label="Rapor dönemi"><option value="round">Anlık · Bu tur</option><option value="day">Günlük · Bugün</option><option value="week">Haftalık · Bu hafta</option></select></div>
+ <form id="reportLookup" hidden><input id="reportMember" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" placeholder="Üye ID" aria-label="Üye ID"><button class="pill" type="submit">Bul</button><button id="reportClear" class="pill" type="button">Temizle</button></form>
+ <p class="report-help">Net sonuç = kazanılan − kartlara harcanan. Yönetim aktarımları ve sıfırlamalar ayrı gösterilir. Gün ve hafta Türkiye saatine göredir; hafta pazartesi başlar. Tarihi olmayan eski kart alımları tur tarihine göre gösterilir.</p>
+ <p id="reportStatus" role="status"></p><div id="reportRows"></div>
+ <div id="reportPager" hidden><button id="reportPrev" class="pill" type="button">Önceki</button><button id="reportNext" class="pill" type="button">Sonraki</button></div>
+</dialog></main><script>
 const $=id=>document.getElementById(id), stages=['1. Çinko','2. Çinko','Tombala'];let snapshot, last='', seen='', stateRequest, busy=false, offset=0, prizeTimer, cardIndex=0, pendingPurchase;
 const drawBoardCells=Array.from($('drawBoard').children);
 let drawBoardKey='';
@@ -346,6 +377,7 @@ function mode(kind){
  $('authSubmit').textContent={login:'Giriş yap',signup:'Üye ol',setup:'Yönetimi oluştur'}[kind];
 }
 function accountView(s){
+ window.dispatchEvent(new CustomEvent('tg-account',{detail:s.account??null}));
  $('tabSignup').hidden=!s.openSignup;
  $('tabSetup').hidden=!s.setupAvailable;
  if(!authBusy&&((authMode==='signup'&&!s.openSignup)||(authMode==='setup'&&!s.setupAvailable)))mode('login');
@@ -383,4 +415,4 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 $('install').onclick=async()=>{const p=installPrompt;installPrompt=null;$('install').hidden=true;if(p)try{await p.prompt()}catch{}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 setInterval(poll,1100);setInterval(statusTime,1000);setInterval(presenterCountdown,200);document.addEventListener('visibilitychange',poll);poll();
-</script><script src="/aras.js" defer></script></html>
+</script><script src="/reports.js"></script><script src="/aras.js" defer></script></html>
