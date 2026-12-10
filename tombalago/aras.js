@@ -5,7 +5,7 @@
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
  const AudioCtor=window.AudioContext||window.webkitAudioContext;
  const root='/host/aras/v1/';
- const awards=new Map([['1. Çinko','anons-birinci-cinko.m4a'],['2. Çinko','anons-ikinci-cinko.m4a'],['Tombala','anons-tombala.m4a']]);
+ const awards=new Map([['1. Çinko','anons-birinci-cinko.m4a'],['2. Çinko','anons-ikinci-cinko.m4a'],['Tombala','anons-tombala-tam.m4a']]);
  const points=[[58.466,56.049],[61.115,60.599],[64.083,66.314],[66.651,74.357],[68.660,79.613],[69.770,81.925]];
  const stops=[0,.20,.40,.64,.83,1];
  const urls=new Map();
@@ -69,7 +69,7 @@
   voiceBusy=true;const g=++generation;
   const url=root+(next.file??String(next.value).padStart(2,'0')+'.m4a');
   note.textContent=next.file?'Ödül anonsu: '+next.stage:'Sayı anonsu: '+next.value;
-  voiceTimer=setTimeout(()=>endVoice(g),next.file?4100:1800);
+  voiceTimer=setTimeout(()=>endVoice(g),next.stage==='Tombala'?6600:next.file?4100:1800);
   if(context?.state==='running'){
    try{
     const data=await decode(url);if(g!==generation||!enabled||!voiceBusy)return;

@@ -3,10 +3,10 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {createServer}=require('node:http');
 const {createArasMedia,keys}=require('./aras-media');
-test('90 number recordings, three stage cues and five presenter assets; byte ranges without exposing unknown files',async t=>{
- assert.equal(keys.length,98);assert.equal(new Set(keys).size,98);
+test('90 number recordings, four stage cues and five presenter assets; byte ranges without exposing unknown files',async t=>{
+ assert.equal(keys.length,99);assert.equal(new Set(keys).size,99);
  assert.equal(keys.filter(k=>/^\d{2}\.m4a$/.test(k)).length,90);
- assert.deepEqual(keys.filter(k=>k.startsWith('anons-')),['anons-birinci-cinko.m4a','anons-ikinci-cinko.m4a','anons-tombala.m4a']);
+ assert.deepEqual(keys.filter(k=>k.startsWith('anons-')),['anons-birinci-cinko.m4a','anons-ikinci-cinko.m4a','anons-tombala.m4a','anons-tombala-tam.m4a']);
  assert(keys.includes('01.m4a')&&keys.includes('90.m4a')&&!keys.includes('00.m4a'));
  let reads=0;const payload=Buffer.from('0123456789');
  const route=createArasMedia({query:async(_s,p)=>{reads++;assert.equal(p[0],'aras-v1');assert.equal(p[1],'42.m4a');return {rows:[{payload,checksum:'e'.repeat(64)}]}}});

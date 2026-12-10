@@ -2,7 +2,7 @@
 const prefix='/host/aras/v1/';
 const versions='aras-v1';
 const video=['acilis.mp4','birinci-cinko.mp4','ikinci-cinko.mp4','tombala.mp4'];
-const cues=['anons-birinci-cinko.m4a','anons-ikinci-cinko.m4a','anons-tombala.m4a'];
+const cues=['anons-birinci-cinko.m4a','anons-ikinci-cinko.m4a','anons-tombala.m4a','anons-tombala-tam.m4a'];
 const keys=Object.freeze([...video,'poster.webp',...cues,...Array.from({length:90},(_,i)=>String(i+1).padStart(2,'0')+'.m4a')]);
 const types=new Map(keys.map(k=>[k,k.endsWith('.mp4')?'video/mp4':k.endsWith('.m4a')?'audio/mp4':'image/webp']));
 const schema=`CREATE TABLE IF NOT EXISTS tombalago_presenter_media (
