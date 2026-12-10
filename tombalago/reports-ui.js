@@ -17,7 +17,7 @@
  function invalidate(){++seq;inflight?.abort();inflight=null}
  function setStatus(value){if(status.textContent!==value)status.textContent=value}
  function colors(e,key,value){
-  if(key==='net'||key==='lost'||key==='won')e.className=value===0n?'':(key==='lost'||value<0n?'report-down':'report-up');
+  if(key==='net'||key==='lost')e.className=value===0n?'':(key==='lost'||value<0n?'report-down':'report-up');
  }
  function buildHead(focusKey){
   const tr=el('tr');
@@ -48,6 +48,7 @@
    const cols=active();
    for(const row of shown){
     const tr=el('tr');
+    const net=BigInt(row.net);if(net!==0n)tr.className=net<0n?'report-loss':'report-profit';
     for(const key of Object.keys(sums))sums[key]+=BigInt(row[key]);
     for(const [key] of cols){
      if(key==='name'){
@@ -60,6 +61,8 @@
    }
    list.replaceChildren(fragment);
    for(const [k,output] of Object.entries(outputs)){output.value=updated?num(sums[k]):'—';colors(output,k,sums[k]);}
+   $('reportLossLabel').textContent=team()?'Tüm üyelerin toplam net kaybı':'Toplam net kaybım';
+   $('reportTotalLoss').value=updated?num(rows.reduce((sum,row)=>sum+BigInt(row.lost),0n)):'—';
   }
   const count=team()?(query?shown.length+' / '+rows.length+' üye':rows.length+' üye'):'Kişisel rapor';
   setStatus((message||(busy?'Yükleniyor…':(query&&!shown.length?'Eşleşen üye yok':count)))+(updated?' · '+date.format(updated):''));

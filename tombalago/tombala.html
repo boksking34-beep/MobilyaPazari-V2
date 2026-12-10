@@ -164,7 +164,14 @@ dialog::backdrop{background:#190911de}
 .report-table tbody th small{display:block;color:#efb8ca;font-weight:550}
 .report-table tbody tr:nth-child(odd)>*{background:#321725}
 .report-table tbody tr:nth-child(even)>*{background:#3d1d2e}
-.report-up{color:#a5f1ca}.report-down{color:#ffafc6}
+.report-up{color:#ffacba}.report-down{color:#a5f1ca}
+.report-table tbody tr.report-loss th:first-child{box-shadow:inset 3px 0 #86dcb4}
+.report-table tbody tr.report-profit th:first-child{box-shadow:inset 3px 0 #f57b94}
+.report-table tbody th:first-child{padding-left:7px}
+.report-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-top:6px;border:1px solid #548773;border-radius:8px;background:#15312c;color:#d5f7e6;font-size:.76rem}
+.report-bottom output{font-size:.98rem;color:#a5f1ca;font-weight:850;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.report-legend{font-size:.68rem;color:#e7bfcc;line-height:1.3;margin:0 0 5px}
+
 .report-foot{margin:7px 0 0;color:#ecc1d0;font-size:.7rem}
 .report-foot summary{cursor:pointer}
 .report-foot p{margin:4px 0}
@@ -216,8 +223,8 @@ dialog::backdrop{background:#190911de}
  <div class="report-filters"><div class="report-options"><select id="reportScope" aria-label="Rapor kimin için?" hidden><option value="team">Tüm üyeler</option><option value="self">Kendi raporum</option></select><select id="reportPeriod" aria-label="Rapor dönemi"><option value="round">Bu tur</option><option value="day">Bugün</option><option value="week">Bu hafta</option></select></div>
  <button id="reportColumns" class="sheet-control" type="button" aria-pressed="false" aria-controls="reportTable">Detaylı</button><input id="reportFilter" type="search" maxlength="40" placeholder="Kullanıcı adı veya üye ID’si ara" aria-label="Kullanıcı adı veya üye ID’si ara" hidden></div>
  <div class="report-total" aria-label="Görünen üyelerin toplamları"><div><small>Alınan</small><output id="sheetGranted">—</output></div><div><small>Harcanan</small><output id="sheetSpent">—</output></div><div><small>Kazanılan</small><output id="sheetWon">—</output></div><div><small>Net sonuç</small><output id="sheetNet">—</output></div></div>
- <p id="reportStatus" role="status"></p><div id="reportGrid" class="report-grid" tabindex="0" aria-label="Jeton raporu tablosu"><table id="reportTable" class="report-table" aria-label="Üye bazında Tombala Jetonu"><thead id="reportHead"></thead><tbody id="reportRows"></tbody></table></div>
- <details class="report-foot"><summary>Sütunlar nasıl hesaplanıyor?</summary><p>Net sonuç: kazanılan eksi kartlara harcanan. Net kayıp: harcanan, kazanılandan fazlaysa aradaki fark. Alınan ve sıfırlanan jetonlar oyun sonucuna dahil değildir. Eski aktarımların tarihi bilinmiyorsa ayrı gösterilir. Gün ve hafta Türkiye saatine göredir; hafta pazartesi başlar.</p></details>
+ <p id="reportStatus" role="status"></p><p class="report-legend"><span class="report-down">● Zarar</span> · <span class="report-up">● Kâr</span> · 0 Başabaş</p><div id="reportGrid" class="report-grid" tabindex="0" aria-label="Jeton raporu tablosu"><table id="reportTable" class="report-table" aria-label="Üye bazında Tombala Jetonu"><thead id="reportHead"></thead><tbody id="reportRows"></tbody></table></div>
+ <div class="report-bottom"><strong id="reportLossLabel">Toplam net kayıp</strong><output id="reportTotalLoss" aria-labelledby="reportLossLabel">—</output></div><details class="report-foot"><summary>Sütunlar nasıl hesaplanıyor?</summary><p>Net sonuç: kazanılan eksi kartlara harcanan. Net kayıp: harcanan, kazanılandan fazlaysa aradaki fark. En alttaki toplam, aramadan bağımsız olarak her üyenin net kaybını toplar; kârdaki üyeler bu toplamı azaltmaz. Alınan ve sıfırlanan jetonlar oyun sonucuna dahil değildir. Eski aktarımların tarihi bilinmiyorsa ayrı gösterilir. Gün ve hafta Türkiye saatine göredir; hafta pazartesi başlar.</p></details>
 </div></dialog></main><script>
 const $=id=>document.getElementById(id), stages=['1. Çinko','2. Çinko','Tombala'];let snapshot, last='', seen='', stateRequest, busy=false, offset=0, prizeTimer, cardIndex=0, pendingPurchase;
 const drawBoardCells=Array.from($('drawBoard').children);
