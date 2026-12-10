@@ -22,6 +22,9 @@ test('independent HTTPS-oriented API: guarded setup, members, live round, grant 
  const post=(path,body,cookie='',site=origin)=>fetch(root+path,{method:'POST',headers:{origin:site,'content-type':'application/json',cookie},body:JSON.stringify(body)});
  const jar=r=>r.headers.get('set-cookie').split(';')[0];
  let r=await get('/');assert.equal(r.status,200);assert.match(await r.text(),/<title>TombalaGo/);assert.match(r.headers.get('content-security-policy'),/sha256-/);
+ r=await fetch(root+'/defne-idle.mp4',{headers:{Range:'bytes=0-127'}});
+ assert.equal(r.status,206);assert.equal(r.headers.get('content-type'),'video/mp4');
+ assert.equal((await r.arrayBuffer()).byteLength,128);
  r=await get('/manifest.webmanifest');const manifest=await r.json();assert.equal(manifest.name,'TombalaGo');assert.equal(manifest.theme_color,'#410d1b');
  r=await get('/mark.svg');assert.equal(r.headers.get('content-type'),'image/svg+xml');assert.match(await r.text(),/viewBox="0 0 128 128"/);
  for(const icon of manifest.icons){r=await get(icon.src);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/png');const bytes=Buffer.from(await r.arrayBuffer());assert.equal(bytes[25],6);}

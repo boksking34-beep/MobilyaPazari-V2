@@ -26,6 +26,18 @@ main{background-color:var(--brand-ink);background-image:repeating-linear-gradien
 .mini-list{scrollbar-color:#c28495 #33101c}
 .ball,.recent-ball{background:radial-gradient(circle at 33% 27%,#fff,#ffedf0 64%,#be7489);color:#460e22}
 dialog::backdrop{background:#190911de}
+/* Opt-in audiovisual Defne preview. */
+#defneStudio{position:absolute;inset:0;overflow:hidden}
+#defneStudio video{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;object-position:50% 40%;pointer-events:none}
+#defneStudio video#defneTalk{visibility:hidden}
+#defneStudio[data-talking=true] video#defneTalk{visibility:visible}
+#defneStudio:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#1b0610de 0%,transparent 43%);pointer-events:none}
+.host-title{z-index:2}
+.defne-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:space-between;padding:9px 11px;background:#32101d;border-top:1px solid #a85b7070;color:#fff5f6;font-size:.83rem}
+.defne-tools button{border:1px solid #e37d95;border-radius:8px;padding:7px 10px;min-height:38px;background:#6d203b;color:#fff;font:inherit}
+.defne-tools button[aria-pressed=true]{background:#ad1935}
+.defne-tools p{flex:1 1 155px;margin:0;color:#fff5f6}
+.presenter:has(#defneStudio:not([hidden])) .host-frame{height:clamp(176px,54vw,288px)}
 </style>
 <main><div class="top"><span><img src="/mark.svg" width="41" height="41" alt="">TombalaGo</span><div class="login-nav"><button id="install" class="pill" type="button" hidden>Yükle</button><button id="authToggle" class="pill" type="button">Hesabım</button></div></div>
 <details id="authPane" class="manage auth-pane">
@@ -49,7 +61,7 @@ dialog::backdrop{background:#190911de}
 <svg class="orbit" viewBox="0 0 180 140" aria-hidden="true"><defs><radialGradient id="orb" cx="33%" cy="25%"><stop stop-color="#fff8fc"/><stop offset=".45" stop-color="#e4839c"/><stop offset="1" stop-color="#8e1637"/></radialGradient></defs><ellipse cx="107" cy="76" rx="71" ry="32" fill="none" stroke="#f1b7c6" opacity=".7" transform="rotate(-28 107 76)"/><circle cx="110" cy="74" r="38" fill="url(#orb)"/><circle cx="110" cy="74" r="28" fill="none" stroke="#ffffff65"/><text x="110" y="87" fill="#420c20" text-anchor="middle" font-size="32" font-family="system-ui" font-weight="900">90</text><path d="M45 16v17m-8-8h16m108 79v20m-10-10h20M63 104v13m-7-6h14" stroke="#ffdfe8" stroke-linecap="round" stroke-width="2"/><circle cx="156" cy="31" r="5" fill="#ffc6da"/></svg>
 <div class="kicker">ORTAK MASA</div><h1>TombalaGo</h1><p>Herkes aynı topları takip eder.</p></div>
 <div class="score"><span>✦ Tombala Jetonu</span><b id="balance" aria-live="polite">—</b></div><div class="steps" id="steps"></div>
-<div class="draw presenter"><div class="host-frame" aria-label="Sanal tombala sunucusu Defne"><span class="host-title">Defne <span>Sanal sunucu</span></span></div><div class="draw-numbers"><div class="ball" id="ball">•</div><div><strong id="counter">İlk top bekleniyor</strong><ol class="recent" id="recent" role="list" aria-label="Son çekilen toplar" hidden></ol></div></div></div>
+<div class="draw presenter"><div class="host-frame" aria-label="Sanal tombala sunucusu Defne"><div id="defneStudio" hidden><video id="defneIdle" muted playsinline loop preload="none" aria-hidden="true"></video><video id="defneTalk" muted playsinline loop preload="none" aria-hidden="true"></video></div><span class="host-title">Defne <span>Sanal sunucu</span></span></div><div class="draw-numbers"><div class="ball" id="ball">•</div><div><strong id="counter">İlk top bekleniyor</strong><ol class="recent" id="recent" role="list" aria-label="Son çekilen toplar" hidden></ol></div></div><div class="defne-tools" id="defneTools" hidden><button id="defneSound" type="button" aria-pressed="false">Defne’nin sesini aç</button><p id="defneCaption">Defne’nin videolu önizlemesi.</p></div></div>
 <section class="bots" aria-label="Tur sıralaması"><div class="bots-head"><strong>Tur sıralaması</strong></div><div class="bot-list" id="bots"></div></section><section class="card" id="card" aria-label="Tombala kartı"><div class="bar"><strong id="cardTitle" tabindex="-1">Benim kartım</strong><small id="cardColor">Tombala kartı</small></div><div class="grid" id="grid"></div></section><section class="other-cards" id="otherCards" aria-labelledby="otherCardsTitle" hidden><div class="bar"><strong id="otherCardsTitle">Diğer kartlarım</strong><small id="cardCount" class="card-count"></small></div><div id="miniList" class="mini-list"></div></section>
 <section class="manage pack" aria-label="Tombala kartları"><div class="bar"><strong>Kart al</strong><span id="tokens">— Tombala Jetonu</span></div>
 <label>Kartın fiyatı<select id="tier"><option value="20">20 jeton · En az 1 kart</option><option value="50">50 jeton · En az 5 kart</option><option value="100">100 jeton · En az 10 kart</option></select></label>
@@ -68,6 +80,7 @@ function cells(target,grid,seen){target.replaceChildren(...grid.flat().map(n=>{c
 const colors={bordo:'Bordo',lacivert:'Lacivert',zumrut:'Zümrüt',hardal:'Hardal'};
 function showPrize(event,auto=false){clearTimeout(prizeTimer);$('prizeGrid').className='grid '+(colors[event.color]?event.color:'bordo');$('prizeStage').textContent=event.stage+(event.prize?' · +'+Number(event.prize).toLocaleString('tr-TR')+' Tombala Jetonu':'');$('prizeName').textContent=event.mine?'Kazanan: Sen':'Kazanan: '+event.label;cells($('prizeGrid'),event.card,new Set(event.marks));if(!$('prize').open)$('prize').showModal();if(auto)prizeTimer=setTimeout(()=>{if($('prize').open)$('prize').close()},3800)}
 function drawView(s){
+ window.defnePreview?.update(s);
  if(snapshot?.id!==s.id)cardIndex=0;snapshot=s;offset=s.now-Date.now();$('manage').hidden=!s.management;
  const badge=s.balls.at(-1)??'•';
  if($('ball').textContent!==String(badge)){$('ball').textContent=badge;$('ball').classList.remove('pop');void $('ball').offsetWidth;$('ball').classList.add('pop')}
@@ -223,4 +236,4 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 $('install').onclick=async()=>{const p=installPrompt;installPrompt=null;$('install').hidden=true;if(p)try{await p.prompt()}catch{}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 setInterval(poll,1100);setInterval(statusTime,1000);document.addEventListener('visibilitychange',poll);poll();
-</script></html>
+</script><script src="/defne.js" defer></script></html>
