@@ -1,178 +1,114 @@
 'use strict';
 (()=>{
- if(new URLSearchParams(location.search).get('defne')==='1')return;
- const $=id=>document.getElementById(id), root='/host/aras/v1/';
- const stageClips={'1. Çinko':'birinci-cinko.mp4','2. Çinko':'ikinci-cinko.mp4','Tombala':'tombala.mp4'};
- const panel=$('arasPanel'),intro=$('arasClip'),button=$('arasSound'),note=$('arasNote'),banner=$('arasBanner'),title=$('hostTitle');
- const audio=$('arasVoice'),host=panel.parentElement;
- const drop=$('arasDrop'),dropVideo=$('arasDropVideo'),dropNumber=$('arasDropNumber');
- const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
- let enabled=false,introPlayed=false,greetedRound=null,last=null, active=null, pending=[], run=0, maxTimer, context=null,node=null, queuedUi=[];
- let dropToken=0,dropTimeout,dropFrame;
- const decoded=new Map;
- const mediaURL=file=>root+file;
+ const $=id=>document.getElementById(id),film=$('machineFilm'),stage=$('machineTrack');
+ const audio=$('arasVoice'),button=$('arasSound'),note=$('arasNote');
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
  const AudioCtor=window.AudioContext||window.webkitAudioContext;
- panel.hidden=false;$('arasTools').hidden=false;
- host.classList.add('aras-host');host.setAttribute('aria-label','TombalaGo sunucusu Aras');
- title.hidden=true;
- intro.poster=mediaURL('poster.webp');
- if(!motion.matches)dropVideo.src='/ball-drop-v1.mp4';
- function hideDrop(){
-  ++dropToken;clearTimeout(dropTimeout);cancelAnimationFrame(dropFrame);
-  dropVideo.onended=dropVideo.onerror=null;dropVideo.pause();
-  panel.dataset.drop='false';drop.dataset.reveal='false';dropNumber.textContent='';
+ const root='/host/aras/v1/';
+ const points=[[58.466,56.049],[61.115,60.599],[64.083,66.314],[66.651,74.357],[68.660,79.613],[69.770,81.925]];
+ const stops=[0,.20,.40,.64,.83,1];
+ const urls=new Map();
+ let last=null,ball=null,replayTimer,enabled=false,context=null,node=null,voiceBusy=false,voiceTimer,generation=0,voiceQueue=[];
+ const isBall=x=>Number.isInteger(x)&&x>=1&&x<=90;
+ function keepCamera(){
+  if(document.hidden||reduced.matches){film.pause();return}
+  if(!film.getAttribute('src'))film.src='/machine-loop-v2.mp4';
+  film.play().catch(()=>{});
  }
- function showDrop(value){
-  if(motion.matches||document.hidden||(active&&active.kind!=='ball')||!Number.isInteger(value)||value<1||value>90)return;
-  hideDrop();
-  const id=dropToken;
-  if(!dropVideo.getAttribute('src'))dropVideo.src='/ball-drop-v1.mp4';
-  dropNumber.textContent=String(value);
-  try{dropVideo.currentTime=0}catch{}
-  const reveal=()=>{if(id===dropToken)drop.dataset.reveal='true'};
-  const tick=()=>{
-   if(id!==dropToken)return;
-   if(dropVideo.currentTime>=.77){reveal();return}
-   dropFrame=requestAnimationFrame(tick)
-  };
-  dropVideo.onended=reveal;
-  dropVideo.onerror=()=>{if(id===dropToken)hideDrop()};
-  dropTimeout=setTimeout(()=>{if(id===dropToken)hideDrop()},1170);
-  dropVideo.play().then(()=>{
-   if(id!==dropToken)return;
-   panel.dataset.drop='true';dropFrame=requestAnimationFrame(tick)
-  }).catch(()=>{if(id===dropToken)hideDrop()});
+ function clearScene(){
+  clearTimeout(replayTimer);stage.replaceChildren();ball=null;
  }
- motion.addEventListener?.('change',()=>{if(motion.matches)hideDrop()});
- function sync(){
-  button.setAttribute('aria-pressed',String(enabled));
-  button.textContent=enabled?'Aras’ın sesini kapat':'Aras’ın sesini aç';
- }
- function kill(){
-  clearTimeout(maxTimer);maxTimer=null;
-  audio.onended=audio.onerror=null;audio.pause();
-  intro.onended=intro.onerror=null;intro.pause();
-  if(node){node.onended=null;try{node.stop()}catch{}node=null}
- }
- function idle(){panel.dataset.playing='false';banner.textContent=''}
- function remember(task){
-  if(task.kind==='award')queuedUi.push(task);
- }
- function finish(id){
-  if(id!==run||!active)return;
-  remember(active);kill();active=null;idle();
-  if(!pending.some(x=>x.kind==='award')&&queuedUi.length){
-   const end=queuedUi.at(-1);queuedUi=[];
-   if(end.round===last?.id&&!document.hidden)window.arasHost.onStageDone?.(end.event,end.round);
+ function renderBall(value,animate=true,duration=715){
+  if(!isBall(value))return;
+  const moving=animate&&!reduced.matches&&typeof stage.animate==='function';
+  const old=ball;
+  for(const child of [...stage.children])if(child!==old)child.remove();
+  if(old){
+   if(moving){
+    // Release the finished ball without flashing or changing the studio.
+    const fade=old.animate([{opacity:1},{opacity:0}],{duration:125,fill:'forwards',easing:'ease-out'});
+    fade.onfinish=()=>old.remove();
+   }else old.remove();
   }
-  next();
+  const el=document.createElement('span');el.className='machine-ball';
+  el.dataset.value=String(value);el.textContent=String(value);
+  el.style.left=points.at(-1)[0]+'%';el.style.top=points.at(-1)[1]+'%';
+  stage.append(el);ball=el;
+  if(moving){
+   el.animate(points.map(([x,y],i)=>({
+    offset:stops[i],left:x+'%',top:y+'%',opacity:i===0?0:1,
+    transform:'translate(-50%,-50%) rotate('+(-93+i*18.6)+'deg)',
+    easing:i<4?'cubic-bezier(.28,.33,.69,1)':'ease-out'
+   })),{duration});
+  }
  }
- function getClip(url){
-  let p=decoded.get(url);
+ function decode(url){
+  let p=urls.get(url);
   if(!p){
-    p=fetch(url).then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()})
-      .then(b=>context.decodeAudioData(b)).catch(e=>{decoded.delete(url);throw e});
-    decoded.set(url,p);
+   p=fetch(url).then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()})
+    .then(b=>context.decodeAudioData(b)).catch(e=>{urls.delete(url);throw e});
+   urls.set(url,p);
   }
   return p;
  }
- async function playAudio(task,id){
-  const url=mediaURL(task.file);
+ function endVoice(g){
+  if(g!==generation||!voiceBusy)return;
+  ++generation;clearTimeout(voiceTimer);
+  if(node){node.onended=null;try{node.stop()}catch{}node=null}
+  audio.onended=audio.onerror=null;audio.pause();voiceBusy=false;
+  nextVoice();
+ }
+ function stopVoice(){
+  voiceQueue=[];endVoice(generation);
+ }
+ async function nextVoice(){
+  if(voiceBusy||!enabled||document.hidden)return;
+  const next=voiceQueue.shift();if(!next)return;
+  if(Date.now()-next.at>2500){void nextVoice();return}
+  voiceBusy=true;const g=++generation;
+  const url=root+String(next.value).padStart(2,'0')+'.m4a';
+  note.textContent='Sayı anonsu: '+next.value;
+  voiceTimer=setTimeout(()=>endVoice(g),1800);
   if(context?.state==='running'){
    try{
-    const buffer=await getClip(url);
-    if(id!==run||!enabled||!active)return;
-    node=context.createBufferSource();node.buffer=buffer;node.connect(context.destination);node.onended=()=>finish(id);node.start();return;
-   }catch(e){}
+    const data=await decode(url);if(g!==generation||!enabled||!voiceBusy)return;
+    node=context.createBufferSource();node.buffer=data;node.connect(context.destination);node.onended=()=>endVoice(g);node.start();return;
+   }catch{}
   }
-  if(id!==run||!enabled||!active)return;
-  audio.src=url;audio.onended=audio.onerror=()=>finish(id);
-  try{await audio.play()}catch{if(id===run){note.textContent='Ses başlamadı. Ses düğmesini kapatıp tekrar açabilirsin.';finish(id)}}
+  if(g!==generation||!enabled||!voiceBusy)return;
+  audio.src=url;audio.onended=audio.onerror=()=>endVoice(g);
+  try{await audio.play()}catch{if(g===generation){note.textContent='Ses başlamadı. Yeniden açmayı dene.';endVoice(g)}}
  }
- function next(){
-  if(active||document.hidden)return;
-  while(pending.length){
-   const t=pending.shift();
-   if(Date.now()>t.until||(!enabled&&t.kind!=='award'))continue;
-   if(t.kind==='intro'){introPlayed=true;greetedRound=t.round}
-   active=t;const id=++run;
-   maxTimer=setTimeout(()=>finish(id),t.kind==='ball'?4200:7700);
-   if(t.kind==='ball'){
-    note.textContent='Aras’ın anonsu: '+t.value;
-    void playAudio(t,id);return;
-   }
-   hideDrop();
-   if(t.kind==='award'){banner.textContent=t.event.stage+' · '+(t.event.mine?'Sen':t.event.label);note.textContent=banner.textContent}
-   else note.textContent='Aras · Hoş geldiniz';
-   intro.muted=!enabled;intro.src=mediaURL(t.file)+(t.kind==='award'?'?v=sunucu-2':'');
-   intro.onended=intro.onerror=()=>finish(id);
-   intro.play().then(()=>{if(id===run&&active)panel.dataset.playing='true'}).catch(async()=>{
-    if(id!==run||!active)return;
-    if(!intro.muted){intro.muted=true;try{await intro.play();if(id===run&&active)panel.dataset.playing='true';return}catch{}}
-    finish(id)
-   });
-   return;
-  }
- }
- function add(tasks){
-  if(!tasks.length)return;
-  pending.push(...tasks);
-  // Keep prize scenes when the connection catches up; do not narrate a long stale backlog.
-  if(pending.length>16){const drop=pending.length-16;for(let i=0,n=0;i<pending.length&&n<drop;){if(pending[i].kind==='ball'){pending.splice(i,1);n++}else i++}}
-  next();
- }
- function stop(){
-  ++run;kill();hideDrop();active=null;pending=[];queuedUi=[];idle();
- }
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){stop();last=null}
- });
  button.onclick=()=>{
-  enabled=!enabled;sync();intro.muted=!enabled;
-  if(!enabled){
-   pending=pending.filter(t=>t.kind==='award');
-   if(active?.kind==='ball')finish(run);
-   if(active?.kind==='intro'){++run;kill();active=null;idle();next()}
-   note.textContent='Ses kapalı.';
-   return;
-  }
-  if(AudioCtor){
-   try{context??=new AudioCtor();void context.resume().catch(()=>{})}catch{}
-  }
-  note.textContent='Ses açık.';
-  if(!introPlayed&&active?.kind!=='award'){
-   if(active){++run;kill();active=null;idle()}
-   pending.unshift(greeting(last?.id??null,Date.now()));next()
-  }
+  enabled=!enabled;button.setAttribute('aria-pressed',String(enabled));
+  button.textContent=enabled?'Sayı sesini kapat':'Sayı sesini aç';
+  if(!enabled){stopVoice();note.textContent='Sayı sesi kapalı.';return}
+  if(AudioCtor){try{context??=new AudioCtor();void context.resume().catch(()=>{})}catch{}}
+  note.textContent='Sayı sesi açık.';
  };
- function greeting(round,t){return {kind:'intro',file:'acilis.mp4',round,until:t+8000}}
- sync();
- window.arasHost={handlesAwards:true,onStageDone:null,update(s){
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){last=null;clearTimeout(replayTimer);stopVoice()}
+  keepCamera();
+ });
+ reduced.addEventListener?.('change',keepCamera);
+ keepCamera();
+ window.tgMachine={update(s){
   if(document.hidden)return;
-  const old=last;last=s;
+  const old=last;last={id:s.id,length:s.balls.length};
   if(!old){
-   if(introPlayed&&greetedRound===null)greetedRound=s.id;
-   return;
+   clearScene();renderBall(s.balls.at(-1),false);return
   }
-  const newRound=old.id!==s.id;
-  if(newRound)stop();
-  const first=newRound?0:old.balls.length;
-  const stageStart=newRound?0:old.events.length;
-  const t=Date.now(),queue=[];
+  if(old.id!==s.id){clearScene();stopVoice()}
+  const first=old.id===s.id?old.length:0;
+  const values=s.balls.slice(first).filter(isBall).slice(-2);
+  if(!values.length)return;
+  clearTimeout(replayTimer);
+  renderBall(values[0],true,values.length===1?715:410);
+  if(values.length===2){replayTimer=setTimeout(()=>renderBall(values[1]),420)}
   if(enabled){
-   for(let i=first;i<s.balls.length;i++){
-    const n=s.balls[i];if(!Number.isInteger(n)||n<1||n>90)continue;
-    queue.push({sort:i*8,kind:'ball',file:String(n).padStart(2,'0')+'.m4a',until:t+12500,value:n});
-   }
+   const now=Date.now();
+   voiceQueue=voiceQueue.concat(values.map(value=>({value,at:now}))).slice(-2);
+   void nextVoice();
   }
-  for(let i=stageStart;i<s.events.length;i++){
-   const event=s.events[i],file=stageClips[event.stage];
-   if(!file||s.now-event.at>7000)continue;
-   queue.push({sort:((event.marks?.length??s.balls.length)-1)*8+1+i,kind:'award',file,event,round:s.id,until:t+12500});
-  }
-  queue.sort((a,b)=>a.sort-b.sort);
-  if(newRound&&enabled&&greetedRound!==s.id)queue.unshift(greeting(s.id,t));
-  add(queue);
-  if(s.balls.length>first)showDrop(s.balls.at(-1));
  }};
 })();
