@@ -6,11 +6,11 @@ const {createTombala}=require('./tombala');
 const auth=require('./accounts');
 const assets=Object.fromEntries(Object.entries({
  '/':'tombala.html','/tombala':'tombala.html','/robots.txt':'robots.txt','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png',
- '/icon-512.png':'icon-512.png','/tombala-defne.webp':'tombala-defne.webp','/sw.js':'sw.js','/offline':'offline.html'
+ '/icon-512.png':'icon-512.png','/mark.svg':'mark.svg','/brand-192.png':'brand-192.png','/brand-512.png':'brand-512.png','/tombala-defne.webp':'tombala-defne.webp','/sw.js':'sw.js','/offline':'offline.html'
 }).map(([key,name])=>[key,readFileSync(__dirname+'/'+name)]));
 const script=assets['/'].toString().match(/<script>([\s\S]*?)<\/script>/)?.[1];
 const hash=createHash('sha256').update(script).digest('base64');
-const types={'/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
+const types={'/mark.svg':'image/svg+xml','/':'text/html; charset=utf-8','/tombala':'text/html; charset=utf-8','/robots.txt':'text/plain; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/tombala-defne.webp':'image/webp','/sw.js':'text/javascript; charset=utf-8','/offline':'text/html; charset=utf-8'};
 const failure=(status,error)=>({status,error});
 async function input(req){
  if(!/^application\/json(?:\s*;.*)?$/i.test(req.headers['content-type']??''))throw failure(415,'JSON istek gerekli.');

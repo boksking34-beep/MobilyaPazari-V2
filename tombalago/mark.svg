@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="TombalaGo işareti">
+  <defs>
+    <radialGradient id="red" cx=".32" cy=".24" r=".78"><stop stop-color="#ff526b"/><stop offset=".59" stop-color="#c51c3d"/><stop offset="1" stop-color="#7e0b25"/></radialGradient>
+    <radialGradient id="light" cx=".35" cy=".28" r=".77"><stop stop-color="white"/><stop offset=".71" stop-color="#fff5f6"/><stop offset="1" stop-color="#ffc4cf"/></radialGradient>
+  </defs>
+  <circle cx="64" cy="62" r="49" fill="url(#red)" stroke="#ff627d" stroke-width="2"/>
+  <path d="M29 44c8-14 18-20 30-22" fill="none" stroke="#ffb0bf" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="64" cy="62" r="33" fill="url(#light)" stroke="white" stroke-width="2"/>
+  <path d="M49 51a4 4 0 0 1 4-4h23a4 4 0 1 1 0 8h-7v21a4.5 4.5 0 0 1-9 0V55h-7a4 4 0 0 1-4-4z" fill="#98112c"/>
+  <path d="M15 75c-8 9-8 15-.5 18.5 12.5 6 40 2 68-10.5 19-8.5 32-18 35-25" fill="none" stroke="#760d26" stroke-width="8" stroke-linecap="round"/>
+  <path d="M15 75c-8 9-8 15-.5 18.5 12.5 6 40 2 68-10.5 19-8.5 32-18 35-25" fill="none" stroke="#fff9fb" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="m108 17 2.5 7.5 7.5 2.5-7.5 2.5-2.5 7.5-2.5-7.5-7.5-2.5 7.5-2.5z" fill="#fff7f9" stroke="#a71533" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
