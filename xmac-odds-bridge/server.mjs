@@ -24,10 +24,14 @@ function bodyFor(x) {
   if (!x || typeof x !== 'object') return null;
   if (x.scope==='leagues' && ids(x.tournament_ids,6) && x.tournament_ids.every(id=>countries.has(id)))
     return {scope:'leagues',tournament_ids:x.tournament_ids,prematch:true,inplay:true};
-  if (x.scope==='matches' && ids(x.league_ids,8))
+  if (x.scope==='matches' && ids(x.league_ids,8)){
+    if(x.board_prematch===1) return x.league_ids.length===1&&x.league_ids[0]===963?{scope:'matches',league_ids:x.league_ids,prematch:true,inplay:false}:null;
     return {scope:'matches',league_ids:x.league_ids,prematch:false,inplay:true};
-  if (x.scope==='odds' && ids(x.match_ids,25))
+  }
+  if (x.scope==='odds' && ids(x.match_ids,25)){
+    if(x.board_prematch===1)return x.match_ids.length<=8?{scope:'odds',match_ids:x.match_ids,odd_period_ids:[1],odd_type_ids:[2,3,4,5,6,7,8,9,10,11],prematch:true,inplay:false}:null;
     return {scope:'odds',match_ids:x.match_ids,odd_period_ids:x.market_catalog===1?[0,1,6]:[1],odd_type_ids:x.market_catalog===1?marketTypes:[2,3,4],prematch:false,inplay:true};
+  }
   return null;
 }
 let windowAt=0, count=0;
@@ -55,7 +59,8 @@ export function server(env=process.env, requestUpstream=fetch) {
       if(!reply.ok)return json(res,reply.status===429?429:502,{status:'upstream_unavailable'});
       const data=await reply.json();
       if(data?.status!=='ok')return json(res,502,{status:'upstream_unavailable'});
-      const output=payload.scope==='odds'&&Array.isArray(data.data?.inplay)?{inplay:data.data.inplay.slice(0,65000).map(o=>({active:o.active,match_id:o.match_id,period_id:o.period_id,type_id:o.type_id,order:o.order,back_lay_id:o.back_lay_id,hc:o.hc,hc_as_draw:o.hc_as_draw,price:o.price,datetime:o.datetime,bookmaker:{id:o.bookmaker?.id,name:o.bookmaker?.name}}))}:data.data;
+      const feedName=payload.prematch&&!payload.inplay?'prematch':'inplay';
+      const output=payload.scope==='odds'&&Array.isArray(data.data?.[feedName])?{[feedName]:data.data[feedName].slice(0,65000).map(o=>({active:o.active,match_id:o.match_id,period_id:o.period_id,type_id:o.type_id,order:o.order,back_lay_id:o.back_lay_id,hc:o.hc,hc_as_draw:o.hc_as_draw,price:o.price,datetime:o.datetime,bookmaker:{id:o.bookmaker?.id,name:o.bookmaker?.name}}))}:data.data;
       return json(res,200,{status:'ok',data:output});
     }catch{return json(res,502,{status:'upstream_unavailable'});}
   });
