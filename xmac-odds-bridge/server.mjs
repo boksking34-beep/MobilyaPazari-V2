@@ -19,6 +19,7 @@ const same = (present, expected) => {
 const ids = (xs, max) => Array.isArray(xs) && xs.length > 0 && xs.length <= max &&
   xs.every(n=>Number.isSafeInteger(n) && n > 0) && new Set(xs).size===xs.length;
 const countries=new Set([51,57,59,75,139,150]);
+const marketTypes=[0,1,2,3,4,5,6,7,8,9,10,11,21,22,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,62,63,66];
 function bodyFor(x) {
   if (!x || typeof x !== 'object') return null;
   if (x.scope==='leagues' && ids(x.tournament_ids,6) && x.tournament_ids.every(id=>countries.has(id)))
@@ -26,7 +27,7 @@ function bodyFor(x) {
   if (x.scope==='matches' && ids(x.league_ids,8))
     return {scope:'matches',league_ids:x.league_ids,prematch:false,inplay:true};
   if (x.scope==='odds' && ids(x.match_ids,25))
-    return {scope:'odds',match_ids:x.match_ids,odd_period_ids:[1],odd_type_ids:[2,3,4],prematch:false,inplay:true};
+    return {scope:'odds',match_ids:x.match_ids,odd_period_ids:x.market_catalog===1?[0,1,6]:[1],odd_type_ids:x.market_catalog===1?marketTypes:[2,3,4],prematch:false,inplay:true};
   return null;
 }
 let windowAt=0, count=0;
@@ -54,9 +55,11 @@ export function server(env=process.env, requestUpstream=fetch) {
       if(!reply.ok)return json(res,reply.status===429?429:502,{status:'upstream_unavailable'});
       const data=await reply.json();
       if(data?.status!=='ok')return json(res,502,{status:'upstream_unavailable'});
-      return json(res,200,{status:'ok',data:data.data});
+      const output=payload.scope==='odds'&&Array.isArray(data.data?.inplay)?{inplay:data.data.inplay.slice(0,65000).map(o=>({active:o.active,match_id:o.match_id,period_id:o.period_id,type_id:o.type_id,order:o.order,back_lay_id:o.back_lay_id,hc:o.hc,hc_as_draw:o.hc_as_draw,price:o.price,datetime:o.datetime,bookmaker:{id:o.bookmaker?.id,name:o.bookmaker?.name}}))}:data.data;
+      return json(res,200,{status:'ok',data:output});
     }catch{return json(res,502,{status:'upstream_unavailable'});}
   });
 }
 if(process.argv[1] && import.meta.url===new URL(process.argv[1],'file://').href)
   server().listen(Number(process.env.PORT||3030),'0.0.0.0');
+
